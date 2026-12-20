@@ -1,6 +1,7 @@
 # GEMINI.md — always-on rules for this project
 
 Before ANY edit: read `HANDOFF.md`, `CLAUDE.md` and `SPEC.md`. `CLAUDE.md` wins on every conflict.
+Before designing Batch 5: read `BATCH5-MAP.md` (exact shapes, helpers to reuse, every file it touches).
 
 ## Non-negotiable invariants
 - `DB_VERSION = 6`. New fields stay optional; bump it and add a `MIGRATIONS` step only when the user asks.
@@ -20,6 +21,8 @@ Before ANY edit: read `HANDOFF.md`, `CLAUDE.md` and `SPEC.md`. `CLAUDE.md` wins 
 - No Git, Supabase or backend unless asked. Never start a blocking `npm run dev`.
 
 ## Verify after every change (all must pass)
+- Mandatory final gate after code edits: `powershell -NoProfile -ExecutionPolicy Bypass -File .\tests-suite\verify-all.ps1`
+  (runs everything below plus `tests-suite\verify-hygiene.mjs`; must end with `VERIFY PASS`)
 - `npx.cmd tsc --noEmit`
 - `npm.cmd run lint` (0 errors, no new warnings)
 - `npm.cmd run build`
