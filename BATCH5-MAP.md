@@ -29,9 +29,7 @@ stay OPTIONAL, `schema.ts` checks their types only, and `utils/backup.ts` checks
 - `FixedRetainer`: `month`, `amount` (mirror only, never read for the fee), `isSettled`, `settledAt`, `note`.
 - `WednesdayMeeting` (there is no "WednesdaySession" type): `date`, `isHeld`, `attendeeIds`, `notes`,
   `approvedCompanies: MeetingCompany[]`, `rejectedCompanies: RejectedMeetingCompany[]`, `createdTaskIds`.
-- `AppSettings`: `monthlyReelsMin`, `monthlyReelsMax`; optional `retainerSchedule`, `channelGrowthBaseline`,
-  `channelGrowthSnapshots`, `siteHealth`.
-- `TaskArea` = `content | sales | website | general`.
+- `AppSettings`: `monthlyReelsMin`, `monthlyReelsMax`; optional `retainerSchedule`, `channelGrowthBaseline`, `channelGrowthSnapshots`, `siteHealth`. `TaskArea` = `content | sales | website | general`.
 
 ## 2. Helpers to import (never reinvent)
 - Drawer partial patch: `src/utils/leadDraft.ts`.
@@ -51,9 +49,7 @@ stay OPTIONAL, `schema.ts` checks their types only, and `utils/backup.ts` checks
     - order: `orderFieldDefaults`, `createOrderGateDraft`, `validateOrderGate`, `orderGatePatch`;
     - archive: `lostPatch`, `restoreFromLostPatch`, `resolveLostInfo`, `lostInputError`;
     - intake: `buildCompanyProposal`, `buildReferralLead`, `REFERRAL_SOURCES`.
-- Overlays: `src/components/Dialog.tsx` → `Modal`, `SlideOver`, `DialogHeader`; `src/hooks/useOverlay.ts` →
-  `useOverlay` (Escape, backdrop, scroll lock). Read its header before you nest one overlay in another.
-  `JalaliDatePicker` renders in a portal above them.
+- Overlays: `src/components/Dialog.tsx` → `Modal`, `SlideOver`, `DialogHeader`; `src/hooks/useOverlay.ts` → `useOverlay` (Escape, backdrop, scroll lock; read its header before nesting overlays). `JalaliDatePicker` renders in a portal above them.
 - Local Jalali dates: `src/utils/jalali.ts`.
   - `todayISO`, `toISODate`, `addDaysISO`, `diffDaysISO`, `isOverdue`, `formatJalali`, `formatRelativeDay`.
   - `jalaliMonthKeyOf`, `addMonthsToKey`, `startOfJalaliMonthISO`, `endOfJalaliMonthISO`, `nextWeekdayISO`,
@@ -88,16 +84,10 @@ Sales relay (every file that reads or writes a lead's stage, owner or quote):
 - `tests-suite/check-sales.mts`, `tests-suite/check-batch3.mts`: regression checks.
 
 Finance double-check:
-- `src/utils/financeSelectors.ts`, `src/utils/ledgerWorkbooks.ts`, `src/utils/reportWorkbooks.ts`
-  (`صورتحساب مالی` sheet), `src/utils/xlsxExport.ts`, `src/utils/salesTemplates.ts`.
-- `src/pages/SalesFinancePage.tsx` and `src/components/sales/`:
-  - ledger: `FinanceLedgerTab`, `LedgerOrdersTable`, `ArrearsPanel`, `RetainerPanel`, `ContractRateModal`;
-  - expenses: `ExpensesSection`, `ExpenseTrash`, `ExpenseModal`, `MyExpensesTab`, `useExpenseActions`;
-  - reports and settlement: `RangeReportPanel`, `ExcelExportButton`, `useSettlement`.
+- `src/utils/`: `financeSelectors.ts`, `ledgerWorkbooks.ts`, `reportWorkbooks.ts` (`صورتحساب مالی`), `xlsxExport.ts`, `salesTemplates.ts`.
+- `src/pages/SalesFinancePage.tsx`; `src/components/sales/`: `FinanceLedgerTab`, `LedgerOrdersTable`, `ArrearsPanel`, `RetainerPanel`, `ContractRateModal`, `ExpensesSection`, `ExpenseTrash`, `ExpenseModal`, `MyExpensesTab`, `useExpenseActions`, `RangeReportPanel`, `ExcelExportButton`, `useSettlement`.
 
 `چهارشنبه‌ها و دانش`:
 - `src/pages/WednesdaysWikiPage.tsx`.
-- `src/components/wednesdays/`: `WednesdayMeetingTab`, `MeetingPulseCards`, `useMeetingSession`, `ChannelGrowthCard`,
-  `PhaseZeroTab`, `PhaseZeroItemModal`, `WikiTab`, `WikiArticleModal`.
-- `src/utils/meetingSession.ts`, `src/utils/meetingPulse.ts` (`includeFinance`, `includeSite`),
-  `src/utils/meetingTemplates.ts`, `src/utils/wikiText.ts`, `src/constants/contractSummary.ts`.
+- `src/components/wednesdays/`: `WednesdayMeetingTab`, `MeetingPulseCards`, `useMeetingSession`, `ChannelGrowthCard`, `PhaseZeroTab`, `PhaseZeroItemModal`, `WikiTab`, `WikiArticleModal`.
+- `src/utils/`: `meetingSession.ts`, `meetingPulse.ts` (`includeFinance`, `includeSite`), `meetingTemplates.ts`, `wikiText.ts`; `src/constants/contractSummary.ts`.
