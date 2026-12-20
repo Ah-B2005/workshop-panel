@@ -3,12 +3,11 @@
 Read this, then `CLAUDE.md` (rules, invariants, glossary, full code map) and `SPEC.md` (product spec). This file only
 adds what those two do not say: the verified state, the traps, and what comes next.
 
-## 1. Verified baseline (end of Batch 4)
-- Done: Sprints 1–5 + 5.5, Batches 1–4. `DB_VERSION = 6`, unchanged on purpose (every Batch 2–4 field is optional).
-- 801/801 checks pass, identical in `Asia/Tehran`, `America/Los_Angeles` and `UTC` (13 suites, 267 checks per zone).
+## 1. Verified baseline (end of Batch 5B)
+- Done: Sprints 1–5 + 5.5, Batches 1–5A + 5B. `DB_VERSION = 6`, unchanged on purpose (every Batch 2–5 field is optional).
 - `tsc --noEmit`: 0 errors. `oxlint`: 0 errors, 10 old warnings (never add one). `vite build`: clean, hash-only chunks.
 - NOT done yet: no real-browser run, no real-Excel open of the `.xlsx` files (see section 4).
-- Not a git repository, on purpose (CLAUDE.md: no Git/GitHub/Supabase unless the user asks).
+- Local git repository (no remote; commit `8b5d3d8` holds Batch 5A; do not push or configure remotes unless asked).
 
 ## 2. Non-obvious gotchas
 ### 2.1 Field names (prompt wording → code)
@@ -80,8 +79,10 @@ adds what those two do not say: the verified state, the traps, and what comes ne
 Open items:
 1. Resolved: the wiki contract summary now describes post-launch site support and maintenance, with no costs.
    Already stored data keeps the old article text until a demo reset or a clean start, because `DB_VERSION` stays 6.
-2. `ContentDrawer`, two tabs: if another tab moves a card forward and fills a link the new stage requires while the
-   drawer is open, the drawer still shows that field empty and asks for it again before saving.
+2. Resolved (Batch 5B): `ContentDrawer` now merges the live stored record with the opening draft and dirty/touched
+   keys during render (`mergeContentDraftWithLive` + `filterContentPatchToDirtyKeys` in `utils/contentDraft.ts`,
+   zero `setState` in `useEffect`), shows an inline concurrent-update notice banner, validates against the merged
+   draft + live stage, and writes only dirty keys. Covered by `tests-suite/check-batch5b.mts`.
 3. There is no `npm test`: the suites run only through `tests-suite\run-all.ps1` (2.4).
 
 Manual QA before Batch 5 (real browser, then real Excel):
@@ -131,4 +132,4 @@ Read-only audit after Batch 4. No `src/` file was changed by it.
   are the `ListTodo` icon.
 - `package.json` scripts: `build` = `tsc --noEmit && tsc --noEmit -p tsconfig.node.json && vite build`, `lint` =
   `oxlint`. They match section 3. There is no `npm test`: the suites run only through `run-all.ps1`.
-- Git: a local repository (no remote), first commit `Checkpoint: Batches 1-4 complete + handoff`.
+- Git: a local repository (no remote), `Checkpoint: Batches 1-4 complete + handoff`, followed by `8b5d3d8` (`Batch 5A: Automated 4-stage sales relay`).

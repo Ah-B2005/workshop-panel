@@ -441,3 +441,175 @@ export function validateDraftLinks(item: ContentItem | null, draft: ContentDraft
 
   return { errors, referenceLink, rawFileUrl, finalFileUrl, publishLinks }
 }
+
+// ---------------------------------------------------------------------------
+// Two-tab concurrent sync (Batch 5B, Open Item 2) — pure, zero effects
+// ---------------------------------------------------------------------------
+
+const DRAFT_SCALAR_KEYS = [
+  'title',
+  'platforms',
+  'assigneeId',
+  'editorId',
+  'stage',
+  'stageDeadline',
+  'publishDate',
+  'coverStatus',
+  'script',
+  'caption',
+  'rawFileUrl',
+  'finalFileUrl',
+  'prePrintNote',
+  'revisionNotes',
+  'note',
+  'referenceLink',
+  'shootAssigneeId',
+  'shootDate',
+  'editDeadline',
+  'isReserveContent',
+  'rawFileHandedOffManually',
+  'publishedAt',
+] as const satisfies readonly (keyof ContentDraft)[]
+
+type DraftScalarKey = (typeof DRAFT_SCALAR_KEYS)[number]
+export type DraftSyncKey = DraftScalarKey | `publishLinks.${ContentPlatform}`
+
+function sameDraftValue(key: DraftScalarKey, a: ContentDraft, b: ContentDraft): boolean {
+  if (key === 'platforms') {
+    const norm = (list: readonly ContentPlatform[]) => PLATFORM_ORDER.filter((p) => list.includes(p))
+    return JSON.stringify(norm(a.platforms)) === JSON.stringify(norm(b.platforms))
+  }
+  return JSON.stringify(a[key]) === JSON.stringify(b[key])
+}
+
+function samePublishLink(platform: ContentPlatform, a: ContentDraft, b: ContentDraft): boolean {
+  return (a.publishLinks[platform] ?? '') === (b.publishLinks[platform] ?? '')
+}
+
+/** Keys where `draftA` and `draftB` differ (tracking `publishLinks` per platform). */
+export function diffContentDraftKeys(draftA: ContentDraft, draftB: ContentDraft): DraftSyncKey[] {
+  const keys: DraftSyncKey[] = []
+  for (const key of DRAFT_SCALAR_KEYS) {
+    if (!sameDraftValue(key, draftA, draftB)) keys.push(key)
+  }
+  for (const platform of PLATFORM_ORDER) {
+    if (!samePublishLink(platform, draftA, draftB)) keys.push(`publishLinks.${platform}`)
+  }
+  return keys
+}
+
+export interface ContentDraftSyncState {
+  effectiveDraft: ContentDraft
+  dirtyKeys: DraftSyncKey[]
+  externalKeys: DraftSyncKey[]
+  conflictedKeys: DraftSyncKey[]
+  hasExternalChanges: boolean
+  hasConflicts: boolean
+}
+
+/**
+ * Pure merge of the live stored record with the user's open drawer draft:
+ * - Untouched fields follow the live stored record (so links, stage, `rawFileHandedOffManually`,
+ *   `isReserveContent` or dates updated in Tab B appear live and never cause false validation blocks).
+ * - Dirty (user-edited) fields keep the user's local value (never clobbering active typing mid-keystroke).
+ *
+ * Pass `touchedKeys` from the drawer so that clearing a field back to its opening snapshot AFTER Tab B
+ * filled it still counts as an explicit local edit.
+ */
+export function mergeContentDraftWithLive(
+  liveItem: ContentItem,
+  openingDraft: ContentDraft,
+  localDraft: ContentDraft,
+  touchedKeys?: ReadonlySet<string>,
+): ContentDraftSyncState {
+  const liveDraft = draftFromItem(liveItem)
+  const diffDirty = diffContentDraftKeys(localDraft, openingDraft)
+  const dirtySet = new Set<DraftSyncKey>(diffDirty)
+  if (touchedKeys) {
+    for (const key of touchedKeys) dirtySet.add(key as DraftSyncKey)
+  }
+  const dirtyKeys = [...dirtySet]
+  const externalKeys = diffContentDraftKeys(liveDraft, openingDraft)
+  const externalSet = new Set<DraftSyncKey>(externalKeys)
+  const conflictedKeys = dirtyKeys.filter((key) => externalSet.has(key))
+
+  const effectiveDraft: ContentDraft = {
+    ...liveDraft,
+    publishLinks: { ...liveDraft.publishLinks },
+  }
+  const target = effectiveDraft as unknown as Record<string, unknown>
+  const local = localDraft as unknown as Record<string, unknown>
+  for (const key of dirtyKeys) {
+    if (key.startsWith('publishLinks.')) {
+      const platform = key.slice('publishLinks.'.length) as ContentPlatform
+      const value = localDraft.publishLinks[platform]
+      if (value === undefined) delete effectiveDraft.publishLinks[platform]
+      else effectiveDraft.publishLinks[platform] = value
+    } else if (DRAFT_SCALAR_KEYS.includes(key as DraftScalarKey)) {
+      target[key] = local[key]
+    }
+  }
+
+  return {
+    effectiveDraft,
+    dirtyKeys,
+    externalKeys,
+    conflictedKeys,
+    hasExternalChanges: externalKeys.length > 0,
+    hasConflicts: conflictedKeys.length > 0,
+  }
+}
+
+/**
+ * Keeps ONLY keys the user actually edited in `localDraft` (or `touchedKeys`), preserving untouched
+ * fields updated in another tab (`publishLinks` merged per platform against `liveItem.publishLinks`).
+ */
+export function filterContentPatchToDirtyKeys(
+  liveItem: ContentItem,
+  openingDraft: ContentDraft,
+  localDraft: ContentDraft,
+  rawPatch: EntityPatch<'content'>,
+  touchedKeys?: ReadonlySet<string>,
+): EntityPatch<'content'> {
+  const diffDirty = diffContentDraftKeys(localDraft, openingDraft)
+  const dirtySet = new Set<string>(diffDirty)
+  if (touchedKeys) for (const key of touchedKeys) dirtySet.add(key)
+
+  const patch = rawPatch as Record<string, unknown>
+  const filtered: Record<string, unknown> = {}
+
+  const dirtyLinkPlatforms = PLATFORM_ORDER.filter((p) => dirtySet.has(`publishLinks.${p}`))
+  const platformsDirty = dirtySet.has('platforms')
+
+  for (const key of Object.keys(patch)) {
+    if (key === 'body' && dirtySet.has('script')) {
+      filtered.body = patch.body
+      continue
+    }
+    if (key === 'publishLinks') {
+      if (dirtyLinkPlatforms.length > 0 || platformsDirty) {
+        const nextPlatforms = platformsDirty
+          ? PLATFORM_ORDER.filter((p) => localDraft.platforms.includes(p))
+          : getContentPlatforms(liveItem)
+        const rawLinks = (patch.publishLinks ?? {}) as Partial<Record<ContentPlatform, string>>
+        const merged: Partial<Record<ContentPlatform, string>> = { ...liveItem.publishLinks }
+        for (const platform of dirtyLinkPlatforms) {
+          const val = rawLinks[platform]
+          if (val) merged[platform] = val
+          else delete merged[platform]
+        }
+        filtered.publishLinks = prunePublishLinks(merged, nextPlatforms)
+      }
+      continue
+    }
+    // `publishDate` may be derived from `isReserveContent` or `publishedAt`
+    if (key === 'publishDate' && (dirtySet.has('publishDate') || dirtySet.has('isReserveContent') || dirtySet.has('publishedAt'))) {
+      filtered.publishDate = patch.publishDate
+      continue
+    }
+    if (dirtySet.has(key)) filtered[key] = patch[key]
+  }
+
+  if (Object.keys(filtered).length === 0) return {}
+  return syncOwnershipPatch(liveItem, filtered as EntityPatch<'content'>)
+}

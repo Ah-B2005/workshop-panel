@@ -87,6 +87,7 @@ function MonthlyStatement({ context, onOpenLead }: { context: LedgerContext; onO
   const unsettledCommission = ledger.commissionTotal - ledger.commissionSettled
 
   const handleCopyStatement = async () => {
+    if (!hasSalesAccessNow()) return
     const isCopied = await copyText(buildSettlementMessage(ledger))
     if (isCopied) toast.success(`صورت‌حساب ${monthLabel} کپی شد؛ آماده ارسال برای کارفرما.`)
     else toast.error('کپی انجام نشد. دوباره تلاش کنید.')
@@ -224,7 +225,15 @@ function MonthlyStatement({ context, onOpenLead }: { context: LedgerContext; onO
         <div className="px-4 pb-4">
           <RetainerPanel line={ledger.retainer} currentMonth={currentMonth} />
         </div>
-        <LedgerOrdersTable lines={ledger.orders} onOpenLead={onOpenLead} />
+        <LedgerOrdersTable
+          lines={ledger.orders}
+          totals={{
+            orderValue: ledger.orderValueTotal,
+            commission: ledger.commissionTotal,
+            settled: ledger.commissionSettled,
+          }}
+          onOpenLead={onOpenLead}
+        />
       </section>
 
       <ExpensesSection expenses={ledger.expenses.map((line) => line.entry)} />

@@ -19,7 +19,7 @@ import { useSettlement } from './useSettlement'
  * who sees the ledger.
  */
 export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
-  const { canSettle } = usePermissions()
+  const { canSettle, hasSalesAccessNow } = usePermissions()
   const { setRetainerSettled, setOrderSettled } = useSettlement()
   const toast = useToast()
   const [busyKey, setBusyKey] = useState<string | null>(null)
@@ -33,6 +33,7 @@ export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
   }
 
   const handleCopy = async () => {
+    if (!hasSalesAccessNow()) return
     const isCopied = await copyText(buildArrearsMessage(arrears))
     if (isCopied) toast.success('لیست معوقات کپی شد؛ آماده ارسال برای پیگیری.')
     else toast.error('کپی انجام نشد. دوباره تلاش کنید.')

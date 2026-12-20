@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardCopy, ExternalLink, History, Link, Trash2, Workflow } from 'lucide-react'
+import { AlertTriangle, ClipboardCopy, ExternalLink, History, Link, RefreshCw, Trash2, Workflow } from 'lucide-react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import {
   CONTENT_TRACK_LABELS,
@@ -22,8 +22,10 @@ import {
   draftFromItem,
   draftToEditPatch,
   draftToNewContent,
+  filterContentPatchToDirtyKeys,
   FREE_DEADLINE_STAGES,
   getDraftLinkRules,
+  mergeContentDraftWithLive,
   showsPlanSection,
   validateDraftLinks,
   validateDraftPlan,
@@ -128,18 +130,36 @@ function ContentForm({
 
   // A new card always belongs to whoever creates it (`createdBy` is set by the repository).
   const [savedDraft] = useState(() => (item ? draftFromItem(item) : createEmptyDraft(initialTrack, currentUser.id)))
-  const [draft, setDraft] = useState(savedDraft)
+  const [localDraft, setLocalDraft] = useState(savedDraft)
+  const [touchedKeys, setTouchedKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [errors, setErrors] = useState<DraftErrors>({})
   const [isSaving, setIsSaving] = useState(false)
   const [isConfirmingClose, setIsConfirmingClose] = useState(false)
 
+  // Batch 5B (Open Item 2): derive effective draft during render — zero effects.
+  // Untouched fields follow the live stored card; user-edited fields stay undisturbed.
+  const syncState = item ? mergeContentDraftWithLive(item, savedDraft, localDraft, touchedKeys) : null
+  const draft = syncState ? syncState.effectiveDraft : localDraft
+
   const isEdit = item !== null
   const isReels = draft.track === 'reels'
-  const isDirty = JSON.stringify(draft) !== JSON.stringify(savedDraft)
+  const isDirty = syncState
+    ? syncState.dirtyKeys.length > 0
+    : JSON.stringify(localDraft) !== JSON.stringify(savedDraft)
   const isStageChanged = item !== null && draft.stage !== item.stage
 
+  const markTouched = (key: string) => {
+    setTouchedKeys((current) => {
+      if (current.has(key)) return current
+      const next = new Set(current)
+      next.add(key)
+      return next
+    })
+  }
+
   const set = <K extends keyof ContentDraft>(key: K, value: ContentDraft[K]) => {
-    setDraft((current) => ({ ...current, [key]: value }))
+    markTouched(key)
+    setLocalDraft((current) => ({ ...current, [key]: value }))
     if (key in errors) setErrors((current) => ({ ...current, [key]: undefined }))
     setIsConfirmingClose(false)
   }
@@ -151,7 +171,7 @@ function ContentForm({
 
   // Platforms do not depend on the track: a choice the member made stays; only untouched defaults follow it.
   const changeTrack = (track: ContentTrack) => {
-    setDraft((current) => ({
+    setLocalDraft((current) => ({
       ...current,
       track,
       platforms: isSameSet(current.platforms, DEFAULT_PLATFORMS[current.track])
@@ -163,7 +183,8 @@ function ContentForm({
   }
 
   const setPublishLink = (platform: ContentPlatform, value: string) => {
-    setDraft((current) => ({ ...current, publishLinks: { ...current.publishLinks, [platform]: value } }))
+    markTouched(`publishLinks.${platform}`)
+    setLocalDraft((current) => ({ ...current, publishLinks: { ...current.publishLinks, [platform]: value } }))
     setErrors((current) => ({ ...current, [platform]: undefined, publishLinks: undefined }))
     setIsConfirmingClose(false)
   }
@@ -214,7 +235,9 @@ function ContentForm({
     }
     setErrors(nextErrors)
     if (Object.values(nextErrors).some(Boolean)) return null
-    return { patch: draftToEditPatch(stored, draft, links, canPlan, savedDraft), hasPlan }
+    const rawPatch = draftToEditPatch(stored, draft, links, canPlan, savedDraft)
+    const patch = filterContentPatchToDirtyKeys(stored, savedDraft, localDraft, rawPatch, touchedKeys)
+    return { patch, hasPlan }
   }
 
   const handleCreate = async () => {
@@ -365,6 +388,27 @@ function ContentForm({
       <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {isReadOnly && item && <ReadOnlyBanner assigneeId={item.assigneeId} />}
+
+          {syncState?.hasExternalChanges && !isReadOnly && (
+            <div
+              role="status"
+              className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs leading-5 ${
+                syncState.hasConflicts
+                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                  : 'border-sky-200 bg-sky-50 text-sky-900'
+              }`}
+            >
+              <RefreshCw
+                aria-hidden
+                className={`mt-0.5 size-4 shrink-0 ${syncState.hasConflicts ? 'text-amber-600' : 'text-sky-600'}`}
+              />
+              <p>
+                {syncState.hasConflicts
+                  ? 'این کارت در تب دیگری نیز ویرایش شده و برخی فیلدهای در حال ویرایش شما هم تغییر کرده‌اند؛ با ذخیره، مقدار فعلی شما ثبت می‌شود و سایر فیلدهای ویرایش‌نشده دست‌نخورده می‌مانند.'
+                  : 'این کارت در تب دیگری به‌روزرسانی شد؛ فیلدهای ویرایش‌نشده به‌صورت زنده همگام شده‌اند و فقط تغییرات شما ذخیره می‌شود.'}
+              </p>
+            </div>
+          )}
 
           {/* The card's next steps, exactly as on the board; valid edits are saved with the move. */}
           {actions.length > 0 && (

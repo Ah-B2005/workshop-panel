@@ -14,9 +14,11 @@ import { useSettlement } from './useSettlement'
  */
 export function LedgerOrdersTable({
   lines,
+  totals,
   onOpenLead,
 }: {
   lines: readonly LedgerOrderLine[]
+  totals?: { orderValue: number; commission: number; settled: number }
   onOpenLead: (lead: Lead) => void
 }) {
   const { canSettle } = usePermissions()
@@ -32,9 +34,11 @@ export function LedgerOrdersTable({
     )
   }
 
-  const valueTotal = lines.reduce((sum, line) => sum + line.amount, 0)
-  const commissionTotal = lines.reduce((sum, line) => sum + line.commission, 0)
-  const settledTotal = lines.filter((line) => line.isSettled).reduce((sum, line) => sum + line.commission, 0)
+  const valueTotal = totals ? totals.orderValue : lines.reduce((sum, line) => sum + line.amount, 0)
+  const commissionTotal = totals ? totals.commission : lines.reduce((sum, line) => sum + line.commission, 0)
+  const settledTotal = totals
+    ? totals.settled
+    : lines.filter((line) => line.isSettled).reduce((sum, line) => sum + line.commission, 0)
 
   return (
     <table className="w-full table-fixed text-sm">

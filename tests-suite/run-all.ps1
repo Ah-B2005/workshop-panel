@@ -1,7 +1,7 @@
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $s = $PSScriptRoot
 $register = 'file:///' + ($s -replace '\\', '/') + '/register.mjs'
-$suites = @('check-batch5', 'check-batch3', 'check-batch2', 'check-batch1', 'check-sprint55', 'check-sprint5', 'check-calendar', 'check-sales', 'check-seed-clock')
+$suites = @('check-batch5b', 'check-batch5', 'check-batch3', 'check-batch2', 'check-batch1', 'check-sprint55', 'check-sprint5', 'check-calendar', 'check-sales', 'check-seed-clock')
 # Batch 4 suites are picked up by name: check-b4-*.mts
 $suites += @(Get-ChildItem $s -Filter 'check-b4-*.mts' | Sort-Object Name | ForEach-Object { $_.BaseName })
 $grand = 0
