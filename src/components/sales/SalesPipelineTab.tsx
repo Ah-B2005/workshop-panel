@@ -5,7 +5,7 @@ import { TEAM } from '../../constants/team'
 import { useApp } from '../../context/useApp'
 import { useReferralCopy } from '../../hooks/useReferralCopy'
 import { useToday } from '../../hooks/useToday'
-import type { Lead, LeadSource, LeadTrack, UserId } from '../../types'
+import type { Lead, LeadSource, LeadTrack, LostReason, UserId } from '../../types'
 import { isActive } from '../../utils/entities'
 import { normalizeSearchText, toPersianDigits } from '../../utils/format'
 import { getDueReorders, searchableLeadText } from '../../utils/leadWorkflow'
@@ -63,7 +63,7 @@ export function SalesPipelineTab({ onOpen, onCreate }: SalesPipelineTabProps) {
   const handlers = {
     onOpen,
     onMove: (lead: Lead, stage: Parameters<typeof move.requestMove>[1]) => move.requestMove(lead, stage),
-    onArchive: (lead: Lead) => move.requestArchive(lead),
+    onArchive: (lead: Lead, defaultLostReason?: LostReason) => move.requestArchive(lead, { defaultLostReason }),
     onCopyReferral: (lead: Lead) => void copyReferral(lead),
   }
 

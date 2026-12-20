@@ -12,6 +12,8 @@ import type {
   ExpenseEntry,
   ExpensePayer,
   Lead,
+  SalesContactOwnerId,
+  SalesStage,
   SalesTab,
   SiteRequestSource,
   SiteTicketStage,
@@ -132,10 +134,69 @@ export function canAccessSiteSupport(user: User | null | undefined): boolean {
 }
 
 /**
- * Who may be put in charge of a lead past the inbox: only members who can open the pipeline, or the lead would
- * vanish for its own assignee. The stored assignee stays listed when it is someone else (older data), so the
- * picker always shows the truth.
+ * Batch 5A: members who may hold `contactOwnerId` (`مسئول تماس`). Strictly `'beik' | 'davari'`, never `'jahangiri'`.
  */
+export const SALES_CONTACT_OWNER_IDS: readonly SalesContactOwnerId[] = ['beik', 'davari']
+
+export function isSalesContactOwnerId(value: unknown): value is SalesContactOwnerId {
+  return value === 'beik' || value === 'davari'
+}
+
+/** Strict fallback for missing/legacy/invalid `contactOwnerId`: always `'davari'`, never `'jahangiri'`. */
+export function resolveContactOwnerId(lead: Pick<Lead, 'contactOwnerId'>): SalesContactOwnerId {
+  return isSalesContactOwnerId(lead.contactOwnerId) ? lead.contactOwnerId : 'davari'
+}
+
+/** Only the project manager may reassign `contactOwnerId` inside `LeadDrawer`. */
+export function canReassignContactOwner(user: User | null | undefined): boolean {
+  return isPmMember(user)
+}
+
+function normalizedLeadStageKey(stage: Lead['stage']): 'wednesday_review' | SalesStage | 'lost' {
+  if (stage === 'catalog_sent' || stage === 'awaiting_3d_file') return 'call_queue'
+  return stage
+}
+
+/** Strict transition matrix of the Batch 5A 4-stage sales relay. Illegal jumps (`1→4`, `2→4`, etc.) are blocked. */
+export const ALLOWED_SALES_TRANSITIONS: Record<
+  'wednesday_review' | SalesStage | 'lost',
+  readonly (SalesStage | 'lost')[]
+> = {
+  wednesday_review: ['call_queue', 'lost'],
+  call_queue: ['awaiting_workshop', 'pricing', 'lost'],
+  awaiting_workshop: ['pricing', 'call_queue', 'lost'],
+  pricing: ['awaiting_workshop', 'won', 'lost'],
+  won: ['pricing', 'lost'],
+  lost: ['call_queue'],
+}
+
+export function isAllowedLeadTransition(
+  from: 'wednesday_review' | SalesStage | 'lost',
+  to: SalesStage | 'lost',
+): boolean {
+  return ALLOWED_SALES_TRANSITIONS[from].includes(to)
+}
+
+/**
+ * Who may perform a given sales relay transition. Checked against the currently signed-in user and the live
+ * stored record.
+ */
+export function canTransitionLead(
+  user: User | null | undefined,
+  lead: Lead,
+  to: SalesStage | 'lost',
+): boolean {
+  if (!user || !hasFullSalesAccess(user)) return false
+  if (isSettledOrderLocked(user, lead)) return false
+  const from = normalizedLeadStageKey(lead.stage)
+  if (!isAllowedLeadTransition(from, to)) return false
+  if (from === 'wednesday_review') return canTriageCompany(user)
+  if (from === 'awaiting_workshop') return isPmMember(user)
+  if (from === 'won') return canMutateLead(user, lead)
+  return isPmMember(user) || resolveContactOwnerId(lead) === user.id
+}
+
+/** Who may be put in charge of a lead past the inbox: only members who can open the pipeline (`beik`, `davari`). */
 export function leadAssigneeOptions(currentAssignee?: UserId | null): readonly UserId[] {
   const options = TEAM.filter((member) => hasFullSalesAccess(member)).map((member) => member.id)
   return currentAssignee && !options.includes(currentAssignee)
@@ -214,12 +275,13 @@ export const SETTLED_ORDER_FIELDS = [
   'stage',
 ] as const
 
-export type LeadPatchRefusal = 'owner' | 'settlement' | 'settled'
+export type LeadPatchRefusal = 'owner' | 'settlement' | 'settled' | 'contact_owner'
 
 /**
  * Checks a lead change before it is written: `null` when the member may write it. `settlement` refuses any
  * change of `clientSettled` by anyone but the project manager; `settled` refuses a change to a settled
- * order's locked fields. Unchanged values in the patch are fine: a form may send them back as they are.
+ * order's locked fields; `contact_owner` refuses an invalid `contactOwnerId` (e.g. `'jahangiri'`) or a
+ * reassignment by anyone other than the project manager. Unchanged values in the patch are fine.
  */
 export function leadPatchRefusal(
   user: User | null | undefined,
@@ -227,6 +289,14 @@ export function leadPatchRefusal(
   patch: Readonly<Record<string, unknown>>,
 ): LeadPatchRefusal | null {
   if (!canMutateLead(user, lead)) return 'owner'
+  if ('contactOwnerId' in patch && patch.contactOwnerId !== lead.contactOwnerId) {
+    if (patch.contactOwnerId !== undefined && !isSalesContactOwnerId(patch.contactOwnerId)) {
+      return 'contact_owner'
+    }
+    if (!canReassignContactOwner(user)) {
+      return 'contact_owner'
+    }
+  }
   if ('clientSettled' in patch && patch.clientSettled !== lead.clientSettled && !canManageEmployerSettlement(user)) {
     return 'settlement'
   }
@@ -238,8 +308,22 @@ export function leadPatchRefusal(
   return null
 }
 
-/** Moving a lead to the trash: its owner, and never a settled order unless the project manager does it. */
+/**
+ * Moving a lead to the trash (`حذف`): strictly allowed ONLY on
+ * - unapproved `صندوق شرکت‌ها` proposals (`beik`, or the proposer themselves);
+ * - Stage 1 leads with `!hasWorkshopHistory`, for `beik` and `davari` only (never `jahangiri`).
+ * Stages 2, 3, 4, `lost`, and any Stage 1 lead with `hasWorkshopHistory === true` must use `ناموفق / بایگانی`.
+ */
 export function canDeleteLead(user: User | null | undefined, lead: Lead): boolean {
+  if (!user) return false
+  if (lead.stage === 'wednesday_review') return canEditPendingCompany(user, lead)
+  const isStage1 = normalizedLeadStageKey(lead.stage) === 'call_queue'
+  if (!isStage1 || lead.hasWorkshopHistory === true) return false
+  return hasFullSalesAccess(user) && canMutateLead(user, lead) && !isSettledOrderLocked(user, lead)
+}
+
+/** Restoring an already soft-deleted lead from `سطل زباله` (keeps legacy trashed records recoverable). */
+export function canRestoreTrashedLead(user: User | null | undefined, lead: Lead): boolean {
   return canMutateLead(user, lead) && !isSettledOrderLocked(user, lead)
 }
 
@@ -306,9 +390,14 @@ export function contractRateText(): string {
 export const SETTLED_ORDER_TEXT = 'این سفارش با کارفرما تسویه شده است؛ مبلغ، نوع پرینت، تاریخ و مرحله آن ثابت می‌ماند.'
 
 /** The toast of a refused lead change. */
+export function contactOwnerChangeText(): string {
+  return `تغییر مسئول تماس با «${getUserName(EMPLOYER_LIAISON)}» است`
+}
+
 export function leadRefusalText(refusal: LeadPatchRefusal, lead: Lead): string {
   if (refusal === 'settlement') return employerSettlementText()
   if (refusal === 'settled') return SETTLED_ORDER_TEXT
+  if (refusal === 'contact_owner') return contactOwnerChangeText()
   return readOnlyErrorText(leadOwnerId(lead))
 }
 

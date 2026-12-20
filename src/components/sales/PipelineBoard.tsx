@@ -4,6 +4,7 @@ import { SALES_STAGE_STEP_LABELS, SALES_STAGES } from '../../constants/labels'
 import type { ISODate, Lead, SalesStage } from '../../types'
 import { getOrderDay } from '../../utils/financeSelectors'
 import { toPersianDigits } from '../../utils/format'
+import { isAllowedLeadTransition } from '../../utils/permissions'
 import { salesStageOf, salesStepOf } from '../../utils/salesWorkflow'
 import { LeadCard, type LeadCardHandlers } from './LeadCard'
 import { SALES_STAGE_THEMES } from './salesStageTheme'
@@ -38,7 +39,8 @@ export function PipelineBoard({
     setOverStage(null)
   }
 
-  const canDropOn = (stage: SalesStage) => dragging !== null && dragging.from !== stage
+  const canDropOn = (stage: SalesStage) =>
+    dragging !== null && dragging.from !== stage && isAllowedLeadTransition(dragging.from, stage)
 
   const dropHandlers = (stage: SalesStage) => ({
     onDragOver: (event: DragEvent<HTMLElement>) => {

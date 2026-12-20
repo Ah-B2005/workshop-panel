@@ -38,7 +38,7 @@ function originText(info: LostInfo): string | null {
  */
 export function LostArchive({ leads, onOpen }: { leads: readonly Lead[]; onOpen: (lead: Lead) => void }) {
   const { data } = useApp()
-  const { canRestore, restore } = useLostRestore()
+  const { canRestore, restore, overlay } = useLostRestore()
   const searchId = useId()
   const [reason, setReason] = useState<LostReason | 'all'>('all')
   const [track, setTrack] = useState<TrackFilter>('all')
@@ -66,6 +66,7 @@ export function LostArchive({ leads, onOpen }: { leads: readonly Lead[]; onOpen:
 
   return (
     <div className="space-y-3">
+      {overlay}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl
@@ -150,7 +151,7 @@ export function LostArchive({ leads, onOpen }: { leads: readonly Lead[]; onOpen:
                       className={buttonClass('secondary', 'sm')}
                     >
                       <ArchiveRestore aria-hidden className="size-3.5" />
-                      بازگردانی به جریان
+                      {info.isRejectedCompany ? 'بازگردانی به جریان' : 'بازگشایی به مرحله ۱'}
                     </button>
                   )}
                 </li>

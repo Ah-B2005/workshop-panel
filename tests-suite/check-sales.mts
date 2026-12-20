@@ -156,7 +156,7 @@ check('lead drawer: nothing changed is an empty patch; an edited amount is writt
 
 check('lead drawer: saves against its opening draft and skips an empty write', () => {
   const source = readFileSync('D:/Amir/3dprint-panel/src/components/sales/LeadDrawer.tsx', 'utf8')
-  assert.match(source, /canSettle: permissions\.canSettle, saved: savedDraft/)
+  assert.match(source, /canSettle: permissions\.canSettle,\s*canReassignOwner: permissions\.canReassignContactOwner,\s*saved: savedDraft/)
   assert.match(source, /if \(Object\.keys\(patch\)\.length === 0\) \{\s*onClose\(\)\s*return/)
 })
 

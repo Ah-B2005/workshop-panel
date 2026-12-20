@@ -19,8 +19,7 @@ import { useMeetingSession } from '../wednesdays/useMeetingSession'
 import { ContactChip } from './ContactChip'
 import { LeadTrash } from './LeadTrash'
 import { LostReasonModal } from './LostReasonModal'
-
-type Decide = ReturnType<typeof useCompanyTriage>
+import { ApproveCompanyModal } from './SalesRelayModals'
 
 interface B2BInboxTabProps {
   onOpen: (lead: Lead) => void
@@ -44,6 +43,7 @@ export function B2BInboxTab({ onOpen, onCreate }: B2BInboxTabProps) {
   const [suggester, setSuggester] = useState<UserId | 'all'>('all')
   const [query, setQuery] = useState('')
   const [isTrashOpen, setIsTrashOpen] = useState(false)
+  const [approving, setApproving] = useState<B2BLead | null>(null)
   const [rejecting, setRejecting] = useState<B2BLead | null>(null)
 
   // Only what the member may restore: their own proposals, or every lead they may change.
@@ -129,7 +129,7 @@ export function B2BInboxTab({ onOpen, onCreate }: B2BInboxTabProps) {
             <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {visible.map((lead) => (
                 <li key={lead.id}>
-                  <InboxCard lead={lead} onOpen={onOpen} onDecide={decide} onReject={setRejecting} />
+                  <InboxCard lead={lead} onOpen={onOpen} onApprove={setApproving} onReject={setRejecting} />
                 </li>
               ))}
             </ul>
@@ -157,6 +157,18 @@ export function B2BInboxTab({ onOpen, onCreate }: B2BInboxTabProps) {
         </>
       )}
 
+      {approving && (
+        <ApproveCompanyModal
+          lead={approving}
+          onCancel={() => setApproving(null)}
+          onConfirm={async (input) => {
+            const isDone = await decide(approving, 'approve', undefined, input)
+            if (isDone) setApproving(null)
+            return isDone
+          }}
+        />
+      )}
+
       {rejecting && (
         <LostReasonModal
           title="رد کردن شرکت"
@@ -181,26 +193,17 @@ export function B2BInboxTab({ onOpen, onCreate }: B2BInboxTabProps) {
 function InboxCard({
   lead,
   onOpen,
-  onDecide,
+  onApprove,
   onReject,
 }: {
   lead: B2BLead
   onOpen: (lead: Lead) => void
-  onDecide: Decide
+  onApprove: (lead: B2BLead) => void
   onReject: (lead: B2BLead) => void
 }) {
   const { canTriage, canMutateLead } = usePermissions()
-  const [isBusy, setIsBusy] = useState(false)
   const suggester = findUser(lead.suggestedBy)
   const name = lead.companyName.trim() || 'بدون نام'
-
-  const approve = async () => {
-    if (isBusy) return
-    setIsBusy(true)
-    const isDone = await onDecide(lead, 'approve')
-    // A decided company leaves the inbox; only a failure keeps the card, ready to retry.
-    if (!isDone) setIsBusy(false)
-  }
 
   return (
     <article className={`${CARD} flex h-full flex-col p-4`}>
@@ -251,8 +254,7 @@ function InboxCard({
           <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
             <button
               type="button"
-              disabled={isBusy}
-              onClick={approve}
+              onClick={() => onApprove(lead)}
               className={`${buttonClass('primary', 'sm')} flex-1`}
             >
               <Check aria-hidden className="size-3.5" />
@@ -260,7 +262,6 @@ function InboxCard({
             </button>
             <button
               type="button"
-              disabled={isBusy}
               onClick={() => onReject(lead)}
               className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50 sm:min-h-8"
             >

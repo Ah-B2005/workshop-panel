@@ -217,7 +217,9 @@ check('lead drafts: defaults per type, outcome fields only on their outcome, fra
     name: 'مشتری آزمایشی', source: 'website',
     paymentStatus: 'deposit', paidAmount: '100', clientSettled: true,
   }
-  assert.equal(draft.assigneeId, 'jahangiri')
+  // Batch 5A: direct leads assign `contactOwnerId` (`'beik'` if created by `beik`, else `'davari'`, never `'jahangiri'`).
+  assert.equal(draft.assigneeId, B2B_FOLLOW_UP_OWNER)
+  assert.equal(draft.contactOwnerId, B2B_FOLLOW_UP_OWNER)
   assert.equal(draft.isUrgent, false)
   const { errors, values } = validateLeadDraft(draft)
   assert.deepEqual(errors, {})
@@ -226,10 +228,10 @@ check('lead drafts: defaults per type, outcome fields only on their outcome, fra
     [open.stage, open.rejectionReason, open.paymentStatus, open.paidAmount, open.settlementMonth, open.clientSettled],
     ['call_queue', null, 'pending', 0, null, false],
   )
-  // Batch 3: the drawer never creates an order or an archived lead; both go through their own gate.
+  // Batch 3 + 5A: the drawer always creates direct leads in Stage 1 (`call_queue`); later stages go through relay gates.
   assert.equal(draftToNewLead({ ...draft, stage: 'won' }, values, 'website').stage, 'call_queue')
   assert.equal(draftToNewLead({ ...draft, stage: 'lost' }, values, 'website').stage, 'call_queue')
-  assert.equal(draftToNewLead({ ...draft, stage: 'awaiting_workshop' }, values, 'website').stage, 'awaiting_workshop')
+  assert.equal(draftToNewLead({ ...draft, stage: 'awaiting_workshop' }, values, 'website').stage, 'call_queue')
   assert.equal(validateLeadDraft({ ...draft, amount: '123.5' }).errors.amount, finance.TOMAN_INPUT_ERRORS.fraction)
   assert.equal(validateLeadDraft({ ...draft, amount: '۱۲۰٬۰۰۰' }).values?.amount, 120_000)
 })

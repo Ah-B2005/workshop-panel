@@ -1,4 +1,4 @@
-import type { EditorId, User, UserId } from '../types'
+import type { EditorId, SalesContactOwnerId, User, UserId } from '../types'
 
 export const TEAM: readonly User[] = [
   {
@@ -26,7 +26,7 @@ export const TEAM_IDS: readonly UserId[] = TEAM.map((user) => user.id)
 /** Workflow owners from the team's division of work (SPEC.md, section 1). Used for automatic handoffs. */
 export const SCRIPT_AND_REVIEW_OWNER: UserId = 'beik'
 export const UPLOAD_OWNER: UserId = 'jahangiri'
-export const B2B_FOLLOW_UP_OWNER: UserId = 'davari'
+export const B2B_FOLLOW_UP_OWNER: SalesContactOwnerId = 'davari'
 /** Keeps the ledger. Owner of records the system creates by itself, e.g. a month's default retainer. */
 export const FINANCE_OWNER: UserId = 'davari'
 /**

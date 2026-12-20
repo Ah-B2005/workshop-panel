@@ -149,10 +149,36 @@ export function hasValidContentFields(record: UnknownRecord): boolean {
  */
 export const LEAD_BATCH3_FIELDS = ['submittedBy', 'lostReason', 'lostNote', 'lostAt', 'lostFromStage', 'confirmedAt'] as const
 
+/**
+ * Batch 5A's optional sales relay fields, by type only so stored data is never dropped. Strict values
+ * (`contactOwnerId` in `'beik' | 'davari'`, non-negative integer `reQuoteCount`, booleans) are enforced in
+ * `utils/backup.ts` before any restore.
+ */
+export const LEAD_BATCH5_TEXT_FIELDS = [
+  'contactOwnerId',
+  'workshopSummary',
+  'quoteNote',
+  'missingInfoNote',
+  'reQuoteReason',
+] as const
+
 export function hasValidLeadFieldTypes(record: UnknownRecord): boolean {
-  return LEAD_BATCH3_FIELDS.every(
+  const textsOk = [...LEAD_BATCH3_FIELDS, ...LEAD_BATCH5_TEXT_FIELDS].every(
     (key) => record[key] === undefined || record[key] === null || typeof record[key] === 'string',
   )
+  const reQuoteOk =
+    record.reQuoteCount === undefined ||
+    record.reQuoteCount === null ||
+    (typeof record.reQuoteCount === 'number' && Number.isFinite(record.reQuoteCount))
+  const historyOk =
+    record.hasWorkshopHistory === undefined ||
+    record.hasWorkshopHistory === null ||
+    typeof record.hasWorkshopHistory === 'boolean'
+  const referralOk =
+    record.referralCardSent === undefined ||
+    record.referralCardSent === null ||
+    typeof record.referralCardSent === 'boolean'
+  return textsOk && reQuoteOk && historyOk && referralOk
 }
 
 /**

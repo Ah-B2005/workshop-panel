@@ -18,7 +18,7 @@ import { createEmptyDraft, DEFAULT_PLATFORMS, draftToNewContent } from '../utils
 import { checkLinkInput, PLATFORM_ORDER, REFERENCE_LINK_LABEL } from '../utils/contentWorkflow'
 import { orderFieldDefaults } from '../utils/leadWorkflow'
 import { canAccessSiteSupport, createdForMessage, hasFullSalesAccess } from '../utils/permissions'
-import { buildCompanyProposal } from '../utils/salesWorkflow'
+import { buildCompanyProposal, defaultContactOwnerIdForCreator } from '../utils/salesWorkflow'
 import { GeneralTaskForm } from './calendar/GeneralTaskForm'
 import { DialogHeader, Modal } from './Dialog'
 import { CustomerReferralForm } from './sales/CustomerReferralForm'
@@ -269,6 +269,7 @@ function CustomerForm({ onDone }: { onDone: () => void }) {
 
     setIsSaving(true)
     try {
+      const ownerId = defaultContactOwnerIdForCreator(currentUser.id)
       const lead = await create('leads', {
         track: 'b2c',
         stage: 'call_queue',
@@ -277,7 +278,8 @@ function CustomerForm({ onDone }: { onDone: () => void }) {
         contactName: trimmedName,
         phone: contact.trim(),
         request: request.trim(),
-        assigneeId: currentUser.id,
+        assigneeId: ownerId,
+        contactOwnerId: ownerId,
         followUpDate: today,
         estimatedValue: null,
         rejectionReason: null,

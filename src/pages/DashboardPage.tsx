@@ -17,13 +17,14 @@ import { DeadlinePill } from '../components/DeadlinePill'
 import { KpiCard, MeterBar } from '../components/KpiCard'
 import { StatusPill, type PillTone } from '../components/StatusPill'
 import { LeadDrawer } from '../components/sales/LeadDrawer'
+import { useLeadMove } from '../components/sales/useLeadMove'
 import { SiteSupportDrawer } from '../components/siteSupport/SiteSupportDrawer'
 import { useSiteTicketActions } from '../components/siteSupport/useSiteTicketActions'
 import { TaskCheckbox } from '../components/TaskCheckbox'
 import { TaskDescription } from '../components/TaskDescription'
 import { buttonClass, CARD, EmptyState, SegmentedControl } from '../components/ui'
 import { UserAvatar } from '../components/UserAvatar'
-import { REELS_STAGE_LABELS } from '../constants/labels'
+import { REELS_STAGE_LABELS, SALES_RELAY_ACTION_LABELS } from '../constants/labels'
 import { CALENDAR_WEEK_HASH } from '../constants/navigation'
 import { findUser } from '../constants/team'
 import { useApp, useCurrentUser } from '../context/useApp'
@@ -269,6 +270,7 @@ type FeedScope = 'mine' | 'team'
 
 type StageMoveController = ReturnType<typeof useStageMove>
 type SiteActionsController = ReturnType<typeof useSiteTicketActions>
+type LeadMoveController = ReturnType<typeof useLeadMove>
 
 const CATEGORY_ICONS: Record<UrgentCategory, LucideIcon> = {
   content: Clapperboard,
@@ -280,10 +282,11 @@ const CATEGORY_ICONS: Record<UrgentCategory, LucideIcon> = {
 /** A record opened over the dashboard, looked up live on every render. */
 type OpenRecord = { type: 'content' | 'lead' | 'site'; id: string }
 
-/** The two controllers of the rows: content moves (`useStageMove`) and site ticket steps (`useSiteTicketActions`). */
+/** The controllers of the rows: content (`useStageMove`), sales (`useLeadMove`), and site (`useSiteTicketActions`). */
 interface RowControllers {
   stageMove: StageMoveController
   siteActions: SiteActionsController
+  leadMove: LeadMoveController
 }
 
 function isOpenRecordLive(
@@ -303,7 +306,11 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
   const [scope, setScope] = useState<FeedScope>('mine')
   const [openRecord, setOpenRecord] = useState<OpenRecord | null>(null)
   // One controller per kind of row: its gate, one write and its undo.
-  const controllers: RowControllers = { stageMove: useStageMove(), siteActions: useSiteTicketActions() }
+  const controllers: RowControllers = {
+    stageMove: useStageMove(),
+    siteActions: useSiteTicketActions(),
+    leadMove: useLeadMove(),
+  }
   const items = scope === 'mine' ? urgentItemsFor(feed, user.id) : feed
   const { total, overdue } = summarizeUrgent(items)
 
@@ -316,6 +323,7 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
     <section aria-labelledby={titleId} className={`${CARD} lg:col-span-2`}>
       {controllers.stageMove.gateDialog}
       {controllers.siteActions.overlay}
+      {controllers.leadMove.overlay}
       {openRecord?.type === 'content' && (
         <ContentDrawer state={{ mode: 'edit', contentId: openRecord.id }} onClose={close} />
       )}
@@ -394,11 +402,11 @@ interface RowAction {
  */
 function useRowAction(
   item: UrgentItem,
-  { stageMove, siteActions }: RowControllers,
+  { stageMove, siteActions, leadMove }: RowControllers,
   onOpen: (record: OpenRecord) => void,
 ): RowAction | null {
   const { data } = useApp()
-  const { canMutate, canManageSchedule, hasSalesAccess, canMutateLead, canAccessSite } = usePermissions()
+  const { canMutate, canManageSchedule, hasSalesAccess, canTransitionLead, canAccessSite } = usePermissions()
   const { target } = item
 
   // پشتیبانی سایت: `شروع انجام` (stage 1), `تحویل کار` through the delivery gate (stage 2), `بررسی و تایید` in
@@ -428,9 +436,29 @@ function useRowAction(
     const lead = data.leads.find((candidate) => candidate.id === target.leadId)
     if (!lead || !hasSalesAccess) return null
     const open = () => onOpen({ type: 'lead', id: lead.id })
-    if (!canMutateLead(lead)) return { label: VIEW_LABEL, isPrimary: false, run: open }
-    const label = salesStageOf(lead) === 'awaiting_workshop' ? 'پیگیری کارگاه' : 'ثبت پیگیری'
-    return { label, isPrimary: true, run: open }
+    const stage = salesStageOf(lead)
+    if (stage === 'call_queue' && canTransitionLead(lead, 'awaiting_workshop')) {
+      return {
+        label: SALES_RELAY_ACTION_LABELS.toWorkshop,
+        isPrimary: true,
+        run: () => leadMove.requestMove(lead, 'awaiting_workshop'),
+      }
+    }
+    if (stage === 'awaiting_workshop' && canTransitionLead(lead, 'pricing')) {
+      return {
+        label: SALES_RELAY_ACTION_LABELS.submitQuote,
+        isPrimary: true,
+        run: () => leadMove.requestMove(lead, 'pricing'),
+      }
+    }
+    if (stage === 'pricing' && canTransitionLead(lead, 'won')) {
+      return {
+        label: SALES_RELAY_ACTION_LABELS.confirmOrder,
+        isPrimary: true,
+        run: () => leadMove.requestMove(lead, 'won'),
+      }
+    }
+    return { label: VIEW_LABEL, isPrimary: false, run: open }
   }
   return null
 }

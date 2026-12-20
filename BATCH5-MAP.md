@@ -4,14 +4,17 @@ Read after `HANDOFF.md` and `CLAUDE.md`. This file only lists what Batch 5 will 
 stay OPTIONAL, `schema.ts` checks their types only, and `utils/backup.ts` checks their values strictly.
 
 ## 1. Exact shapes (`src/types/index.ts`)
+- `SalesContactOwnerId` = `'beik' | 'davari'` (never `'jahangiri'`; legacy fallback `'davari'`).
 - `Lead = B2BLead | B2CLead`, both from `LeadBase extends BaseEntity` (`id`, `createdAt`, `updatedAt`, `createdBy`,
   `deletedAt`, `activityLog`).
   - `LeadBase`: `source: LeadSource`, `contactName`, `phone`, `request`, `assigneeId`, `stageEnteredAt`,
-    `followUpDate: ISODate|null`, `estimatedValue: Toman|null` (quote while open, order amount once `won`),
+    `followUpDate: ISODate|null` (Stages 1 & 3: `تاریخ پیگیری بعدی`; Stage 2: `ددلاین پاسخ کارگاه`), `estimatedValue: Toman|null` (quote while open, order amount once `won`),
     `rejectionReason`, `rejectionCategory`, `referredAt`, `reorderReminderDate`, `reorderDismissed`,
     `printCategory: 'standard'|'metal'`, `commissionPercent`, `paymentStatus: 'pending'|'deposit'|'settled'`,
     `paidAmount`, `settlementMonth`, `clientSettled`, `deliveryDate`, `note`.
   - `LeadBase`, optional (Batch 3): `submittedBy`, `lostReason`, `lostNote`, `lostAt`, `lostFromStage`, `confirmedAt`.
+  - `LeadBase`, optional (Batch 5A — **Implemented**): `contactOwnerId`, `workshopSummary`, `quoteNote`,
+    `missingInfoNote`, `reQuoteCount`, `reQuoteReason`, `hasWorkshopHistory`, `referralCardSent`.
   - `B2BLead`: `track: 'b2b'`, `stage: B2BStage`, `companyName`, `industry`, `suggestedBy`.
   - `B2CLead`: `track: 'b2c'`, `stage: B2CStage`, `isUrgent`.
 - Stage ids:

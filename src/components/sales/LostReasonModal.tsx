@@ -16,6 +16,7 @@ export function LostReasonModal({
   title,
   subject,
   confirmLabel,
+  defaultReason,
   onCancel,
   onConfirm,
 }: {
@@ -23,13 +24,15 @@ export function LostReasonModal({
   /** The lead's or company's name. */
   subject: string
   confirmLabel: string
+  /** Preselected reason (e.g. `beyond_capacity` for Stage 2 `عدم امکان تولید`). */
+  defaultReason?: LostReason
   onCancel: () => void
   /** Writes the archive; resolves `true` once saved, and the caller closes the dialog. */
   onConfirm: (reason: LostReason, note: string) => Promise<boolean>
 }) {
   const id = useId()
   const titleId = `${id}-title`
-  const [reason, setReason] = useState<LostReason | null>(null)
+  const [reason, setReason] = useState<LostReason | null>(() => defaultReason ?? null)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)

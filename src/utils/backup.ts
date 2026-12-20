@@ -6,6 +6,7 @@ import {
   isCurrentDatabase,
   isRecord,
   LEAD_BATCH3_FIELDS,
+  LEAD_BATCH5_TEXT_FIELDS,
   migrateDatabase,
 } from '../services/schema'
 import type { BaseEntity, Database, ISODateTime, UserId } from '../types'
@@ -267,13 +268,52 @@ export function hasValidContentBatch4Fields(item: UnknownRecord): boolean {
   )
 }
 
-/** Blank Batch 3 lead fields are dropped and days trimmed, exactly as the app saves them. */
+const SALES_CONTACT_OWNER_IDS: ReadonlySet<string> = new Set(['beik', 'davari'])
+
+/**
+ * A lead's Batch 5A relay fields: absent, or a strictly valid value. `contactOwnerId` may only be `'beik'` or
+ * `'davari'` (never `'jahangiri'`, never an empty or unknown string); `reQuoteCount` must be a non-negative
+ * integer; flags must be booleans.
+ */
+export function hasValidLeadBatch5Fields(lead: UnknownRecord): boolean {
+  const isOwner = (value: unknown) => typeof value === 'string' && SALES_CONTACT_OWNER_IDS.has(value)
+  const isOptionalText = (value: unknown) => value === undefined || value === null || typeof value === 'string'
+  const isOptionalBool = (value: unknown) => value === undefined || value === null || typeof value === 'boolean'
+  const isOptionalCount = (value: unknown) =>
+    value === undefined ||
+    value === null ||
+    (typeof value === 'number' && Number.isInteger(value) && value >= 0)
+
+  return (
+    (lead.contactOwnerId === undefined || lead.contactOwnerId === null || isOwner(lead.contactOwnerId)) &&
+    isOptionalText(lead.workshopSummary) &&
+    isOptionalText(lead.quoteNote) &&
+    isOptionalText(lead.missingInfoNote) &&
+    isOptionalText(lead.reQuoteReason) &&
+    isOptionalCount(lead.reQuoteCount) &&
+    isOptionalBool(lead.hasWorkshopHistory) &&
+    isOptionalBool(lead.referralCardSent)
+  )
+}
+
+export function hasValidBatch5Fields(database: UnknownRecord): boolean {
+  const leads = Array.isArray(database.leads) ? database.leads.filter(isRecord) : []
+  return leads.every(hasValidLeadBatch5Fields)
+}
+
+/** Blank Batch 3/5 lead fields are dropped and days trimmed, exactly as the app saves them. */
 function reconcileLeadFields(record: UnknownRecord): UnknownRecord {
   const next: UnknownRecord = { ...record }
   for (const key of LEAD_BATCH3_FIELDS) {
     if (isBlankValue(next[key])) delete next[key]
     else if (typeof next[key] === 'string' && key !== 'lostNote') next[key] = (next[key] as string).trim()
   }
+  for (const key of LEAD_BATCH5_TEXT_FIELDS) {
+    if (isBlankValue(next[key])) delete next[key]
+  }
+  if (next.reQuoteCount === null) delete next.reQuoteCount
+  if (next.hasWorkshopHistory === null) delete next.hasWorkshopHistory
+  if (next.referralCardSent === null) delete next.referralCardSent
   return next
 }
 
@@ -347,7 +387,7 @@ export function parseBackup(text: string): BackupParseResult {
     upgraded = null
   }
   if (!upgraded) return { ok: false, error: BACKUP_ERRORS.upgrade }
-  if (!hasValidBatch3Fields(upgraded) || !hasValidBatch4Fields(upgraded)) {
+  if (!hasValidBatch3Fields(upgraded) || !hasValidBatch4Fields(upgraded) || !hasValidBatch5Fields(upgraded)) {
     return { ok: false, error: BACKUP_ERRORS.invalid }
   }
 

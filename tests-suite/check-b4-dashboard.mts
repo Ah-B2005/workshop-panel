@@ -97,7 +97,9 @@ check('unsaved drawer edits: committed with a step in one write, kept on screen 
 
 check('follow-up pills: فردا, ۳ روز دیگر, هفته آینده from the local day', () => {
   const drawer = read('components/sales/LeadDrawer.tsx')
-  assert.match(drawer, /\{ label: 'فردا', days: 1 \},\s+\{ label: '۳ روز دیگر', days: 3 \},\s+\{ label: 'هفته آینده', days: 7 \},/)
+  const labelsSrc = readFileSync('D:/Amir/3dprint-panel/src/constants/labels.ts', 'utf8')
+  assert.match(labelsSrc, /\{ label: 'فردا', days: 1 \},\s+\{ label: '۲ روز دیگر', days: 2 \},\s+\{ label: '۳ روز دیگر', days: 3 \},/)
+  assert.match(drawer, /SALES_DEADLINE_SHORTCUTS/)
   assert.match(drawer, /const date = addDaysISO\(today, days\)/)
 })
 

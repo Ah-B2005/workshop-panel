@@ -1,4 +1,4 @@
-import { Building2, CircleCheck, Hourglass, Zap } from 'lucide-react'
+import { Building2, CircleCheck, Hourglass, RotateCcw, Zap } from 'lucide-react'
 import {
   CLIENT_SETTLEMENT_LABELS,
   CUSTOMER_PAYMENT_STATUS_LABELS,
@@ -8,6 +8,7 @@ import {
   LEAD_TRACK_SHORT_LABELS,
   LOST_REASON_LABELS,
   PRINT_CATEGORY_RATE_LABELS,
+  SALES_REQUOTE_BADGE_LABEL,
   SALES_STAGE_STEP_LABELS,
 } from '../../constants/labels'
 import type {
@@ -19,6 +20,7 @@ import type {
   LostReason,
   PrintCategory,
 } from '../../types'
+import { toPersianDigits } from '../../utils/format'
 import { formatJalali } from '../../utils/jalali'
 import { isSalesStage, normalizeSalesStage } from '../../utils/salesWorkflow'
 import { StatusPill, type PillTone } from '../StatusPill'
@@ -127,6 +129,17 @@ export function SettledOrderMark() {
 
 export function LostReasonPill({ reason }: { reason: LostReason }) {
   return <StatusPill tone="rose">{LOST_REASON_LABELS[reason]}</StatusPill>
+}
+
+/** `استعلام مجدد ۲` badge shown when a lead has gone through `۳ → ۲` re-quote rounds. */
+export function ReQuoteBadge({ count }: { count?: number }) {
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) return null
+  return (
+    <StatusPill tone="amber">
+      <RotateCcw aria-hidden className="size-3" />
+      {toPersianDigits(`${SALES_REQUOTE_BADGE_LABEL} ${count}`)}
+    </StatusPill>
+  )
 }
 
 /** Small emerald mark once the referral card was sent to the client. */

@@ -497,7 +497,12 @@ check('session: decisions are deduplicated per lead; undo restores only that lea
 
 check('triage patches: approve to the call queue, reject to lost, undo restores every field', () => {
   const waiting = lead({ stage: 'wednesday_review', assigneeId: 'jahangiri', followUpDate: null })
-  assert.deepEqual(approveCompanyPatch(waiting, today), { stage: 'call_queue', assigneeId: 'davari', followUpDate: day(1) })
+  assert.deepEqual(approveCompanyPatch(waiting, today), {
+    stage: 'call_queue',
+    contactOwnerId: 'davari',
+    assigneeId: 'davari',
+    followUpDate: day(1),
+  })
   // Batch 3: a rejection goes to بایگانی ناموفق with its reason, its day and where it came from.
   assert.deepEqual(rejectCompanyPatch(waiting, 'other', '  دور  ', today), {
     stage: 'lost', lostReason: 'other', lostNote: 'دور', lostAt: today, lostFromStage: 'wednesday_review',
@@ -508,7 +513,8 @@ check('triage patches: approve to the call queue, reject to lost, undo restores 
     rejectionCategory: 'price', rejectionReason: null,
   })
   assert.deepEqual(triageUndoPatch(waiting), {
-    stage: 'wednesday_review', assigneeId: 'jahangiri', followUpDate: null, rejectionCategory: null, rejectionReason: null,
+    stage: 'wednesday_review', contactOwnerId: undefined, assigneeId: 'jahangiri', followUpDate: null,
+    rejectionCategory: null, rejectionReason: null,
     lostReason: undefined, lostNote: undefined, lostAt: undefined, lostFromStage: undefined,
   })
 })

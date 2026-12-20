@@ -18,13 +18,13 @@ import { buttonClass, CARD, EmptyState } from '../ui'
  */
 export function LeadTrash({ leads }: { leads: readonly Lead[] }) {
   const { restore } = useApp()
-  const { canDeleteLead, ensureCanDeleteLead } = usePermissions()
+  const { canRestoreTrashedLead, ensureCanRestoreTrashedLead } = usePermissions()
   const toast = useToast()
   const busy = useRef(new Set<string>())
   const rows = [...leads].sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''))
 
   const handleRestore = async (lead: Lead) => {
-    if (busy.current.has(lead.id) || !ensureCanDeleteLead(lead)) return
+    if (busy.current.has(lead.id) || !ensureCanRestoreTrashedLead(lead)) return
     busy.current.add(lead.id)
     try {
       await restore('leads', lead.id)
@@ -49,7 +49,7 @@ export function LeadTrash({ leads }: { leads: readonly Lead[] }) {
                   {lead.deletedAt && ` · حذف در ${formatJalaliDateTime(lead.deletedAt, 'short')}`}
                 </p>
               </div>
-              {canDeleteLead(lead) && (
+              {canRestoreTrashedLead(lead) && (
                 <button type="button" onClick={() => handleRestore(lead)} className={buttonClass('secondary', 'sm')}>
                   <ArchiveRestore aria-hidden className="size-3.5" />
                   بازیابی

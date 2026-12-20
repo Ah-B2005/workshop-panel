@@ -1,25 +1,33 @@
-import { Archive, ClipboardCopy, GripVertical } from 'lucide-react'
+import { Archive, ClipboardCopy, GripVertical, RotateCcw } from 'lucide-react'
 import type { DragEvent } from 'react'
-import { SALES_STAGE_STEP_LABELS } from '../../constants/labels'
+import { SALES_RELAY_ACTION_LABELS } from '../../constants/labels'
 import { findUser } from '../../constants/team'
 import { usePermissions } from '../../hooks/usePermissions'
-import type { ISODate, Lead, SalesStage } from '../../types'
+import type { ISODate, Lead, LostReason, SalesStage } from '../../types'
 import { getLeadName } from '../../utils/finance'
 import { orderCommission } from '../../utils/financeSelectors'
 import { formatToman } from '../../utils/format'
-import { isOpenSalesLead, nextSalesStage, salesStageOf } from '../../utils/salesWorkflow'
+import { isOpenSalesLead, salesStageOf } from '../../utils/salesWorkflow'
 import { DeadlinePill } from '../DeadlinePill'
 import { buttonClass, CARD } from '../ui'
 import { UserAvatar } from '../UserAvatar'
 import { ContactChip } from './ContactChip'
-import { PaymentPill, PrintCategoryPill, ReferralMark, SettledOrderMark, SourcePill, TrackPill } from './SalesPills'
+import {
+  PaymentPill,
+  PrintCategoryPill,
+  ReferralMark,
+  ReQuoteBadge,
+  SettledOrderMark,
+  SourcePill,
+  TrackPill,
+} from './SalesPills'
 
 export interface LeadCardHandlers {
   onOpen: (lead: Lead) => void
-  /** Every move goes through `useLeadMove`: stage 4 opens the order gate first. */
+  /** Every move goes through `useLeadMove`: opens the right gate modal and blocks illegal jumps. */
   onMove: (lead: Lead, stage: SalesStage) => void
-  /** `ناموفق / بایگانی`: opens the reason dialog. */
-  onArchive: (lead: Lead) => void
+  /** `ناموفق / بایگانی` (or `عدم امکان تولید` in Stage 2). */
+  onArchive: (lead: Lead, defaultLostReason?: LostReason) => void
   onCopyReferral: (lead: Lead) => void
 }
 
@@ -46,14 +54,31 @@ export function LeadCard({
   onDragStart?: (lead: Lead) => void
   onDragEnd?: () => void
 }) {
-  const { canMutateLead, isSettledLocked } = usePermissions()
+  const { canMutateLead, canTransitionLead, isSettledLocked } = usePermissions()
   const assignee = findUser(lead.assigneeId)
   const name = getLeadName(lead) || 'بدون نام'
   const stage = salesStageOf(lead)
-  const next = nextSalesStage(stage)
   const canAct = canMutateLead(lead)
   // Moving it (buttons or drag): never a settled order, except by the project manager.
   const canMove = canAct && !isSettledLocked(lead)
+  const canToWorkshop = canTransitionLead(lead, 'awaiting_workshop')
+  const canDirectQuote = stage === 'call_queue' && canTransitionLead(lead, 'pricing')
+  const canSubmitQuote = stage === 'awaiting_workshop' && canTransitionLead(lead, 'pricing')
+  const canNeedInfo = stage === 'awaiting_workshop' && canTransitionLead(lead, 'call_queue')
+  const canCantProduce = stage === 'awaiting_workshop' && canTransitionLead(lead, 'lost')
+  const canReQuote = stage === 'pricing' && canTransitionLead(lead, 'awaiting_workshop')
+  const canConfirmOrder = stage === 'pricing' && canTransitionLead(lead, 'won')
+  const canArchive = stage === 'pricing' && canTransitionLead(lead, 'lost')
+  const hasActions =
+    canToWorkshop ||
+    canDirectQuote ||
+    canSubmitQuote ||
+    canNeedInfo ||
+    canCantProduce ||
+    canReQuote ||
+    canConfirmOrder ||
+    canArchive ||
+    (canAct && REFERRAL_STAGES.has(stage))
   const detail =
     lead.track === 'b2b'
       ? [lead.contactName.trim(), lead.industry.trim()].filter(Boolean).join('، ')
@@ -99,10 +124,17 @@ export function LeadCard({
       )}
 
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        {isOpenSalesLead(lead) && <DeadlinePill date={lead.followUpDate} prefix="پیگیری" today={today} />}
+        {isOpenSalesLead(lead) && (
+          <DeadlinePill
+            date={lead.followUpDate}
+            prefix={stage === 'awaiting_workshop' ? 'ددلاین کارگاه' : 'پیگیری'}
+            today={today}
+          />
+        )}
+        <ReQuoteBadge count={lead.reQuoteCount} />
         {stage === 'won' && <PaymentPill status={lead.paymentStatus} />}
         {stage === 'won' && lead.clientSettled && <SettledOrderMark />}
-        {lead.estimatedValue !== null && (
+        {lead.estimatedValue !== null && stage !== 'call_queue' && (
           <span className="text-xs font-medium text-slate-700 tabular-nums">{formatToman(lead.estimatedValue)}</span>
         )}
       </div>
@@ -122,30 +154,91 @@ export function LeadCard({
         <ReferralMark referredAt={lead.referredAt} />
       </div>
 
-      {canAct && (next || REFERRAL_STAGES.has(stage)) && (
+      {hasActions && (
         <div className="relative z-10 mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-          {canMove && next && next !== 'won' && (
-            <button type="button" onClick={() => onMove(lead, next)} className={`${buttonClass('primary', 'sm')} flex-1`}>
-              مرحله بعد
-              <span className="sr-only">{`: ${SALES_STAGE_STEP_LABELS[next]}`}</span>
-            </button>
-          )}
-          {canMove && stage === 'pricing' && (
+          {stage === 'call_queue' && (
             <>
-              <button
-                type="button"
-                onClick={() => onMove(lead, 'won')}
-                className={`${buttonClass('primary', 'sm')} flex-1`}
-              >
-                ثبت سفارش قطعی
-              </button>
-              <button type="button" onClick={() => onArchive(lead)} className={`${buttonClass('danger', 'sm')} flex-1`}>
-                <Archive aria-hidden className="size-3.5" />
-                ناموفق / بایگانی
-              </button>
+              {canToWorkshop && (
+                <button
+                  type="button"
+                  onClick={() => onMove(lead, 'awaiting_workshop')}
+                  className={`${buttonClass('primary', 'sm')} flex-1`}
+                >
+                  {SALES_RELAY_ACTION_LABELS.toWorkshop}
+                </button>
+              )}
+              {canDirectQuote && (
+                <button
+                  type="button"
+                  onClick={() => onMove(lead, 'pricing')}
+                  className={buttonClass('secondary', 'sm')}
+                >
+                  {SALES_RELAY_ACTION_LABELS.directQuote}
+                </button>
+              )}
             </>
           )}
-          {REFERRAL_STAGES.has(stage) && (
+          {stage === 'awaiting_workshop' && (
+            <>
+              {canSubmitQuote && (
+                <button
+                  type="button"
+                  onClick={() => onMove(lead, 'pricing')}
+                  className={`${buttonClass('primary', 'sm')} flex-1`}
+                >
+                  {SALES_RELAY_ACTION_LABELS.submitQuote}
+                </button>
+              )}
+              {canNeedInfo && (
+                <button
+                  type="button"
+                  onClick={() => onMove(lead, 'call_queue')}
+                  className={buttonClass('secondary', 'sm')}
+                >
+                  {SALES_RELAY_ACTION_LABELS.needMoreInfo}
+                </button>
+              )}
+              {canCantProduce && (
+                <button
+                  type="button"
+                  onClick={() => onArchive(lead, 'beyond_capacity')}
+                  className={buttonClass('danger', 'sm')}
+                >
+                  {SALES_RELAY_ACTION_LABELS.cantProduce}
+                </button>
+              )}
+            </>
+          )}
+          {stage === 'pricing' && (
+            <>
+              {canConfirmOrder && (
+                <button
+                  type="button"
+                  onClick={() => onMove(lead, 'won')}
+                  className={`${buttonClass('primary', 'sm')} flex-1`}
+                >
+                  {SALES_RELAY_ACTION_LABELS.confirmOrder}
+                </button>
+              )}
+              {canReQuote && (
+                <button
+                  type="button"
+                  onClick={() => onMove(lead, 'awaiting_workshop')}
+                  className={buttonClass('secondary', 'sm')}
+                >
+                  <RotateCcw aria-hidden className="size-3.5" />
+                  {SALES_RELAY_ACTION_LABELS.reQuote}
+                </button>
+              )}
+              {canArchive && (
+                <button type="button" onClick={() => onArchive(lead)} className={`${buttonClass('danger', 'sm')} flex-1`}>
+                  <Archive aria-hidden className="size-3.5" />
+                  {SALES_RELAY_ACTION_LABELS.archive}
+                </button>
+              )}
+            </>
+          )}
+          {canAct && REFERRAL_STAGES.has(stage) && (
             <button
               type="button"
               onClick={() => onCopyReferral(lead)}

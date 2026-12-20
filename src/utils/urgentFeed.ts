@@ -1,6 +1,7 @@
 import type { PillTone } from '../components/StatusPill'
 import {
   PHASE_ZERO_GROUP_LABELS,
+  SALES_REQUOTE_BADGE_LABEL,
   SITE_SUPPORT_TITLE,
   SITE_TICKET_PRIORITY_LABELS,
   SITE_TICKET_STAGE_LABELS,
@@ -13,6 +14,7 @@ import type { ContentItem, ContentStage, Database, ISODate, TaskArea, UserId, We
 import { getStageLabel, getStageTone, isParkedReserve } from './contentWorkflow'
 import { isActive } from './entities'
 import { getLeadName } from './finance'
+import { toPersianDigits } from './format'
 import { parseISO, toISODate } from './jalali'
 import { isOpenSalesLead, salesStageLabel, salesStageOf } from './salesWorkflow'
 import { liveSiteTickets, siteReviewPill, siteRevisionBadge, siteTicketStageOwnerId } from './siteSupport'
@@ -139,11 +141,18 @@ export function buildUrgentFeed(
     const isB2B = lead.track === 'b2b'
     const name = getLeadName(lead) || 'بدون نام'
     if (salesStageOf(lead) === 'awaiting_workshop') {
+      const reQuoteCount =
+        typeof lead.reQuoteCount === 'number' && Number.isInteger(lead.reQuoteCount) && lead.reQuoteCount >= 1
+          ? lead.reQuoteCount
+          : 0
       push(lead.followUpDate, true, {
         key: `lead-${lead.id}`,
         category: 'sales',
         title: `پیگیری کارگاه: ${name}`,
         stage: { label: WORKSHOP_FOLLOW_UP_LABEL, tone: 'amber' },
+        ...(reQuoteCount > 0
+          ? { badge: { label: toPersianDigits(`${SALES_REQUOTE_BADGE_LABEL} ${reQuoteCount}`), tone: 'amber' as const } }
+          : {}),
         assigneeId: EMPLOYER_LIAISON,
         target: { kind: 'lead', leadId: lead.id },
       })

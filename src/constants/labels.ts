@@ -167,6 +167,38 @@ export const WORKSHOP_FOLLOW_UP_LABEL = 'در انتظار پیگیری کارگ
 /** The calm mark on an order the client has already settled. */
 export const EMPLOYER_SETTLED_LABEL = 'تسویه‌شده با کارفرما'
 
+// Batch 5A: automated 4-stage sales relay labels.
+export const SALES_CONTACT_OWNER_LABEL = 'مسئول تماس'
+export const SALES_FOLLOW_UP_DATE_LABEL = 'تاریخ پیگیری بعدی'
+export const SALES_FIRST_FOLLOW_UP_LABEL = 'تاریخ پیگیری اول'
+export const SALES_WORKSHOP_DEADLINE_LABEL = 'ددلاین پاسخ کارگاه'
+export const SALES_WORKSHOP_SUMMARY_LABEL = 'خلاصه نیاز و مشخصات قطعه'
+export const SALES_QUOTE_AMOUNT_LABEL = 'مبلغ اعلامی کارگاه (تومان)'
+export const SALES_QUOTE_NOTE_LABEL = 'زمان تحویل / توضیحات'
+export const SALES_MISSING_INFO_LABEL = 'اطلاعات مورد نیاز'
+export const SALES_REQUOTE_REASON_LABEL = 'تغییرات / دلیل استعلام مجدد'
+export const SALES_REQUOTE_BADGE_LABEL = 'استعلام مجدد'
+export const SALES_REFERRAL_SENT_LABEL = 'کارت ارجاع به کارفرما ارسال شده است'
+export const SALES_CANT_PRODUCE_LABEL = 'عدم امکان تولید در کارگاه'
+
+export const SALES_RELAY_ACTION_LABELS = {
+  toWorkshop: 'ارسال به کارگاه',
+  directQuote: 'اعلام قیمت مستقیم',
+  submitQuote: 'ثبت قیمت کارگاه',
+  needMoreInfo: 'نیاز به اطلاعات بیشتر',
+  cantProduce: 'عدم امکان تولید',
+  reQuote: 'استعلام مجدد از کارگاه',
+  confirmOrder: 'ثبت سفارش قطعی',
+  archive: 'ناموفق / بایگانی',
+  reopen: 'بازگشایی به مرحله ۱',
+} as const
+
+export const SALES_DEADLINE_SHORTCUTS = [
+  { label: 'فردا', days: 1 },
+  { label: '۲ روز دیگر', days: 2 },
+  { label: '۳ روز دیگر', days: 3 },
+] as const
+
 export const LEAD_TRACK_LABELS: Record<LeadTrack, string> = {
   b2b: 'شرکتی (B2B)',
   b2c: 'فوری (پیج و سایت)',

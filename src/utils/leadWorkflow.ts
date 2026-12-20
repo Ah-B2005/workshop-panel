@@ -1,10 +1,21 @@
 import { REORDER_LOOKAHEAD_DAYS } from '../constants/contract'
 import { REORDER_LEAD_NOTE } from '../constants/labels'
 import { B2B_FOLLOW_UP_OWNER } from '../constants/team'
-import type { B2BLead, BaseEntity, ISODate, Lead, LostReason, NewEntity, RejectionCategory, UserId } from '../types'
+import type {
+  B2BLead,
+  BaseEntity,
+  ISODate,
+  Lead,
+  LostReason,
+  NewEntity,
+  RejectionCategory,
+  SalesContactOwnerId,
+  UserId,
+} from '../types'
 import { isActive } from './entities'
 import { normalizeSearchText } from './format'
 import { addDaysISO } from './jalali'
+import { isSalesContactOwnerId } from './permissions'
 import { lostPatch, orderFieldDefaults } from './salesWorkflow'
 
 /**
@@ -26,14 +37,22 @@ export function isRejectionCategory(value: unknown): value is RejectionCategory 
 type B2BPatch = Partial<Omit<B2BLead, keyof BaseEntity | 'stageEnteredAt'>>
 
 /**
- * An approved company joins stage 1 (`۱. تماس و پیگیری`) with the B2B follow-up owner, as a company, due
- * tomorrow unless a day is already set.
+ * An approved company joins stage 1 (`۱. تماس و پیگیری`) with the chosen `contactOwnerId` (`'beik' | 'davari'`,
+ * fallback `'davari'`), `assigneeId = contactOwnerId`, and the chosen first follow-up date (default tomorrow).
  */
-export function approveCompanyPatch(lead: B2BLead, today: ISODate): B2BPatch {
+export function approveCompanyPatch(
+  lead: B2BLead,
+  today: ISODate,
+  options?: { contactOwnerId?: SalesContactOwnerId; followUpDate?: ISODate },
+): B2BPatch {
+  const contactOwnerId: SalesContactOwnerId = isSalesContactOwnerId(options?.contactOwnerId)
+    ? options.contactOwnerId
+    : B2B_FOLLOW_UP_OWNER
   return {
     stage: 'call_queue',
-    assigneeId: B2B_FOLLOW_UP_OWNER,
-    followUpDate: lead.followUpDate ?? addDaysISO(today, 1),
+    contactOwnerId,
+    assigneeId: contactOwnerId,
+    followUpDate: options?.followUpDate ?? lead.followUpDate ?? addDaysISO(today, 1),
   }
 }
 
@@ -46,6 +65,7 @@ export function rejectCompanyPatch(lead: B2BLead, reason: LostReason, note: stri
 export function triageUndoPatch(lead: B2BLead): B2BPatch {
   return {
     stage: lead.stage,
+    contactOwnerId: lead.contactOwnerId,
     assigneeId: lead.assigneeId,
     followUpDate: lead.followUpDate,
     rejectionCategory: lead.rejectionCategory,

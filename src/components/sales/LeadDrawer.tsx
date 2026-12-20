@@ -1,4 +1,17 @@
-import { AlertTriangle, Archive, ArchiveRestore, CircleCheck, ClipboardCopy, History, Lock, Receipt, Trash2 } from 'lucide-react'
+import {
+  AlertTriangle,
+  Archive,
+  ArchiveRestore,
+  CircleCheck,
+  ClipboardCopy,
+  Factory,
+  History,
+  Info,
+  Lock,
+  Receipt,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { REORDER_REMINDER_DAYS } from '../../constants/contract'
 import {
@@ -10,18 +23,37 @@ import {
   LEAD_TRACK_LABELS,
   LOST_ARCHIVE_LABEL,
   PRINT_CATEGORY_OPTION_LABELS,
+  PRINT_CATEGORY_RATE_LABELS,
   REFERRAL_COPIED_NOTE,
+  SALES_CONTACT_OWNER_LABEL,
+  SALES_DEADLINE_SHORTCUTS,
+  SALES_FOLLOW_UP_DATE_LABEL,
+  SALES_MISSING_INFO_LABEL,
+  SALES_QUOTE_NOTE_LABEL,
+  SALES_RELAY_ACTION_LABELS,
+  SALES_REQUOTE_REASON_LABEL,
   SALES_STAGE_STEP_LABELS,
   SALES_STAGES,
   SALES_TAB_LABELS,
+  SALES_WORKSHOP_DEADLINE_LABEL,
+  SALES_WORKSHOP_SUMMARY_LABEL,
 } from '../../constants/labels'
-import { TEAM_IDS } from '../../constants/team'
+import { findUser, TEAM_IDS } from '../../constants/team'
 import { useApp, useCurrentUser } from '../../context/useApp'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useReferralCopy } from '../../hooks/useReferralCopy'
 import { useToast } from '../../hooks/useToast'
 import { useToday } from '../../hooks/useToday'
-import type { CustomerPaymentStatus, EntityPatch, Lead, LeadSource, LeadTrack, PrintCategory } from '../../types'
+import type {
+  CustomerPaymentStatus,
+  EntityPatch,
+  Lead,
+  LeadSource,
+  LeadTrack,
+  LostReason,
+  PrintCategory,
+  SalesStage,
+} from '../../types'
 import { leadStageLabel } from '../../utils/activityFeed'
 import { copyText } from '../../utils/clipboard'
 import { isActive } from '../../utils/entities'
@@ -37,13 +69,19 @@ import {
   draftFromLead,
   draftToLeadPatch,
   draftToNewLead,
-  NEW_LEAD_STAGES,
   validateLeadDraft,
   withMovedFields,
   type LeadDraft,
   type LeadDraftErrors,
 } from '../../utils/leadDraft'
-import { createdForMessage, leadAssigneeOptions, SETTLED_ORDER_FIELDS, SETTLED_ORDER_TEXT } from '../../utils/permissions'
+import {
+  createdForMessage,
+  isAllowedLeadTransition,
+  resolveContactOwnerId,
+  SALES_CONTACT_OWNER_IDS,
+  SETTLED_ORDER_FIELDS,
+  SETTLED_ORDER_TEXT,
+} from '../../utils/permissions'
 import { formatReferralCard, type ReferralCardLead } from '../../utils/salesTemplates'
 import { isSalesStage, rejectedCompanyIds, resolveLostInfo, salesStageOf } from '../../utils/salesWorkflow'
 import { ActivitySentence } from '../ActivitySentence'
@@ -53,8 +91,9 @@ import { MemberPicker } from '../MemberPicker'
 import { ReadOnlyBanner } from '../ReadOnlyBanner'
 import { StatusPill } from '../StatusPill'
 import { buttonClass, ChipToggle, Field, INPUT, SegmentedControl, TEXTAREA } from '../ui'
+import { UserAvatar } from '../UserAvatar'
 import { ContactChip } from './ContactChip'
-import { LostReasonPill, SettledOrderMark, SettlementPill, StagePill, TrackPill } from './SalesPills'
+import { LostReasonPill, ReQuoteBadge, SettledOrderMark, SettlementPill, StagePill, TrackPill } from './SalesPills'
 import { useLeadMove } from './useLeadMove'
 import { useLostRestore } from './useLostRestore'
 
@@ -64,11 +103,6 @@ export type LeadDrawerState = { mode: 'create'; track: LeadTrack } | { mode: 'ed
 const SOURCES = Object.keys(LEAD_SOURCE_LABELS) as LeadSource[]
 const PRINT_CATEGORIES: readonly PrintCategory[] = ['standard', 'metal']
 const PAYMENT_STATUSES: readonly CustomerPaymentStatus[] = ['pending', 'deposit', 'settled']
-const FOLLOW_UP_SHORTCUTS = [
-  { label: 'فردا', days: 1 },
-  { label: '۳ روز دیگر', days: 3 },
-  { label: 'هفته آینده', days: 7 },
-] as const
 
 /**
  * Add or edit one lead. Rendered only while open, and only for full sales access: nobody else ever sees a
@@ -121,7 +155,22 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
   const isEdit = lead !== null
   const isB2B = draft.track === 'b2b'
   const isOrder = isEdit ? storedStage === 'won' : false
+  const isStage1 = !isEdit || storedStage === 'call_queue'
+  const isStage2 = isEdit && storedStage === 'awaiting_workshop'
+  const showFinancialSection = isEdit && !isStage1
   const isDirty = JSON.stringify(draft) !== JSON.stringify(savedDraft)
+  const contactOwnerUser = findUser(lead ? resolveContactOwnerId(lead) : draft.contactOwnerId)
+  const hasPriorContext =
+    isEdit &&
+    storedStage === 'call_queue' &&
+    Boolean(
+      lead.hasWorkshopHistory ||
+        lead.missingInfoNote?.trim() ||
+        lead.workshopSummary?.trim() ||
+        lead.quoteNote?.trim() ||
+        lead.estimatedValue !== null ||
+        (lead.reQuoteCount ?? 0) > 0,
+    )
 
   const set = <K extends keyof LeadDraft>(key: K, value: LeadDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }))
@@ -156,6 +205,43 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
     const moved = draftFromLead({ ...lead, ...patch } as Lead)
     setDraft((current) => withMovedFields(current, moved))
     setSavedDraft((current) => withMovedFields(current, moved))
+  }
+
+  /** Builds only the changed (dirty) drawer fields to merge atomically into a relay move write. */
+  const buildDirtyPatch = (): EntityPatch<'leads'> | undefined => {
+    if (!lead || !isDirty) return undefined
+    const { values } = validateLeadDraft(draft, isOrder)
+    if (!values || !draft.source) return undefined
+    let patch = draftToLeadPatch(lead, draft, values, draft.source, {
+      canSettle: permissions.canSettle,
+      canReassignOwner: permissions.canReassignContactOwner,
+      saved: savedDraft,
+    })
+    if (isLocked) {
+      const unlocked: Record<string, unknown> = { ...patch }
+      for (const key of SETTLED_ORDER_FIELDS) delete unlocked[key]
+      patch = unlocked as EntityPatch<'leads'>
+    }
+    return Object.keys(patch).length > 0 ? patch : undefined
+  }
+
+  const triggerMove = (target: SalesStage) => {
+    if (!lead || !storedStage) return
+    move.requestMove(lead, target, {
+      expectedFrom: storedStage,
+      dirtyPatch: buildDirtyPatch(),
+      onDone: afterMove,
+    })
+  }
+
+  const triggerArchive = (defaultLostReason?: LostReason) => {
+    if (!lead || !storedStage) return
+    move.requestArchive(lead, {
+      expectedFrom: storedStage,
+      dirtyPatch: buildDirtyPatch(),
+      defaultLostReason,
+      onDone: onClose,
+    })
   }
 
   const setReminderInThirtyDays = () => {
@@ -232,7 +318,11 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
     let patch: EntityPatch<'leads'> | null = null
     if (lead) {
       // Only what was changed here since opening: another tab's edits to untouched fields are kept.
-      patch = draftToLeadPatch(lead, draft, values, source, { canSettle: permissions.canSettle, saved: savedDraft })
+      patch = draftToLeadPatch(lead, draft, values, source, {
+        canSettle: permissions.canSettle,
+        canReassignOwner: permissions.canReassignContactOwner,
+        saved: savedDraft,
+      })
       if (isLocked) {
         const unlocked: Record<string, unknown> = { ...patch }
         for (const key of SETTLED_ORDER_FIELDS) delete unlocked[key]
@@ -254,12 +344,15 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
         toast.success('تغییرات ذخیره شد.')
       } else {
         // One write: the lead and, when its card was already copied, the referral note in its log.
-        await create('leads', draftToNewLead(draft, values, source), {
+        const newLead = draftToNewLead(draft, values, source)
+        await create('leads', newLead, {
           id: leadId,
           extraLog: draft.referredAt ? { action: 'updated', detail: REFERRAL_COPIED_NOTE } : undefined,
         })
-        const stage = isSalesStage(draft.stage) ? SALES_STAGE_STEP_LABELS[draft.stage] : SALES_STAGE_STEP_LABELS.call_queue
-        toast.success(createdForMessage(`«${name}»`, draft.assigneeId, currentUser.id) ?? `«${name}» در «${stage}» ثبت شد.`)
+        toast.success(
+          createdForMessage(`«${name}»`, newLead.assigneeId, currentUser.id) ??
+            `«${name}» در «${SALES_STAGE_STEP_LABELS.call_queue}» ثبت شد.`,
+        )
       }
       onClose()
     } catch {
@@ -302,6 +395,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
   return (
     <SlideOver labelledBy={titleId} onRequestClose={requestClose}>
       {move.overlay}
+      {lostRestore.overlay}
       <DialogHeader
         titleId={titleId}
         title={title}
@@ -310,10 +404,11 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
             <span className="flex flex-wrap items-center gap-1.5">
               <TrackPill track={lead.track} />
               <StagePill stage={lead.stage} />
+              <ReQuoteBadge count={lead.reQuoteCount} />
               {isOrder && lead.clientSettled && <SettledOrderMark />}
             </span>
           ) : (
-            'با ثبت منبع فروش و کارت ارجاع، پورسانت تیم قابل اثبات می‌ماند.'
+            'سرنخ جدید در مرحله «۱. تماس و پیگیری» ثبت می‌شود؛ جزئیات مالی پس از اعلام قیمت اضافه می‌شود.'
           )
         }
         onClose={requestClose}
@@ -359,13 +454,68 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
                 <button
                   type="button"
                   onClick={async () => {
-                    if (await lostRestore.restore(lead, lostInfo)) onClose()
+                    if (await lostRestore.restore(lead, lostInfo, onClose)) onClose()
                   }}
                   className={buttonClass('secondary', 'sm')}
                 >
                   <ArchiveRestore aria-hidden className="size-3.5" />
-                  بازگردانی به جریان
+                  {lostInfo.isRejectedCompany ? 'بازگردانی به جریان' : SALES_RELAY_ACTION_LABELS.reopen}
                 </button>
+              )}
+            </section>
+          )}
+
+          {hasPriorContext && lead && (
+            <section
+              aria-labelledby={`${id}-prior-context`}
+              className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4"
+            >
+              <h3 id={`${id}-prior-context`} className="flex items-center gap-2 text-sm font-semibold text-amber-900">
+                <Info aria-hidden className="size-4 text-amber-600" />
+                سابقه کارگاه و استعلام قبلی
+                <ReQuoteBadge count={lead.reQuoteCount} />
+              </h3>
+              {lead.missingInfoNote?.trim() && (
+                <p className="text-sm leading-6 break-words text-amber-950">
+                  <span className="font-medium">{SALES_MISSING_INFO_LABEL}:</span> {lead.missingInfoNote.trim()}
+                </p>
+              )}
+              {lead.workshopSummary?.trim() && (
+                <p className="text-xs leading-5 break-words text-slate-700">
+                  <span className="font-medium">{SALES_WORKSHOP_SUMMARY_LABEL}:</span> {lead.workshopSummary.trim()}
+                </p>
+              )}
+              {lead.estimatedValue !== null && (
+                <p className="text-xs leading-5 text-slate-700 tabular-nums">
+                  <span className="font-medium">قیمت قبلی (مرجع):</span> {formatToman(lead.estimatedValue)} ·{' '}
+                  {PRINT_CATEGORY_RATE_LABELS[lead.printCategory === 'metal' ? 'metal' : 'standard']}
+                </p>
+              )}
+              {lead.quoteNote?.trim() && (
+                <p className="text-xs leading-5 break-words text-slate-700">
+                  <span className="font-medium">{SALES_QUOTE_NOTE_LABEL}:</span> {lead.quoteNote.trim()}
+                </p>
+              )}
+            </section>
+          )}
+
+          {isStage2 && lead && (lead.workshopSummary?.trim() || lead.reQuoteReason?.trim()) && (
+            <section
+              aria-labelledby={`${id}-workshop-context`}
+              className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4"
+            >
+              <h3 id={`${id}-workshop-context`} className="flex items-center gap-2 text-sm font-semibold text-amber-900">
+                <Factory aria-hidden className="size-4 text-amber-600" />
+                اطلاعات ارسالی به کارگاه
+                <ReQuoteBadge count={lead.reQuoteCount} />
+              </h3>
+              {lead.workshopSummary?.trim() && (
+                <p className="text-sm leading-6 break-words text-slate-800">{lead.workshopSummary.trim()}</p>
+              )}
+              {lead.reQuoteReason?.trim() && (
+                <p className="text-xs leading-5 break-words text-amber-950">
+                  <span className="font-medium">{SALES_REQUOTE_REASON_LABEL}:</span> {lead.reQuoteReason.trim()}
+                </p>
               )}
             </section>
           )}
@@ -510,45 +660,151 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
               />
             )}
 
-            <MemberPicker
-              label="مسئول پیگیری"
-              options={leadAssigneeOptions(lead?.assigneeId)}
-              value={draft.assigneeId}
-              onChange={(value) => value && set('assigneeId', value)}
-            />
-
-            {showStages && (
+            {permissions.canReassignContactOwner && !isLost ? (
               <div>
-                <p id={`${id}-stage`} className="mb-1.5 text-sm font-medium text-slate-700">
-                  مرحله
-                </p>
-                <fieldset
-                  disabled={isEdit && (!canMove || isLocked)}
-                  aria-labelledby={`${id}-stage`}
-                  className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0"
-                >
-                  {(isEdit ? SALES_STAGES : NEW_LEAD_STAGES).map((stage) => (
-                    <ChipToggle
-                      key={stage}
-                      isSelected={draft.stage === stage}
-                      onClick={() => {
-                        if (!lead) {
-                          set('stage', stage)
-                          return
-                        }
-                        // A saved lead moves at once, through the gate for stage 4.
-                        move.requestMove(lead, stage, afterMove)
-                      }}
-                    >
-                      {SALES_STAGE_STEP_LABELS[stage]}
-                    </ChipToggle>
-                  ))}
-                </fieldset>
-                {isEdit && isLocked && (
-                  <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-slate-500">
-                    <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                    {SETTLED_ORDER_TEXT}
+                <MemberPicker
+                  label={SALES_CONTACT_OWNER_LABEL}
+                  options={SALES_CONTACT_OWNER_IDS}
+                  value={draft.contactOwnerId}
+                  onChange={(value) => {
+                    if (value === 'beik' || value === 'davari') set('contactOwnerId', value)
+                  }}
+                />
+                {isStage2 && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    در مرحله کارگاه مسئول فعلی «بیک‌محمدلو» می‌ماند؛ تغییر مسئول تماس هنگام بازگشت اعمال می‌شود.
                   </p>
+                )}
+              </div>
+            ) : (
+              contactOwnerUser && (
+                <div>
+                  <p className="mb-1.5 text-sm font-medium text-slate-700">{SALES_CONTACT_OWNER_LABEL}</p>
+                  <span className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700">
+                    <UserAvatar user={contactOwnerUser} size="sm" isDecorative />
+                    {contactOwnerUser.name}
+                  </span>
+                </div>
+              )
+            )}
+
+            {isEdit && lead && storedStage && showStages && (
+              <div className="space-y-3">
+                <div>
+                  <p id={`${id}-stage`} className="mb-1.5 text-sm font-medium text-slate-700">
+                    مرحله
+                  </p>
+                  <fieldset
+                    disabled={!canMove || isLocked}
+                    aria-labelledby={`${id}-stage`}
+                    className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0"
+                  >
+                    {SALES_STAGES.filter(
+                      (stage) => stage === storedStage || isAllowedLeadTransition(storedStage, stage),
+                    ).map((stage) => (
+                      <ChipToggle
+                        key={stage}
+                        isSelected={draft.stage === stage}
+                        disabled={stage !== storedStage && !permissions.canTransitionLead(lead, stage)}
+                        onClick={() => {
+                          if (stage !== storedStage) triggerMove(stage)
+                        }}
+                      >
+                        {SALES_STAGE_STEP_LABELS[stage]}
+                      </ChipToggle>
+                    ))}
+                  </fieldset>
+                  {isLocked && (
+                    <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-slate-500">
+                      <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+                      {SETTLED_ORDER_TEXT}
+                    </p>
+                  )}
+                </div>
+
+                {!isLocked && (
+                  <div className="flex flex-wrap gap-2">
+                    {storedStage === 'call_queue' && (
+                      <>
+                        {permissions.canTransitionLead(lead, 'awaiting_workshop') && (
+                          <button
+                            type="button"
+                            onClick={() => triggerMove('awaiting_workshop')}
+                            className={buttonClass('primary', 'sm')}
+                          >
+                            <Factory aria-hidden className="size-3.5" />
+                            {SALES_RELAY_ACTION_LABELS.toWorkshop}
+                          </button>
+                        )}
+                        {permissions.canTransitionLead(lead, 'pricing') && (
+                          <button
+                            type="button"
+                            onClick={() => triggerMove('pricing')}
+                            className={buttonClass('secondary', 'sm')}
+                          >
+                            <Receipt aria-hidden className="size-3.5" />
+                            {SALES_RELAY_ACTION_LABELS.directQuote}
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {storedStage === 'awaiting_workshop' && (
+                      <>
+                        {permissions.canTransitionLead(lead, 'pricing') && (
+                          <button
+                            type="button"
+                            onClick={() => triggerMove('pricing')}
+                            className={buttonClass('primary', 'sm')}
+                          >
+                            <Receipt aria-hidden className="size-3.5" />
+                            {SALES_RELAY_ACTION_LABELS.submitQuote}
+                          </button>
+                        )}
+                        {permissions.canTransitionLead(lead, 'call_queue') && (
+                          <button
+                            type="button"
+                            onClick={() => triggerMove('call_queue')}
+                            className={buttonClass('secondary', 'sm')}
+                          >
+                            <RotateCcw aria-hidden className="size-3.5" />
+                            {SALES_RELAY_ACTION_LABELS.needMoreInfo}
+                          </button>
+                        )}
+                        {permissions.canTransitionLead(lead, 'lost') && (
+                          <button
+                            type="button"
+                            onClick={() => triggerArchive('beyond_capacity')}
+                            className={buttonClass('danger', 'sm')}
+                          >
+                            {SALES_RELAY_ACTION_LABELS.cantProduce}
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {storedStage === 'pricing' && (
+                      <>
+                        {permissions.canTransitionLead(lead, 'won') && (
+                          <button
+                            type="button"
+                            onClick={() => triggerMove('won')}
+                            className={buttonClass('primary', 'sm')}
+                          >
+                            {SALES_RELAY_ACTION_LABELS.confirmOrder}
+                          </button>
+                        )}
+                        {permissions.canTransitionLead(lead, 'awaiting_workshop') && (
+                          <button
+                            type="button"
+                            onClick={() => triggerMove('awaiting_workshop')}
+                            className={buttonClass('secondary', 'sm')}
+                          >
+                            <RotateCcw aria-hidden className="size-3.5" />
+                            {SALES_RELAY_ACTION_LABELS.reQuote}
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
             )}
@@ -556,14 +812,17 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
             {!isOrder && !isLost && (
               <div className="space-y-2">
                 <JalaliDatePicker
-                  label="پیگیری بعدی"
+                  label={isStage2 ? SALES_WORKSHOP_DEADLINE_LABEL : SALES_FOLLOW_UP_DATE_LABEL}
                   value={draft.followUpDate}
                   onChange={(value) => set('followUpDate', value)}
                   isClearable
                 />
-                {/* One tap for the usual gaps, counted from today (local); saved with the form. */}
-                <div role="group" aria-label="پیگیری بعدی" className="flex flex-wrap gap-1.5">
-                  {FOLLOW_UP_SHORTCUTS.map(({ label, days }) => {
+                <div
+                  role="group"
+                  aria-label={isStage2 ? SALES_WORKSHOP_DEADLINE_LABEL : SALES_FOLLOW_UP_DATE_LABEL}
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {SALES_DEADLINE_SHORTCUTS.map(({ label, days }) => {
                     const date = addDaysISO(today, days)
                     return (
                       <ChipToggle
@@ -579,7 +838,8 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
               </div>
             )}
 
-            <section
+            {showFinancialSection && (
+              <section
               aria-labelledby={`${id}-order`}
               className={`space-y-4 rounded-xl border p-4 ${
                 isOrder ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/60'
@@ -737,6 +997,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
                 </>
               )}
             </section>
+            )}
 
             <Field label="شرح درخواست" htmlFor={`${id}-request`}>
               <textarea
@@ -763,14 +1024,14 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
 
           {lead && !isReadOnly && (
             <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4">
-              {canMove && !isLocked && (
+              {canMove && !isLocked && permissions.canTransitionLead(lead, 'lost') && (
                 <button
                   type="button"
-                  onClick={() => move.requestArchive(lead, onClose)}
+                  onClick={() => triggerArchive(isStage2 ? 'beyond_capacity' : undefined)}
                   className={buttonClass('danger', 'sm')}
                 >
                   <Archive aria-hidden className="size-3.5" />
-                  ناموفق / بایگانی
+                  {SALES_RELAY_ACTION_LABELS.archive}
                 </button>
               )}
               {permissions.canDeleteLead(lead) && (

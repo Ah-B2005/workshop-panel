@@ -1,6 +1,6 @@
 import { COMMISSION_RATES } from '../constants/contract'
 import { LEAD_STAGE_LABELS, LOST_REASON_LABELS, SALES_STAGES, type ReferralStatus } from '../constants/labels'
-import { B2B_FOLLOW_UP_OWNER } from '../constants/team'
+import { B2B_FOLLOW_UP_OWNER, EMPLOYER_LIAISON } from '../constants/team'
 import type {
   CustomerPaymentStatus,
   EntityPatch,
@@ -12,6 +12,7 @@ import type {
   NewEntity,
   PrintCategory,
   RejectionCategory,
+  SalesContactOwnerId,
   SalesStage,
   Toman,
   UserId,
@@ -20,7 +21,8 @@ import type {
 import { isActive } from './entities'
 import { syncPaidAmount, toToman, tomanInputError } from './finance'
 import { formatNumber, parseNumericInput } from './format'
-import { isISODate, jalaliMonthKeyOf, parseISO, toISODate } from './jalali'
+import { addDaysISO, isISODate, jalaliMonthKeyOf, parseISO, toISODate } from './jalali'
+import { isSalesContactOwnerId, resolveContactOwnerId } from './permissions'
 
 /**
  * The Batch 3 sales pipeline: four stages, the order confirmation gate, `بایگانی ناموفق` and the referral
@@ -131,6 +133,14 @@ export function leadStageSnapshot(lead: Lead): EntityPatch<'leads'> {
     stage: lead.stage,
     followUpDate: lead.followUpDate,
     assigneeId: lead.assigneeId,
+    contactOwnerId: lead.contactOwnerId,
+    workshopSummary: lead.workshopSummary,
+    quoteNote: lead.quoteNote,
+    missingInfoNote: lead.missingInfoNote,
+    reQuoteCount: lead.reQuoteCount,
+    reQuoteReason: lead.reQuoteReason,
+    hasWorkshopHistory: lead.hasWorkshopHistory,
+    referralCardSent: lead.referralCardSent,
     estimatedValue: lead.estimatedValue,
     printCategory: lead.printCategory,
     commissionPercent: lead.commissionPercent,
@@ -146,6 +156,224 @@ export function leadStageSnapshot(lead: Lead): EntityPatch<'leads'> {
     lostAt: lead.lostAt,
     lostFromStage: lead.lostFromStage,
   }
+}
+
+/**
+ * Undo patch that preserves any keys edited after the move (compare live stored record against `afterPatch`).
+ */
+export function buildSafeLeadUndoPatch(
+  live: Lead,
+  before: EntityPatch<'leads'>,
+  afterPatch: EntityPatch<'leads'>,
+): EntityPatch<'leads'> {
+  const result: Record<string, unknown> = {}
+  const liveRec = live as unknown as Record<string, unknown>
+  const beforeRec = before as Record<string, unknown>
+  const afterRec = afterPatch as Record<string, unknown>
+  for (const key of Object.keys(afterRec)) {
+    if (!(key in beforeRec)) continue
+    if (JSON.stringify(liveRec[key]) === JSON.stringify(afterRec[key])) {
+      result[key] = beforeRec[key]
+    }
+  }
+  return result as EntityPatch<'leads'>
+}
+
+// ---------------------------------------------------------------------------
+// Batch 5A: Sales Relay Gate Builders & Validators
+// ---------------------------------------------------------------------------
+
+/** `۱ → ۲` (`ارسال به کارگاه`): required summary & workshop deadline, non-blocking referral-card flag. */
+export interface ToWorkshopInput {
+  workshopSummary: string
+  followUpDate: ISODate
+  referralCardSent: boolean
+}
+
+export function validateToWorkshop(input: {
+  workshopSummary: string
+  followUpDate: ISODate | null
+}): { errors: { workshopSummary?: string; followUpDate?: string }; ok: boolean } {
+  const errors: { workshopSummary?: string; followUpDate?: string } = {}
+  if (!input.workshopSummary.trim()) errors.workshopSummary = 'خلاصه نیاز و مشخصات قطعه را وارد کنید.'
+  if (!input.followUpDate || !isISODate(input.followUpDate)) errors.followUpDate = 'ددلاین پاسخ کارگاه را انتخاب کنید.'
+  return { errors, ok: !errors.workshopSummary && !errors.followUpDate }
+}
+
+export function toWorkshopPatch(lead: Lead, input: ToWorkshopInput): EntityPatch<'leads'> {
+  const contactOwnerId = resolveContactOwnerId(lead)
+  return {
+    stage: 'awaiting_workshop',
+    contactOwnerId,
+    assigneeId: EMPLOYER_LIAISON,
+    workshopSummary: input.workshopSummary.trim(),
+    followUpDate: input.followUpDate,
+    hasWorkshopHistory: true,
+    referralCardSent: input.referralCardSent,
+  }
+}
+
+/** `۲ → ۳` (`ثبت قیمت کارگاه`) and `۱ → ۳` (`اعلام قیمت مستقیم`). */
+export interface QuoteGateDraft {
+  printCategory: PrintCategory
+  amount: string
+  quoteNote: string
+  followUpDate: ISODate | null
+}
+
+export function createQuoteGateDraft(lead: Lead, today: ISODate): QuoteGateDraft {
+  return {
+    printCategory: lead.printCategory === 'metal' ? 'metal' : 'standard',
+    amount: lead.estimatedValue ? formatNumber(lead.estimatedValue, 0) : '',
+    quoteNote: lead.quoteNote ?? '',
+    followUpDate: addDaysISO(today, 1),
+  }
+}
+
+export type QuoteGateErrors = Partial<Record<'amount' | 'followUpDate', string>>
+
+export function validateQuoteGate(draft: QuoteGateDraft): {
+  errors: QuoteGateErrors
+  amount: Toman | null
+} {
+  const errors: QuoteGateErrors = {}
+  const parsed = draft.amount.trim() ? parseNumericInput(draft.amount) : null
+  const amountError = draft.amount.trim()
+    ? tomanInputError(parsed, { allowZero: false })
+    : 'مبلغ اعلامی کارگاه را وارد کنید.'
+  if (amountError) errors.amount = amountError
+  if (!draft.followUpDate || !isISODate(draft.followUpDate)) {
+    errors.followUpDate = 'تاریخ پیگیری بعدی را انتخاب کنید.'
+  }
+  if (Object.values(errors).some(Boolean) || parsed === null) return { errors, amount: null }
+  return { errors, amount: toToman(parsed) }
+}
+
+export function quoteGatePatch(
+  lead: Lead,
+  draft: QuoteGateDraft,
+  amount: Toman,
+): EntityPatch<'leads'> {
+  const contactOwnerId = resolveContactOwnerId(lead)
+  const note = draft.quoteNote.trim()
+  return {
+    stage: 'pricing',
+    contactOwnerId,
+    assigneeId: contactOwnerId,
+    printCategory: draft.printCategory,
+    commissionPercent: COMMISSION_RATES[draft.printCategory],
+    estimatedValue: amount,
+    quoteNote: note || undefined,
+    followUpDate: draft.followUpDate,
+  }
+}
+
+/** `۲ → ۱` (`نیاز به اطلاعات بیشتر`): stores note in `missingInfoNote` (never overwrites sales `note`). */
+export function validateMissingInfo(input: {
+  missingInfoNote: string
+  followUpDate: ISODate | null
+}): { errors: { missingInfoNote?: string; followUpDate?: string }; ok: boolean } {
+  const errors: { missingInfoNote?: string; followUpDate?: string } = {}
+  if (!input.missingInfoNote.trim()) errors.missingInfoNote = 'اطلاعات مورد نیاز را بنویسید.'
+  if (!input.followUpDate || !isISODate(input.followUpDate)) errors.followUpDate = 'تاریخ پیگیری بعدی را انتخاب کنید.'
+  return { errors, ok: !errors.missingInfoNote && !errors.followUpDate }
+}
+
+export function missingInfoPatch(
+  lead: Lead,
+  input: { missingInfoNote: string; followUpDate: ISODate },
+): EntityPatch<'leads'> {
+  const contactOwnerId = resolveContactOwnerId(lead)
+  return {
+    stage: 'call_queue',
+    contactOwnerId,
+    assigneeId: contactOwnerId,
+    missingInfoNote: input.missingInfoNote.trim(),
+    followUpDate: input.followUpDate,
+  }
+}
+
+/** `۳ → ۲` (`استعلام مجدد از کارگاه`): keeps prior `printCategory` and quoted amount as reference. */
+export function validateReQuote(input: {
+  reQuoteReason: string
+  followUpDate: ISODate | null
+}): { errors: { reQuoteReason?: string; followUpDate?: string }; ok: boolean } {
+  const errors: { reQuoteReason?: string; followUpDate?: string } = {}
+  if (!input.reQuoteReason.trim()) errors.reQuoteReason = 'تغییرات یا دلیل استعلام مجدد را بنویسید.'
+  if (!input.followUpDate || !isISODate(input.followUpDate)) errors.followUpDate = 'ددلاین پاسخ کارگاه را انتخاب کنید.'
+  return { errors, ok: !errors.reQuoteReason && !errors.followUpDate }
+}
+
+export function reQuotePatch(
+  lead: Lead,
+  input: { reQuoteReason: string; followUpDate: ISODate },
+): EntityPatch<'leads'> {
+  const contactOwnerId = resolveContactOwnerId(lead)
+  const prevCount =
+    typeof lead.reQuoteCount === 'number' && Number.isInteger(lead.reQuoteCount) && lead.reQuoteCount >= 0
+      ? lead.reQuoteCount
+      : 0
+  return {
+    stage: 'awaiting_workshop',
+    contactOwnerId,
+    assigneeId: EMPLOYER_LIAISON,
+    reQuoteReason: input.reQuoteReason.trim(),
+    reQuoteCount: prevCount + 1,
+    hasWorkshopHistory: true,
+    followUpDate: input.followUpDate,
+  }
+}
+
+/** `LostArchive → Stage 1` (`بازگشایی به مرحله ۱`) with chosen contact owner & first follow-up date. */
+export function reopenFromLostPatch(
+  lead: Lead,
+  input: { contactOwnerId: SalesContactOwnerId; followUpDate: ISODate },
+): EntityPatch<'leads'> {
+  const safeOwner: SalesContactOwnerId = isSalesContactOwnerId(input.contactOwnerId)
+    ? input.contactOwnerId
+    : B2B_FOLLOW_UP_OWNER
+  const patch: EntityPatch<'leads'> = {
+    stage: 'call_queue',
+    contactOwnerId: safeOwner,
+    assigneeId: safeOwner,
+    followUpDate: input.followUpDate,
+    ...(lead.hasWorkshopHistory ? { hasWorkshopHistory: true } : {}),
+    lostReason: undefined,
+    lostNote: undefined,
+    lostAt: undefined,
+    lostFromStage: undefined,
+    rejectionCategory: null,
+    rejectionReason: null,
+  }
+  return patch
+}
+
+/** Direct lead creation contact owner: `'beik'` if created by `beik`, otherwise `'davari'` (never `'jahangiri'`). */
+export function defaultContactOwnerIdForCreator(userId: UserId): SalesContactOwnerId {
+  return userId === 'beik' ? 'beik' : B2B_FOLLOW_UP_OWNER
+}
+
+/**
+ * Merges only the changed (dirty) drawer fields into an atomic relay move patch without clobbering move keys.
+ * If the project manager changed `contactOwnerId` in the drawer before triggering the move, the new owner is
+ * preserved (and synced to `assigneeId` when landing in Stage 1 or Stage 3, while Stage 2 keeps `beik`).
+ */
+export function mergeDirtyIntoMovePatch(
+  dirtyPatch: EntityPatch<'leads'>,
+  movePatch: EntityPatch<'leads'>,
+): EntityPatch<'leads'> {
+  const merged = { ...dirtyPatch, ...movePatch } as Record<string, unknown>
+  if (
+    dirtyPatch.contactOwnerId &&
+    isSalesContactOwnerId(dirtyPatch.contactOwnerId) &&
+    movePatch.stage !== 'won'
+  ) {
+    merged.contactOwnerId = dirtyPatch.contactOwnerId
+    if (movePatch.stage === 'call_queue' || movePatch.stage === 'pricing') {
+      merged.assigneeId = dirtyPatch.contactOwnerId
+    }
+  }
+  return merged as EntityPatch<'leads'>
 }
 
 // ---------------------------------------------------------------------------
@@ -243,6 +471,7 @@ export function restoreFromLostPatch(lead: Lead, info: LostInfo, today: ISODate)
   return {
     stage: toInbox ? 'wednesday_review' : 'call_queue',
     followUpDate: toInbox ? lead.followUpDate : today,
+    ...(lead.hasWorkshopHistory ? { hasWorkshopHistory: true } : {}),
     lostReason: undefined,
     lostNote: undefined,
     lostAt: undefined,
@@ -388,6 +617,7 @@ export function buildReferralLead(input: ReferralInput, submittedBy: UserId, tod
     request: input.request.trim(),
     note: input.note.trim(),
     assigneeId: B2B_FOLLOW_UP_OWNER,
+    contactOwnerId: B2B_FOLLOW_UP_OWNER,
     submittedBy,
     followUpDate: today,
     estimatedValue: null,

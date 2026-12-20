@@ -38,6 +38,7 @@ Sprint 1's scope was specified by the team. The split of the later sprints is a 
 | 5 | چهارشنبه‌ها و دانش (Wednesday meeting, Phase 0, Wiki) and the Stealth PM Monitor: the final sprint | Done |
 | Batch 3 | فروش و مالی overhaul: 3-role views, 4-stage desk with order gate, `بایگانی ناموفق`, contract schedule, arrears, range report, `.xlsx` | Done |
 | Batch 4 | Content relay with production gate and `ذخیره‌ها`; dashboard drawers in place; weekly channel growth; `جدول انتشار` and the 3-sheet employer package; پروژه سایت → پشتیبانی سایت | Done |
+| Batch 5A | Automated 4-stage sales relay (`contactOwnerId`, gate modals, strict `1→4`/`2→4` blocking, `hasWorkshopHistory` delete guard, `reQuoteCount`, stale-stage guard, safe Undo) | Done |
 
 ## 3. Core Modules
 

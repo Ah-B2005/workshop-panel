@@ -5,7 +5,7 @@ import { useApp } from '../../context/useApp'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useToast } from '../../hooks/useToast'
 import { useToday } from '../../hooks/useToday'
-import type { B2BLead, LostReason, WednesdayMeeting } from '../../types'
+import type { B2BLead, ISODate, LostReason, SalesContactOwnerId, WednesdayMeeting } from '../../types'
 import {
   approveCompanyPatch,
   rejectCompanyPatch,
@@ -13,6 +13,7 @@ import {
   triageUndoPatch,
 } from '../../utils/leadWorkflow'
 import { restoreCompanyEntry, withApprovedCompany, withRejectedCompany } from '../../utils/meetingSession'
+import { isSalesContactOwnerId } from '../../utils/permissions'
 import { lostReasonText } from '../../utils/salesWorkflow'
 import type { ChangeSession } from './useMeetingSession'
 
@@ -20,6 +21,10 @@ export type TriageKind = 'approve' | 'reject'
 export interface RejectDecision {
   reason: LostReason
   note: string
+}
+export interface ApproveDecision {
+  contactOwnerId?: SalesContactOwnerId
+  followUpDate?: ISODate
 }
 type CompanyLists = Pick<WednesdayMeeting, 'approvedCompanies' | 'rejectedCompanies'>
 
@@ -36,7 +41,6 @@ export function useCompanyTriage(change: ChangeSession) {
   const { ensureCanTriage, ensureLeadPatch } = usePermissions()
   const toast = useToast()
   const today = useToday()
-  const owner = getUserName(B2B_FOLLOW_UP_OWNER)
   // The latest data: a dialog opened earlier, or another tab, may have decided this company already.
   const latest = useRef(data)
   useEffect(() => {
@@ -48,22 +52,36 @@ export function useCompanyTriage(change: ChangeSession) {
   }
   const inFlight = useRef(new Set<string>())
 
-  return async (rendered: B2BLead, kind: TriageKind, decision?: RejectDecision): Promise<boolean> => {
+  return async (
+    rendered: B2BLead,
+    kind: TriageKind,
+    decision?: RejectDecision,
+    approveOptions?: ApproveDecision,
+  ): Promise<boolean> => {
     if (!ensureCanTriage()) return false
     const lead = liveLead(rendered)
     if (lead.stage !== 'wednesday_review' || lead.deletedAt || inFlight.current.has(lead.id)) return false
     inFlight.current.add(lead.id)
     try {
-      return await decide(lead, kind, decision)
+      return await decide(lead, kind, decision, approveOptions)
     } finally {
       inFlight.current.delete(lead.id)
     }
   }
 
-  async function decide(lead: B2BLead, kind: TriageKind, decision?: RejectDecision): Promise<boolean> {
+  async function decide(
+    lead: B2BLead,
+    kind: TriageKind,
+    decision?: RejectDecision,
+    approveOptions?: ApproveDecision,
+  ): Promise<boolean> {
     if (kind === 'reject' && !decision) return false
     const name = lead.companyName.trim() || 'بدون نام'
     const previousLead = triageUndoPatch(lead)
+    const assignedOwner: SalesContactOwnerId = isSalesContactOwnerId(approveOptions?.contactOwnerId)
+      ? approveOptions.contactOwnerId
+      : B2B_FOLLOW_UP_OWNER
+    const assignedOwnerName = getUserName(assignedOwner)
     const company = { leadId: lead.id, companyName: name }
     const reasonText = decision ? lostReasonText(decision.reason, decision.note) : ''
     // The session's lists as the decision found them, read inside the queued change (not from a render).
@@ -74,7 +92,7 @@ export function useCompanyTriage(change: ChangeSession) {
         'leads',
         lead.id,
         kind === 'approve' || !decision
-          ? approveCompanyPatch(lead, today)
+          ? approveCompanyPatch(lead, today, approveOptions)
           : rejectCompanyPatch(lead, decision.reason, decision.note, today),
       )
     } catch {
@@ -100,7 +118,7 @@ export function useCompanyTriage(change: ChangeSession) {
 
     toast.success(
       kind === 'approve'
-        ? `«${name}» تایید شد و به «${SALES_STAGE_STEP_LABELS.call_queue}» ${owner} رفت.`
+        ? `«${name}» تایید شد و به «${SALES_STAGE_STEP_LABELS.call_queue}» ${assignedOwnerName} رفت.`
         : `«${name}» به «${LOST_ARCHIVE_LABEL}» رفت و در صورت‌جلسه ثبت شد.`,
       {
         label: 'بازگردانی',

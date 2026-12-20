@@ -1,5 +1,5 @@
 import { COMMISSION_RATES } from '../constants/contract'
-import { B2B_FOLLOW_UP_OWNER } from '../constants/team'
+import { B2B_FOLLOW_UP_OWNER, EMPLOYER_LIAISON } from '../constants/team'
 import type {
   CustomerPaymentStatus,
   EntityPatch,
@@ -10,6 +10,7 @@ import type {
   LeadTrack,
   NewEntity,
   PrintCategory,
+  SalesContactOwnerId,
   SalesStage,
   Toman,
   UserId,
@@ -18,7 +19,8 @@ import { syncPaidAmount, toToman, tomanInputError } from './finance'
 import { getOrderDay } from './financeSelectors'
 import { formatNumber, parseNumericInput } from './format'
 import { isISODate, jalaliMonthKeyOf } from './jalali'
-import { orderFieldDefaults, salesStageOf, type NormalizedLeadStage } from './salesWorkflow'
+import { resolveContactOwnerId } from './permissions'
+import { defaultContactOwnerIdForCreator, orderFieldDefaults, salesStageOf, type NormalizedLeadStage } from './salesWorkflow'
 
 /**
  * Editable shape of the lead drawer. Numbers stay text while typed and are parsed on save.
@@ -36,6 +38,8 @@ export interface LeadDraft {
   source: LeadSource | null
   suggestedBy: UserId
   assigneeId: UserId
+  /** Batch 5A: strictly `'beik' | 'davari'` (never `'jahangiri'`). */
+  contactOwnerId: SalesContactOwnerId
   stage: NormalizedLeadStage
   followUpDate: ISODate | null
   request: string
@@ -80,6 +84,7 @@ export function defaultLeadAssignee(track: LeadTrack, userId: UserId): UserId {
  * the referral desk flag one.
  */
 export function createLeadDraft(track: LeadTrack, userId: UserId, today: ISODate): LeadDraft {
+  const contactOwnerId = defaultContactOwnerIdForCreator(userId)
   return {
     track,
     name: '',
@@ -88,7 +93,8 @@ export function createLeadDraft(track: LeadTrack, userId: UserId, today: ISODate
     phone: '',
     source: DEFAULT_SOURCE[track],
     suggestedBy: userId,
-    assigneeId: defaultLeadAssignee(track, userId),
+    assigneeId: contactOwnerId,
+    contactOwnerId,
     stage: 'call_queue',
     followUpDate: today,
     request: '',
@@ -119,6 +125,7 @@ export function draftFromLead(lead: Lead): LeadDraft {
     source: lead.source,
     suggestedBy: isB2B ? lead.suggestedBy : lead.createdBy,
     assigneeId: lead.assigneeId,
+    contactOwnerId: resolveContactOwnerId(lead),
     stage,
     followUpDate: lead.followUpDate,
     request: lead.request,
@@ -203,22 +210,29 @@ function sharedFields(draft: LeadDraft, values: ParsedNumbers, source: LeadSourc
   }
 }
 
-/** A new lead from the drawer, in stage 1 to 3, with clean order fields. */
+/** A new direct lead from the drawer: always starts in Stage 1 (`call_queue`) with clean order fields. */
 export function draftToNewLead(draft: LeadDraft, values: ParsedNumbers, source: LeadSource): NewEntity<'leads'> {
-  const stage = NEW_LEAD_STAGES.find((candidate) => candidate === draft.stage) ?? 'call_queue'
-  const shared = { ...orderFieldDefaults(draft.printCategory), ...sharedFields(draft, values, source), rejectionReason: null }
+  const contactOwnerId: SalesContactOwnerId =
+    draft.contactOwnerId === 'beik' ? 'beik' : B2B_FOLLOW_UP_OWNER
+  const shared = {
+    ...orderFieldDefaults(draft.printCategory),
+    ...sharedFields(draft, values, source),
+    assigneeId: contactOwnerId,
+    contactOwnerId,
+    rejectionReason: null,
+  }
   if (draft.track === 'b2b') {
     return {
       ...shared,
       track: 'b2b',
-      stage,
+      stage: 'call_queue',
       companyName: draft.name.trim(),
       contactName: draft.contactName.trim(),
       industry: draft.industry.trim(),
       suggestedBy: draft.suggestedBy,
     }
   }
-  return { ...shared, track: 'b2c', stage, contactName: draft.name.trim(), isUrgent: draft.isUrgent }
+  return { ...shared, track: 'b2c', stage: 'call_queue', contactName: draft.name.trim(), isUrgent: draft.isUrgent }
 }
 
 /**
@@ -230,23 +244,41 @@ export function draftToNewLead(draft: LeadDraft, values: ParsedNumbers, source: 
  * `saved`: the draft as the drawer opened it (or as the last move left it). Given, the patch keeps only the fields
  * the member changed since: a payment, a follow-up or a note changed meanwhile in another tab and left alone here
  * keeps its newer stored value. An opening draft that no longer validates leaves the patch whole.
+ *
+ * Reassignment sync rule (Batch 5A): when `contactOwnerId` is actually changed by `بیک‌محمدلو`:
+ * - in live Stage 1 or Stage 3: sync `assigneeId` to the new `contactOwnerId`;
+ * - in live Stage 2: keep `assigneeId = 'beik'` (takes effect on return via `۲ → ۳` or `۲ → ۱`).
  */
 export function draftToLeadPatch(
   lead: Lead,
   draft: LeadDraft,
   values: ParsedNumbers,
   source: LeadSource,
-  options: { canSettle: boolean; saved?: LeadDraft },
+  options: { canSettle: boolean; canReassignOwner?: boolean; saved?: LeadDraft },
 ): EntityPatch<'leads'> {
   const patch: Record<string, unknown> = { ...buildLeadPatch(lead, draft, values, source, options.canSettle) }
   const saved = options.saved
   const base = saved ? validateLeadDraft(saved, lead.stage === 'won').values : null
+  const contactOwnerChanged = saved ? draft.contactOwnerId !== saved.contactOwnerId : draft.contactOwnerId !== resolveContactOwnerId(lead)
+
   if (saved && base && saved.source) {
     const before: Record<string, unknown> = { ...buildLeadPatch(lead, saved, base, saved.source, options.canSettle) }
     for (const key of Object.keys(patch)) {
       if (JSON.stringify(patch[key]) === JSON.stringify(before[key])) delete patch[key]
     }
   }
+
+  if (contactOwnerChanged && (options.canReassignOwner ?? options.canSettle)) {
+    const nextOwner: SalesContactOwnerId = draft.contactOwnerId === 'beik' ? 'beik' : B2B_FOLLOW_UP_OWNER
+    patch.contactOwnerId = nextOwner
+    const liveStage = salesStageOf(lead)
+    if (liveStage === 'call_queue' || liveStage === 'pricing') {
+      patch.assigneeId = nextOwner
+    } else if (liveStage === 'awaiting_workshop') {
+      patch.assigneeId = EMPLOYER_LIAISON
+    }
+  }
+
   return patch as EntityPatch<'leads'>
 }
 
@@ -285,6 +317,8 @@ export function withMovedFields(draft: LeadDraft, moved: LeadDraft): LeadDraft {
   return {
     ...draft,
     stage: moved.stage,
+    assigneeId: moved.assigneeId,
+    contactOwnerId: moved.contactOwnerId,
     amount: moved.amount,
     printCategory: moved.printCategory,
     paymentStatus: moved.paymentStatus,

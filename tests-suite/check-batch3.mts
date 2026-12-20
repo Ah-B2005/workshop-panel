@@ -149,7 +149,10 @@ check('roles: a settled order is locked for davari (amount, type, date, stage, d
   // The same values sent back unchanged, and other fields, are fine.
   assert.equal(perms.leadPatchRefusal(davari, settled, { estimatedValue: 20_000_000, stage: 'won', note: 'تحویل شد' }), null)
   assert.equal(perms.canDeleteLead(davari, settled), false)
-  assert.equal(perms.canDeleteLead(beik, settled), true)
+  // Batch 5A: Stage 4 (even for beik) cannot be hard-deleted, only archived; restoring a legacy trashed order stays PM-only.
+  assert.equal(perms.canDeleteLead(beik, settled), false)
+  assert.equal(perms.canRestoreTrashedLead(davari, settled), false)
+  assert.equal(perms.canRestoreTrashedLead(beik, settled), true)
   // Only beik records the client's settlement, on any order.
   const open = order(5_000_000, day(-1), { assigneeId: 'davari' })
   assert.equal(perms.leadPatchRefusal(davari, open, { clientSettled: true }), 'settlement')
@@ -169,9 +172,11 @@ check('review fix: a settled order moved out of stage 4 or archived by beik stay
     const gatePatch = { stage: 'won', estimatedValue: 1, printCategory: 'metal', clientSettled: true }
     assert.equal(perms.leadPatchRefusal(davari, moved, gatePatch), 'settled', stage)
     assert.equal(perms.leadPatchRefusal(beik, moved, gatePatch), null, stage)
-    // Restoring it from the trash is the same decision as deleting it.
+    // Batch 5A: stages 2–4, lost, and workshop-history Stage 1 cannot be hard-deleted; restoring legacy trash stays PM-only.
     assert.equal(perms.canDeleteLead(davari, moved), false, stage)
-    assert.equal(perms.canDeleteLead(beik, moved), true, stage)
+    assert.equal(perms.canDeleteLead(beik, moved), stage === 'call_queue', stage)
+    assert.equal(perms.canRestoreTrashedLead(davari, moved), false, stage)
+    assert.equal(perms.canRestoreTrashedLead(beik, moved), true, stage)
   }
   // `بازگردانی به جریان` of an archived settled order is refused for davari, allowed for beik.
   const archived = order(20_000_000, day(-3), { clientSettled: true, assigneeId: 'davari', stage: 'lost', lostReason: 'other', lostFromStage: 'won' })
@@ -410,7 +415,12 @@ check('inbox: a proposal waits for Wednesday; approval sends it to davari in sta
   assert.equal(proposal.companyName, 'شرکت نمونه')
   assert.equal(proposal.suggestedBy, 'jahangiri')
   const approved = lw.approveCompanyPatch(lead({ stage: 'wednesday_review', assigneeId: 'jahangiri', followUpDate: null }), today)
-  assert.deepEqual(approved, { stage: 'call_queue', assigneeId: 'davari', followUpDate: day(1) })
+  assert.deepEqual(approved, {
+    stage: 'call_queue',
+    contactOwnerId: 'davari',
+    assigneeId: 'davari',
+    followUpDate: day(1),
+  })
   const referral = sw.buildReferralLead(
     { name: ' مشتری ', source: 'telegram', contact: '@shop1', request: 'کار', note: '' }, 'jahangiri', today,
   )

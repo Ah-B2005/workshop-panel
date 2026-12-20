@@ -6,13 +6,13 @@ import type { ISODate, Lead } from '../../types'
 import { getLeadName } from '../../utils/finance'
 import { formatToman, toPersianDigits } from '../../utils/format'
 import { formatRelativeDay } from '../../utils/jalali'
-import { isOpenSalesLead } from '../../utils/salesWorkflow'
+import { isOpenSalesLead, salesStageOf } from '../../utils/salesWorkflow'
 import { compareSortValues, type SortDirection, type SortValue } from '../../utils/sort'
 import { DeadlinePill } from '../DeadlinePill'
 import { CARD, EmptyState } from '../ui'
 import { UserAvatar } from '../UserAvatar'
 import { ContactChip } from './ContactChip'
-import { PrintCategoryPill, SettledOrderMark, StagePill, TrackPill } from './SalesPills'
+import { PrintCategoryPill, ReQuoteBadge, SettledOrderMark, StagePill, TrackPill } from './SalesPills'
 
 type SortKey = 'followUp' | 'amount' | 'updated'
 
@@ -144,6 +144,7 @@ export function LeadTable({
                   <td className="px-3 py-2.5">
                     <span className="flex flex-wrap items-center gap-1">
                       <StagePill stage={lead.stage} />
+                      <ReQuoteBadge count={lead.reQuoteCount} />
                       {lead.stage === 'won' && lead.clientSettled && <SettledOrderMark />}
                     </span>
                   </td>
@@ -163,7 +164,7 @@ export function LeadTable({
                     )}
                   </td>
                   <td className="hidden px-3 py-2.5 lg:table-cell">
-                    {lead.estimatedValue !== null ? (
+                    {lead.estimatedValue !== null && salesStageOf(lead) !== 'call_queue' ? (
                       <span className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs text-slate-700 tabular-nums">{formatToman(lead.estimatedValue)}</span>
                         <PrintCategoryPill category={lead.printCategory} />

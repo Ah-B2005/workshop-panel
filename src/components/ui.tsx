@@ -92,15 +92,18 @@ export function Field({ label, htmlFor, hint, error, isRequired, className = '',
 export function ChipToggle({
   isSelected,
   onClick,
+  disabled,
   children,
 }: {
   isSelected: boolean
   onClick: () => void
+  disabled?: boolean
   children: ReactNode
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       aria-pressed={isSelected}
       onClick={onClick}
       className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors disabled:cursor-not-allowed sm:min-h-9 ${

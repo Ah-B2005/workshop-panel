@@ -1,10 +1,11 @@
 import {
   PHASE_ZERO_GROUP_LABELS,
+  SALES_WORKSHOP_DEADLINE_LABEL,
   SITE_SUPPORT_TITLE,
   SITE_TICKET_STAGE_LABELS,
   WEDNESDAY_MEETING_TITLE,
 } from '../../constants/labels'
-import { isPmMember, TEAM_IDS } from '../../constants/team'
+import { EMPLOYER_LIAISON, isPmMember, TEAM_IDS } from '../../constants/team'
 import type {
   Database,
   ISODate,
@@ -229,15 +230,16 @@ export function buildCalendarEvents(
     const isOpen = isOpenSalesLead(lead)
 
     if (isOpen && isInRange(lead.followUpDate, range)) {
+      const isWorkshopStage = salesStageOf(lead) === 'awaiting_workshop'
       events.push({
         key: `lead-${lead.id}`,
         date: lead.followUpDate,
         category: 'sales',
         kind: 'lead_follow_up',
-        title: `پیگیری: ${name}`,
+        title: isWorkshopStage ? `${SALES_WORKSHOP_DEADLINE_LABEL}: ${name}` : `پیگیری: ${name}`,
         statusLabel: salesStageLabel(lead.stage),
-        statusTone: 'emerald',
-        assigneeIds: [lead.assigneeId],
+        statusTone: isWorkshopStage ? 'amber' : 'emerald',
+        assigneeIds: [isWorkshopStage ? EMPLOYER_LIAISON : lead.assigneeId],
         isCompleted: false,
         isRecurring: false,
         isArchived: false,

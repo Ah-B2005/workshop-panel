@@ -291,6 +291,9 @@ export type PrintCategory = 'standard' | 'metal'
 /** What the customer has paid the workshop so far. `deposit` and `settled` are the Sprint 1 keys. */
 export type CustomerPaymentStatus = 'pending' | 'deposit' | 'settled'
 
+/** Members allowed to own sales follow-up (`مسئول تماس`). Strictly `'beik' | 'davari'`, never `'jahangiri'`. */
+export type SalesContactOwnerId = 'beik' | 'davari'
+
 /** Quick reasons for a lost lead, so the Wednesday report can count them. */
 export type RejectionCategory = 'price' | 'lead_time' | 'no_material' | 'no_response' | 'other'
 
@@ -347,6 +350,23 @@ interface LeadBase extends BaseEntity {
    * (`getOrderJalaliMonth`). Kept when the order moves back, and reused when it is confirmed again.
    */
   confirmedAt?: ISODate
+  // Batch 5A: automated 4-stage sales relay (optional; DB_VERSION stays 6).
+  /** Follow-up contact owner (`مسئول تماس`). Strictly `'beik' | 'davari'`; fallback `'davari'`. */
+  contactOwnerId?: SalesContactOwnerId
+  /** Required need/specs summary entered on `۱ → ۲`. */
+  workshopSummary?: string
+  /** Optional delivery timeline or workshop quote note entered on `۲ → ۳` or `۱ → ۳`. */
+  quoteNote?: string
+  /** Required missing-info note entered on `۲ → ۱` (stored apart from sales `note`). */
+  missingInfoNote?: string
+  /** Non-negative integer count of `۳ → ۲` re-quote rounds. */
+  reQuoteCount?: number
+  /** Required reason/changes entered on the latest `۳ → ۲` re-quote. */
+  reQuoteReason?: string
+  /** Becomes `true` on first entry into Stage 2; persists across archive/reopen to block hard-delete. */
+  hasWorkshopHistory?: boolean
+  /** Non-blocking reminder flag checked on `۱ → ۲` (`referredAt` stays the copy timestamp proof). */
+  referralCardSent?: boolean
 }
 
 export interface B2BLead extends LeadBase {

@@ -1,6 +1,6 @@
 import { useApp, useCurrentUser } from '../context/useApp'
 import { SCRIPT_AND_REVIEW_OWNER } from '../constants/team'
-import type { ContentItem, ExpenseEntry, Lead, SiteRequestSource, UserId } from '../types'
+import type { ContentItem, ExpenseEntry, Lead, SalesStage, SiteRequestSource, UserId } from '../types'
 import {
   canDeleteContent,
   canManageContentSchedule,
@@ -11,8 +11,12 @@ import {
   canMutateAssignedItem,
   canMutateExpense,
   canMutateLead,
+  canReassignContactOwner,
+  canRestoreTrashedLead,
+  canTransitionLead,
   canTriageCompany,
   COMPANY_DECISION_TEXT,
+  contactOwnerChangeText,
   contractRateText,
   employerSettlementText,
   hasFullSalesAccess,
@@ -86,10 +90,20 @@ export function usePermissions() {
 
     canMutateLead: (lead: Lead) => canMutateLead(currentUser, lead),
     canDeleteLead: (lead: Lead) => canDeleteLead(currentUser, lead),
+    canRestoreTrashedLead: (lead: Lead) => canRestoreTrashedLead(currentUser, lead),
+    canReassignContactOwner: canReassignContactOwner(currentUser),
+    canTransitionLead: (lead: Lead, to: SalesStage | 'lost') => canTransitionLead(currentUser, lead, to),
     isSettledLocked: (lead: Lead) => isSettledOrderLocked(currentUser, lead),
     ensureCanMutateLead: (lead: Lead): boolean =>
       canMutateLead(getSignedInUser(), lead) || refuse(readOnlyErrorText(leadOwnerId(lead))),
-    /** Ownership, the settlement right and the settled-order lock, for one change of `lead`. */
+    ensureCanTransitionLead: (lead: Lead, to: SalesStage | 'lost'): boolean => {
+      const user = getSignedInUser()
+      if (canTransitionLead(user, lead, to)) return true
+      if (isSettledOrderLocked(user, lead)) return refuse(leadRefusalText('settled', lead))
+      if (lead.stage === 'awaiting_workshop') return refuse(readOnlyErrorText(lead.assigneeId))
+      return refuse(readOnlyErrorText(leadOwnerId(lead)))
+    },
+    /** Ownership, the settlement right, contact-owner rule and the settled-order lock, for one change of `lead`. */
     ensureLeadPatch: (lead: Lead, patch: Readonly<Record<string, unknown>>): boolean => {
       const refusal = leadPatchRefusal(getSignedInUser(), lead, patch)
       return refusal === null || refuse(leadRefusalText(refusal, lead))
@@ -97,8 +111,19 @@ export function usePermissions() {
     ensureCanDeleteLead: (lead: Lead): boolean => {
       const user = getSignedInUser()
       if (!canMutateLead(user, lead)) return refuse(readOnlyErrorText(leadOwnerId(lead)))
-      return canDeleteLead(user, lead) || refuse(leadRefusalText('settled', lead))
+      if (isSettledOrderLocked(user, lead)) return refuse(leadRefusalText('settled', lead))
+      return (
+        canDeleteLead(user, lead) ||
+        refuse('سرنخ‌هایی که وارد کارگاه یا مراحل بعدی شده‌اند حذف نمی‌شوند؛ از «ناموفق / بایگانی» استفاده کنید.')
+      )
     },
+    ensureCanRestoreTrashedLead: (lead: Lead): boolean => {
+      const user = getSignedInUser()
+      if (!canMutateLead(user, lead)) return refuse(readOnlyErrorText(leadOwnerId(lead)))
+      return canRestoreTrashedLead(user, lead) || refuse(leadRefusalText('settled', lead))
+    },
+    ensureCanReassignContactOwner: (): boolean =>
+      canReassignContactOwner(getSignedInUser()) || refuse(contactOwnerChangeText()),
     ensureCanTriage: (): boolean => canTriageCompany(getSignedInUser()) || refuse(COMPANY_DECISION_TEXT),
     ensureCanSettle: (): boolean => canManageEmployerSettlement(getSignedInUser()) || refuse(employerSettlementText()),
     ensureCanChangeRate: (): boolean => canChangeContractRate(getSignedInUser()) || refuse(contractRateText()),
