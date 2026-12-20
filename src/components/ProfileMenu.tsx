@@ -1,0 +1,84 @@
+import { ChevronDown, LogOut } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
+import { useApp, useCurrentUser } from '../context/useApp'
+import { useOverlay } from '../hooks/useOverlay'
+import { DataToolsMenu, type DataToolActions } from './DataTools'
+import { UserAvatar } from './UserAvatar'
+import { UserSwitcher } from './UserSwitcher'
+
+/** Desktop sidebar menu. On phones the same actions live in the `بیشتر` drawer. */
+export function ProfileMenu({ dataTools }: { dataTools: DataToolActions }) {
+  const currentUser = useCurrentUser()
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [isOpen, setIsOpen] = useState(false)
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((current) => !current)}
+        className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 text-start hover:bg-slate-800/80"
+      >
+        <UserAvatar user={currentUser} tone="dark" isDecorative />
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block truncate text-sm font-semibold text-white">{currentUser.name}</span>
+          <span className="block truncate text-xs text-slate-400">{currentUser.focus}</span>
+        </span>
+        <ChevronDown
+          aria-hidden
+          className={`size-4 shrink-0 text-slate-500 ${isOpen ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {isOpen && (
+        <ProfilePanel containerRef={containerRef} dataTools={dataTools} onClose={() => setIsOpen(false)} />
+      )}
+    </div>
+  )
+}
+
+function ProfilePanel({
+  containerRef,
+  dataTools,
+  onClose,
+}: {
+  containerRef: RefObject<HTMLDivElement | null>
+  dataTools: DataToolActions
+  onClose: () => void
+}) {
+  const { signOut } = useApp()
+  const panelRef = useRef<HTMLDivElement>(null)
+  useOverlay(panelRef, { onClose })
+
+  const closeFromOutside = useEffectEvent((event: PointerEvent) => {
+    if (event.target instanceof Node && !containerRef.current?.contains(event.target)) onClose()
+  })
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => closeFromOutside(event)
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
+  }, [])
+
+  return (
+    <div
+      ref={panelRef}
+      role="dialog"
+      aria-label="حساب کاربری"
+      className="absolute inset-x-0 bottom-full z-30 mb-2 rounded-xl border border-slate-700 bg-slate-800 p-2 shadow-xl motion-safe:animate-pop-in"
+    >
+      <UserSwitcher onSwitch={onClose} />
+      <div className="my-2 border-t border-slate-700" />
+      <DataToolsMenu actions={dataTools} onPicked={onClose} size="popover" />
+      <div className="my-2 border-t border-slate-700" />
+      <button
+        type="button"
+        onClick={signOut}
+        className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 text-sm text-slate-300 hover:bg-rose-500/15 hover:text-rose-200"
+      >
+        <LogOut aria-hidden className="size-4 -scale-x-100" />
+        خروج
+      </button>
+    </div>
+  )
+}
