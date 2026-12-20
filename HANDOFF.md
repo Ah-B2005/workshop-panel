@@ -5,7 +5,7 @@ adds what those two do not say: the verified state, the traps, and what comes ne
 
 ## 1. Verified baseline (end of Batch 4)
 - Done: Sprints 1–5 + 5.5, Batches 1–4. `DB_VERSION = 6`, unchanged on purpose (every Batch 2–4 field is optional).
-- 792/792 checks pass, identical in `Asia/Tehran`, `America/Los_Angeles` and `UTC` (13 suites, 264 checks per zone).
+- 801/801 checks pass, identical in `Asia/Tehran`, `America/Los_Angeles` and `UTC` (13 suites, 267 checks per zone).
 - `tsc --noEmit`: 0 errors. `oxlint`: 0 errors, 10 old warnings (never add one). `vite build`: clean, hash-only chunks.
 - NOT done yet: no real-browser run, no real-Excel open of the `.xlsx` files (see section 4).
 - Not a git repository, on purpose (CLAUDE.md: no Git/GitHub/Supabase unless the user asks).
@@ -39,8 +39,8 @@ adds what those two do not say: the verified state, the traps, and what comes ne
   `getPageMember()`), against the STORED record, never the render-time copy.
 - Stale-draft rule: a drawer writes only the fields the member changed since opening; an empty patch closes without
   a write. Done in `SiteSupportDrawer` (`siteTicketDraftPatch({ ...ticket, ...savedDraft }, draft)`) and
-  `ContentDrawer` (`draftToEditPatch(stored, draft, links, canPlan, savedDraft)` in `utils/contentDraft.ts`).
-  `LeadDrawer`: see section 7.
+  `ContentDrawer` (`draftToEditPatch(stored, draft, links, canPlan, savedDraft)` in `utils/contentDraft.ts`) and
+  `LeadDrawer` (`draftToLeadPatch(..., { canSettle, saved: savedDraft })` in `utils/leadDraft.ts`).
 - `undoSiteTicketChange` skips any key edited after the write it undoes.
 - No `setState` in `useEffect`: drawers auto-close by deriving during render; deep links carry nonces.
 - `src/services/seed.ts` has CRLF line endings; every seed date is relative to `new Date()`.
@@ -57,7 +57,7 @@ adds what those two do not say: the verified state, the traps, and what comes ne
 - Never render role names; `مدیر پروژه` appears nowhere. Refusals name the record's owner, never "no access".
 
 ### 2.4 Test suites and files outside the repo
-- All test suites and the runner live in `./tests-suite/` (`check-*.mts`, the `register.mjs` loader, `run-all.ps1`,
+- All test suites and the runner live in `./tests-suite/` (`check-*.mts`, the `register.mjs` + `ts-resolve.mjs` loader, `run-all.ps1`,
   which finds its folder through `$PSScriptRoot`). They import `src/` by the absolute path `D:/Amir/3dprint-panel/src/`.
   `.oxlintrc.json` ignores `tests-suite/**`, so the app's lint baseline stays at 10 warnings.
 - The old pre-Batch-4 website UI was moved (not deleted) to a temp folder that a reboot or cleanup can clear:
@@ -78,8 +78,8 @@ adds what those two do not say: the verified state, the traps, and what comes ne
 
 ## 4. Known open items and a 5-minute manual QA
 Open items:
-1. The wiki contract summary (`src/constants/contractSummary.ts`) still describes the site as a separate project with
-   out-of-contract cost estimates. It is contract wording: the user decides the new text.
+1. Resolved: the wiki contract summary now describes post-launch site support and maintenance, with no costs.
+   Already stored data keeps the old article text until a demo reset or a clean start, because `DB_VERSION` stays 6.
 2. `ContentDrawer`, two tabs: if another tab moves a card forward and fills a link the new stage requires while the
    drawer is open, the drawer still shows that field empty and asks for it again before saving.
 3. There is no `npm test`: the suites run only through `tests-suite\run-all.ps1` (2.4).
@@ -121,8 +121,8 @@ Read-only audit after Batch 4. No `src/` file was changed by it.
 
 | # | Where | Severity | Finding | Suggested fix |
 | --- | --- | --- | --- | --- |
-| 1 | `src/components/sales/LeadDrawer.tsx:234`, `src/utils/leadDraft.ts:230` | Medium | Same stale-draft overwrite as the one fixed in the content and site drawers: `draftToLeadPatch` writes every field from the drawer's copy, including `paymentStatus`, `paidAmount`, `confirmedAt` and `clientSettled` on an order. A follow-up date, note or payment changed in another tab after opening is reverted by a save here. | Same fix as `ContentDrawer`: build the patch from `savedDraft` too (the drawer already keeps it and updates it after a move, line 115) and drop every key that is equal in both. Close without a write when the patch is empty. Add a test. |
-| 2 | `src/constants/contractSummary.ts:24` | Low | The wiki contract text still says `پروژه سایت` with `خارج از قرارداد` costs (open item 1). | New wording from the user; seeded wiki data needs the same text. |
+| 1 | `src/components/sales/LeadDrawer.tsx:234`, `src/utils/leadDraft.ts:230` | RESOLVED (was Medium; 3 checks in `check-sales.mts`) | Same stale-draft overwrite as the one fixed in the content and site drawers: `draftToLeadPatch` writes every field from the drawer's copy, including `paymentStatus`, `paidAmount`, `confirmedAt` and `clientSettled` on an order. A follow-up date, note or payment changed in another tab after opening is reverted by a save here. | Same fix as `ContentDrawer`: build the patch from `savedDraft` too (the drawer already keeps it and updates it after a move, line 115) and drop every key that is equal in both. Close without a write when the patch is empty. Add a test. |
+| 2 | `src/constants/contractSummary.ts:24` | RESOLVED (was Low; checked in `check-sprint5.mts`) | The wiki contract text still says `پروژه سایت` with `خارج از قرارداد` costs (open item 1). | New wording from the user; seeded wiki data needs the same text. |
 | 3 | `src/types/index.ts:555`, `src/utils/passwordGuard.ts:3`, `src/constants/labels.ts:49` | Info | The other `پروژه سایت` / `خارج از قرارداد` hits are code comments and the label the wiki text uses. | None. |
 | 4 | `src/components/useDataTools.tsx:52-55, 119, 154`; `DataTools.tsx:213, 229` | Pass | Backup, restore and clean start check `canUseFullBackup` again with the member signed in now. Restore and clean start go through `withSiteGuard` → `keepSiteData`. The rows are hidden without the right. | None. |
 | 5 | `src/utils/xlsxExport.ts:120, 218` | Pass | Cells are formula-neutralized and stripped of invalid XML characters; sheet names are sanitized. `contentWorkflow.ts` was not read again (35 checks cover it). | None. |

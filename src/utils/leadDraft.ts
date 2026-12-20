@@ -226,14 +226,38 @@ export function draftToNewLead(draft: LeadDraft, values: ParsedNumbers, source: 
  * order also saves its payment and its day (frozen into `confirmedAt`, with the month it is filed under);
  * `clientSettled` only when the member may record the client's settlement. A lead that left stage 4 keeps its
  * order fields untouched, so moving it back restores them.
+ *
+ * `saved`: the draft as the drawer opened it (or as the last move left it). Given, the patch keeps only the fields
+ * the member changed since: a payment, a follow-up or a note changed meanwhile in another tab and left alone here
+ * keeps its newer stored value. An opening draft that no longer validates leaves the patch whole.
  */
 export function draftToLeadPatch(
   lead: Lead,
   draft: LeadDraft,
   values: ParsedNumbers,
   source: LeadSource,
-  options: { canSettle: boolean },
+  options: { canSettle: boolean; saved?: LeadDraft },
 ): EntityPatch<'leads'> {
+  const patch: Record<string, unknown> = { ...buildLeadPatch(lead, draft, values, source, options.canSettle) }
+  const saved = options.saved
+  const base = saved ? validateLeadDraft(saved, lead.stage === 'won').values : null
+  if (saved && base && saved.source) {
+    const before: Record<string, unknown> = { ...buildLeadPatch(lead, saved, base, saved.source, options.canSettle) }
+    for (const key of Object.keys(patch)) {
+      if (JSON.stringify(patch[key]) === JSON.stringify(before[key])) delete patch[key]
+    }
+  }
+  return patch as EntityPatch<'leads'>
+}
+
+function buildLeadPatch(
+  lead: Lead,
+  draft: LeadDraft,
+  values: ParsedNumbers,
+  source: LeadSource,
+  canSettle: boolean,
+): EntityPatch<'leads'> {
+  const options = { canSettle }
   const shared: EntityPatch<'leads'> = { ...sharedFields(draft, values, source) }
   if (lead.stage === 'won') {
     const confirmedAt = draft.confirmedAt && isISODate(draft.confirmedAt) ? draft.confirmedAt : getOrderDay(lead)

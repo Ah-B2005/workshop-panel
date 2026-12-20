@@ -231,11 +231,17 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
 
     let patch: EntityPatch<'leads'> | null = null
     if (lead) {
-      patch = draftToLeadPatch(lead, draft, values, source, { canSettle: permissions.canSettle })
+      // Only what was changed here since opening: another tab's edits to untouched fields are kept.
+      patch = draftToLeadPatch(lead, draft, values, source, { canSettle: permissions.canSettle, saved: savedDraft })
       if (isLocked) {
         const unlocked: Record<string, unknown> = { ...patch }
         for (const key of SETTLED_ORDER_FIELDS) delete unlocked[key]
         patch = unlocked as EntityPatch<'leads'>
+      }
+      // Nothing changed here: no write, no empty entry in the lead's log.
+      if (Object.keys(patch).length === 0) {
+        onClose()
+        return
       }
       // The stored lead decides (owner, settlement right, settled lock), never the values in this form.
       if (!permissions.ensureLeadPatch(lead, patch)) return

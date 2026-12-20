@@ -1,6 +1,6 @@
 import { toPersianDigits } from '../utils/format'
 import { COMMISSION_RATES, MONTHLY_REELS_MAX, MONTHLY_REELS_MIN } from './contract'
-import { GLOSSARY, WIKI_CATEGORY_LABELS } from './labels'
+import { WIKI_CATEGORY_LABELS } from './labels'
 
 /**
  * The `خلاصه تعهدات قرارداد` article of پایگاه دانش, read by the whole team. Its percentages come from the
@@ -21,7 +21,7 @@ export const CONTRACT_SUMMARY_BODY = [
     `- محتوا: ${MONTHLY_REELS_MIN} تا ${MONTHLY_REELS_MAX} ریلز در ماه، به‌علاوه پست‌های بله و تلگرام و استوری‌های اینستاگرام.`,
   ),
   '- فروش شرکتی: پیگیری شرکت‌هایی که جلسه چهارشنبه تایید می‌کند و کپی کارت ارجاع برای هر سفارش، به‌عنوان سند پورسانت.',
-  `- پروژه سایت: پروژه‌ای مستقل با محدوده توافق‌شده؛ هر درخواست بیرون از آن با برچسب «${GLOSSARY.outOfContract}» و برآورد هزینه جدا ثبت می‌شود.`,
+  '- پشتیبانی و نگهداری سایت پس از راه‌اندازی: رسیدگی به درخواست‌ها و اصلاحات کارفرما، و پیگیری تمدید دامنه، هاست و بکاپ.',
   '',
   'اطلاعات ورود پیج‌ها، هاست و دامنه نزد کارفرما می‌ماند و هرگز در پنل ثبت نمی‌شود.',
 ].join('\n')

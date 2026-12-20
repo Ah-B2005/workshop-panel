@@ -126,6 +126,40 @@ check('statement and referral card', () => {
   assert.ok(!card.includes('تومان'))
 })
 
+// --- LeadDrawer stale draft: only what was edited since opening is written ---------------------------------
+const LD = await import(`${src}utils/leadDraft.ts`)
+const { readFileSync } = await import('node:fs')
+const wonLead: any = seed.leads.find((lead: any) => lead.stage === 'won' && !lead.deletedAt)
+const leadSave = (stored: any, draft: any, saved?: any) =>
+  LD.draftToLeadPatch(stored, draft, LD.validateLeadDraft(draft, true).values, draft.source, { canSettle: true, saved })
+
+check('lead drawer: settlement and note changed in another tab survive an edit here', () => {
+  const saved = LD.draftFromLead(wonLead)
+  const stored = { ...wonLead, clientSettled: !wonLead.clientSettled, note: 'از تب دیگر', followUpDate: null }
+  const patch = leadSave(stored, { ...saved, request: 'درخواست تازه' }, saved)
+  assert.deepEqual(Object.keys(patch), ['request'])
+  const after = { ...stored, ...patch }
+  assert.equal(after.clientSettled, !wonLead.clientSettled)
+  assert.equal(after.note, 'از تب دیگر')
+  // Without the opening draft (the old behaviour) the stale copy reverted the settlement.
+  assert.equal(leadSave(stored, { ...saved, request: 'درخواست تازه' }).clientSettled, wonLead.clientSettled)
+})
+
+check('lead drawer: nothing changed is an empty patch; an edited amount is written with its derived fields', () => {
+  const saved = LD.draftFromLead(wonLead)
+  assert.deepEqual(leadSave(wonLead, saved, saved), {})
+  const bigger = leadSave(wonLead, { ...saved, amount: String(Number(wonLead.estimatedValue) + 1000) }, saved)
+  assert.equal(bigger.estimatedValue, Number(wonLead.estimatedValue) + 1000)
+  assert.equal('note' in bigger, false)
+  assert.equal('clientSettled' in bigger, false)
+})
+
+check('lead drawer: saves against its opening draft and skips an empty write', () => {
+  const source = readFileSync('D:/Amir/3dprint-panel/src/components/sales/LeadDrawer.tsx', 'utf8')
+  assert.match(source, /canSettle: permissions\.canSettle, saved: savedDraft/)
+  assert.match(source, /if \(Object\.keys\(patch\)\.length === 0\) \{\s*onClose\(\)\s*return/)
+})
+
 console.log(results.join('\n'))
 console.log(`\n${results.length} checks passed (TZ=${process.env.TZ ?? 'local'})`)
 console.log('\n--- statement preview ---\n' + buildSettlementMessage(ledger))

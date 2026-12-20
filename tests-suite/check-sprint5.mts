@@ -595,8 +595,12 @@ check('password guard: blocks credentials, allows the seed and ordinary words', 
 
 check('wiki seed: four categories; contract summary carries the contract terms (no Toman figure since Batch 3)', () => {
   assert.deepEqual([...new Set(seed.wiki.map((a: { category: string }) => a.category))].sort(), ['call_script', 'contract', 'faq', 'links'])
-  for (const phrase of ['حق‌الزحمه ثابت ماهانه', 'نرخ جاری قرارداد', '۱۰٪', '۶٪', '۴ تا ۶ ریلز در ماه', 'بله', 'تلگرام', 'استوری', 'پروژه سایت']) {
+  for (const phrase of ['حق‌الزحمه ثابت ماهانه', 'نرخ جاری قرارداد', '۱۰٪', '۶٪', '۴ تا ۶ ریلز در ماه', 'بله', 'تلگرام', 'استوری', 'پشتیبانی و نگهداری سایت']) {
     assert.ok(CONTRACT_SUMMARY_BODY.includes(phrase), phrase)
+  }
+  // Batch 4: no more out-of-contract site costs, and not the module's own title (داوری reads the wiki too).
+  for (const phrase of ['پروژه سایت', 'خارج از قرارداد', 'برآورد هزینه', 'پشتیبانی سایت', 'مدیر پروژه']) {
+    assert.equal(CONTRACT_SUMMARY_BODY.includes(phrase), false, phrase)
   }
   assert.equal(CONTRACT_SUMMARY_BODY.includes('تومان'), false)
   const faq = seed.wiki.find((a: { id: string }) => a.id === 'wiki-2')
