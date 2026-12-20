@@ -119,20 +119,93 @@ function cellsOf(sheet: string): Map<string, Cell> {
 
 const colIndex = (letters: string) => [...letters].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0)
 
+function validateStylesOoxml(styles: string) {
+  // Exact section order: numFmts → fonts → fills → borders → cellStyleXfs → cellXfs → cellStyles
+  const sections = ['<numFmts ', '<fonts ', '<fills ', '<borders ', '<cellStyleXfs ', '<cellXfs ', '<cellStyles ']
+    .map((tag) => styles.indexOf(tag))
+  for (let i = 0; i < sections.length; i += 1) {
+    assert.ok(sections[i] > 0, `styles.xml missing section ${i}`)
+    if (i > 0) assert.ok(sections[i] > sections[i - 1], `styles.xml out of order at ${i}`)
+  }
+  // Accurate count attributes
+  for (const [container, item] of [
+    ['numFmts', '<numFmt '],
+    ['fonts', '<font>'],
+    ['fills', '<fill>'],
+    ['borders', '<border>'],
+    ['cellStyleXfs', '<xf '],
+    ['cellXfs', '<xf '],
+    ['cellStyles', '<cellStyle '],
+  ] as const) {
+    const match = styles.match(new RegExp(`<${container} count="(\\d+)">([\\s\\S]*?)</${container}>`))
+    assert.ok(match, `styles.xml ${container} count`)
+    const found = match[2].split(item).length - 1
+    assert.equal(Number(match[1]), found, `styles.xml ${container} count mismatch`)
+  }
+  // Reserved fills 0 = none, 1 = gray125
+  const fillsBody = styles.match(/<fills count="\d+">([\s\S]*?)<\/fills>/)![1]
+  const fills = [...fillsBody.matchAll(/<fill>([\s\S]*?)<\/fill>/g)].map((m) => m[1])
+  assert.ok(fills[0].includes('patternType="none"'), 'fill 0 must be none')
+  assert.ok(fills[1].includes('patternType="gray125"'), 'fill 1 must be gray125')
+  // Every rgb color must be 8-char uppercase ARGB (never `#` or 6-char hex)
+  for (const rgb of styles.matchAll(/rgb="([^"]*)"/g)) {
+    assert.match(rgb[1], /^[0-9A-F]{8}$/, `invalid ARGB color: ${rgb[1]}`)
+  }
+  // Never pair indent with horizontal="center"
+  for (const align of styles.matchAll(/<alignment ([^/]*)\/>/g)) {
+    if (align[1].includes('horizontal="center"')) {
+      assert.ok(!align[1].includes('indent='), `indent forbidden on centered style: ${align[1]}`)
+    }
+  }
+  // Persian text styles carry readingOrder="2"
+  assert.ok(styles.includes('readingOrder="2"'), 'styles.xml must include readingOrder="2"')
+  // Every font uses Segoe UI with sans-serif family fallback (zero Tahoma remaining)
+  assert.ok(!styles.includes('Tahoma'), 'styles.xml must not contain Tahoma')
+  const fontsBody = styles.match(/<fonts count="\d+">([\s\S]*?)<\/fonts>/)![1]
+  const fonts = [...fontsBody.matchAll(/<font>([\s\S]*?)<\/font>/g)].map((m) => m[1])
+  for (const [index, font] of fonts.entries()) {
+    assert.ok(font.includes('<name val="Segoe UI"/>'), `font ${index} must use Segoe UI`)
+    assert.ok(font.includes('<family val="2"/>'), `font ${index} must include family="2"`)
+  }
+  // Money styles (4, 7, 20, 26, 34) and right-aligned LTR counts (30, 31): right-aligned, indent=1, readingOrder=1
+  const xfsBody = styles.match(/<cellXfs count="\d+">([\s\S]*?)<\/cellXfs>/)![1]
+  const xfs = [...xfsBody.matchAll(/<xf [^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g)].map((m) => m[0])
+  for (const idx of [4, 7, 20, 26, 30, 31, 34]) {
+    const xf = xfs[idx]
+    assert.ok(xf, `missing cellXf ${idx}`)
+    assert.ok(xf.includes('horizontal="right"'), `style ${idx} must be horizontal="right"`)
+    assert.ok(xf.includes('indent="1"'), `style ${idx} must have indent="1"`)
+    assert.ok(xf.includes('readingOrder="1"'), `style ${idx} must use readingOrder="1" (LTR)`)
+    assert.ok(!xf.includes('readingOrder="2"'), `style ${idx} must not use readingOrder="2"`)
+  }
+}
+
 function checkSheet(xml: string, name: string) {
   assertBalanced(xml, name)
-  const order = ['<sheetViews>', '<cols>', '<sheetData>', '<mergeCells'].map((tag) => xml.indexOf(tag))
-  assert.ok(order[0] > 0 && order[1] > order[0] && order[2] > order[1], `${name}: element order`)
-  if (order[3] >= 0) assert.ok(order[3] > xml.indexOf('</sheetData>'), `${name}: mergeCells after sheetData`)
+  // Strict OOXML worksheet order: sheetPr → sheetViews → sheetFormatPr → cols → sheetData → mergeCells → pageMargins → pageSetup
+  const tags = ['<sheetPr>', '<sheetViews>', '<sheetFormatPr ', '<cols>', '<sheetData>', '<pageMargins ', '<pageSetup ']
+  const positions = tags.map((tag) => xml.indexOf(tag))
+  for (let i = 0; i < positions.length; i += 1) {
+    assert.ok(positions[i] > 0, `${name}: missing ${tags[i]}`)
+    if (i > 0) assert.ok(positions[i] > positions[i - 1], `${name}: order before ${tags[i]}`)
+  }
+  const mergePos = xml.indexOf('<mergeCells')
+  if (mergePos >= 0) {
+    assert.ok(mergePos > xml.indexOf('</sheetData>') && mergePos < xml.indexOf('<pageMargins '), `${name}: mergeCells position`)
+  }
+  assert.ok(xml.includes('<pageSetUpPr fitToPage="1"/>'), `${name}: fitToPage="1"`)
+  assert.ok(xml.includes('orientation="landscape" fitToWidth="1" fitToHeight="0"'), `${name}: landscape fitToWidth`)
   assert.ok(xml.includes('<sheetView rightToLeft="1"'), `${name}: RTL`)
+  assert.ok(xml.includes('showGridLines="1"'), `${name}: showGridLines`)
   assert.ok(xml.includes('state="frozen"'), `${name}: frozen header`)
+  assert.ok(xml.includes('<selection pane="bottomLeft"'), `${name}: frozen pane selection`)
   let lastRow = 0
-  for (const row of xml.matchAll(/<row r="(\d+)">(.*?)<\/row>/gs)) {
+  for (const row of xml.matchAll(/<row r="(\d+)"[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const r = Number(row[1])
     assert.ok(r > lastRow, `${name}: row ${r} after ${lastRow}`)
     lastRow = r
     let lastCol = 0
-    for (const ref of row[2].matchAll(/<c r="([A-Z]+)(\d+)"/g)) {
+    for (const ref of (row[2] ?? '').matchAll(/<c r="([A-Z]+)(\d+)"/g)) {
       assert.equal(Number(ref[2]), r, `${name}: cell in row ${r}`)
       const c = colIndex(ref[1])
       assert.ok(c > lastCol, `${name}: column order in row ${r}`)
@@ -143,9 +216,18 @@ function checkSheet(xml: string, name: string) {
     const w = Number(width[1])
     assert.ok(w >= xlsx.MIN_COLUMN_WIDTH && w <= xlsx.MAX_COLUMN_WIDTH, `${name}: width ${w}`)
   }
-  // Every merge range is well formed and inside the sheet.
+  // Every merge range is well formed, non-overlapping, and inside the sheet.
+  const seen = new Set<string>()
   for (const merge of xml.matchAll(/<mergeCell ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"\/>/g)) {
-    assert.ok(colIndex(merge[1]) <= colIndex(merge[3]) && Number(merge[2]) <= Number(merge[4]), `${name}: merge ${merge[0]}`)
+    const c1 = colIndex(merge[1]), r1 = Number(merge[2]), c2 = colIndex(merge[3]), r2 = Number(merge[4])
+    assert.ok(c1 <= c2 && r1 <= r2, `${name}: merge ${merge[0]}`)
+    for (let r = r1; r <= r2; r += 1) {
+      for (let c = c1; c <= c2; c += 1) {
+        const key = `${r}:${c}`
+        assert.ok(!seen.has(key), `${name}: overlapping merge at ${key}`)
+        seen.add(key)
+      }
+    }
   }
   const cells = cellsOf(xml)
   for (const [ref, cell] of cells) {
@@ -185,6 +267,7 @@ function checkWorkbook(bytes: Uint8Array, sheetNames: readonly string[]) {
     assert.equal(new TextEncoder().encode(xml).length, entries.find((entry) => entry.name === name)!.data.length, `${name}: UTF-8 byte length`)
   }
   const styles = parts['xl/styles.xml']
+  validateStylesOoxml(styles)
   const xfCount = Number(styles.match(/<cellXfs count="(\d+)"/)![1])
   assert.equal(xfCount, (styles.match(/<cellXfs[^>]*>(.*?)<\/cellXfs>/)![1].match(/<xf /g) ?? []).length)
   const workbook = parts['xl/workbook.xml']
@@ -272,10 +355,10 @@ check('publication: only days with published content, by تاریخ نهایی �
   assert.deepEqual(first.channels.story, [])
   assert.deepEqual(third.channels.story, ['استوری پشت صحنه', 'استوری فیلامنت'])
   assert.deepEqual(third.channels.reels, [])
-  // Links: only the links a card has; an empty story link never leaves a dangling `اینستاگرام: `.
-  assert.deepEqual(third.links, ['استوری فیلامنت — بله: https://ble.ir/shop/7'])
+  // Links: each entry on its own clean lines (Persian title/platform line, then clean URL line); no dangling `اینستاگرام: `.
+  assert.deepEqual(third.links, ['استوری فیلامنت — بله\nhttps://ble.ir/shop/7'])
   assert.equal(first.links.length, 2)
-  assert.ok(first.links[1].includes('اینستاگرام: https://instagram.com/p/abc | تلگرام: https://t.me/shop/12'))
+  assert.ok(first.links[1].includes('اینستاگرام\nhttps://instagram.com/p/abc') && first.links[1].includes('تلگرام\nhttps://t.me/shop/12'))
   assert.deepEqual(reports.publicationChannelsOf(fixtures[0]), ['reels', 'telegram'])
   assert.deepEqual(reports.publicationChannelsOf(fixtures[2]), ['story', 'bale'])
   assert.equal(reports.publicationLinkLine(fixtures[3]), null)
@@ -290,7 +373,8 @@ check('publication: the sheet unzips, colour-coded headers, wrapped multi-post c
   const xml = parts['xl/worksheets/sheet1.xml']
   const header = ['A2', 'B2', 'C2', 'D2', 'E2', 'F2', 'G2'].map((ref) => cells.get(ref)!)
   assert.deepEqual(header.map((cell) => cell.text), ['تاریخ', 'روز هفته', 'ریلز اینستاگرام', 'استوری اینستاگرام', 'تلگرام', 'بله', 'لینک‌های انتشار'])
-  assert.deepEqual(header.map((cell) => cell.style), [3, 3, 10, 11, 12, 13, 14], 'channel colours')
+  // Unified Slate-800 executive headers across all 7 columns (zero rainbow pastel mismatch).
+  assert.deepEqual(header.map((cell) => cell.style), [3, 3, 3, 3, 3, 3, 3], 'unified executive headers')
   // Rows 3..5: the three days, nothing for days without content.
   assert.equal(cells.get('A3')!.text, J.formatJalali(d1, 'numeric'))
   assert.equal(cells.get('B3')!.text, J.PERSIAN_WEEKDAYS[J.persianWeekdayIndex(d1)])
@@ -298,20 +382,22 @@ check('publication: the sheet unzips, colour-coded headers, wrapped multi-post c
   assert.equal(cells.get('C3')!.style, 2, 'wrapText on a multi-post cell')
   assert.equal(cells.get('A5')!.text, J.formatJalali(d5, 'numeric'))
   assert.equal(cells.get('A6'), undefined, 'a blank row before the totals')
-  assert.equal(cells.get('G4')!.text, 'استوری فیلامنت — بله: https://ble.ir/shop/7')
+  assert.equal(cells.get('G4')!.text, 'استوری فیلامنت — بله\nhttps://ble.ir/shop/7')
   assert.ok(!xml.includes('اینستاگرام: <') && !/اینستاگرام: (\n|\||$)/.test(cells.get('G4')!.text!))
   // The hostile title: escaped, control character dropped, neutralized.
   assert.ok(cells.get('E5')!.text!.startsWith("'=HYPERLINK"), 'formula neutralized')
   assert.ok(xml.includes('&amp; &lt;b&gt;') && !xml.includes('\u0001'))
   const g5 = cells.get('G5')!.text!
-  assert.ok(g5.includes('تلگرام: https://t.me/shop/13') && !g5.includes('بله:'), 'a blank link is skipped')
-  // Totals: per channel placements, then the unique count; exact numbers, no formula anywhere.
+  assert.ok(g5.includes('https://t.me/shop/13') && !g5.includes('بله'), 'a blank link is skipped')
+  // Totals: per channel placements, then the unique count; exact numbers, merged A:B labels, no formula anywhere.
   const perChannel = findRow(cells, 'جمع انتشار هر کانال')!
   assert.deepEqual(['C', 'D', 'E', 'F'].map((col) => perChannel.columns.get(col)!.value), [2, 2, 2, 2])
   const unique = findRow(cells, 'تعداد کل محتواهای منتشرشده ماه')!
   assert.equal(unique.columns.get('C')!.value, 5)
   assert.equal(unique.row, perChannel.row + 1)
   assert.ok(![...cells.values()].some((cell) => cell.formula), 'never a SUM over text cells')
+  assert.ok(xml.includes(`<mergeCell ref="A${perChannel.row}:B${perChannel.row}"/>`))
+  assert.ok(xml.includes(`<mergeCell ref="A${unique.row}:B${unique.row}"/>`))
   assert.ok(xml.includes(`<mergeCell ref="C${unique.row}:F${unique.row}"/>`))
   assert.ok(xml.includes('<mergeCell ref="A1:G1"/>'))
   // Styles: none + gray125 first, the Batch 4 fills and formats present.
@@ -349,17 +435,17 @@ check('growth sheet: shaded baseline, engine deltas in green/red, `—` where un
   const { sheets: [cells] } = checkWorkbook(xlsx.buildXlsx([sheet]), [reports.GROWTH_SHEET_NAME])
   const timeline = G.buildGrowthTimelineOf(settings)
   const baseline = G.getGrowthBaseline(settings)
-  // Header: 3 + 2×3 + 2 columns; channel headers coloured.
+  // Header: unified Slate-800 executive style across all columns.
   assert.equal(cells.get('D2')!.text, labels.CHANNEL_COUNT_LABELS.instagram)
-  assert.equal(cells.get('D2')!.style, 10)
+  assert.equal(cells.get('D2')!.style, 3)
   assert.equal(cells.get('H2')!.text, labels.CHANNEL_COUNT_LABELS.bale)
-  assert.equal(cells.get('H2')!.style, 13)
-  // Row 3: the baseline, shaded.
+  assert.equal(cells.get('H2')!.style, 3)
+  // Row 3: the baseline, shaded (Indigo-50 baselineText=13, baselineCount=14).
   assert.equal(cells.get('C3')!.text, 'مبنا')
-  assert.equal(cells.get('A3')!.style, 18)
+  assert.equal(cells.get('A3')!.style, 13)
   assert.equal(cells.get('D3')!.value, baseline.counts.instagram)
-  assert.equal(cells.get('D3')!.style, 19)
-  // Rows 4..: every reading with the engine's deltas.
+  assert.equal(cells.get('D3')!.style, 14)
+  // Rows 4..: every reading with the engine's deltas (deltaUp=10, deltaDown=11, deltaFlat=12).
   timeline.forEach((row: any, index: number) => {
     const r = 4 + index
     assert.equal(cells.get(`A${r}`)!.text, J.formatJalali(row.snapshot.date, 'numeric'))
@@ -374,12 +460,12 @@ check('growth sheet: shaded baseline, engine deltas in green/red, `—` where un
       if (expected === null) assert.equal(delta.text, '—', `${platform} row ${r}`)
       else {
         assert.equal(delta.value, expected)
-        assert.equal(delta.style, expected > 0 ? 15 : expected < 0 ? 16 : 17)
+        assert.equal(delta.style, expected > 0 ? 10 : expected < 0 ? 11 : 12)
       }
     })
   })
   const styles = [...cells.values()].map((cell) => cell.style)
-  assert.ok(styles.includes(15) && styles.includes(16), 'both a rise and a fall in the demo')
+  assert.ok(styles.includes(10) && styles.includes(11), 'both a rise and a fall in the demo')
   // The range summary: latest count and net growth per channel.
   const summary = G.summarizeGrowthRange(timeline)
   const instagram = findRow(cells, labels.PLATFORM_LABELS.instagram)!
@@ -501,13 +587,45 @@ check('package: a past month carries growth measured across the month boundary; 
   assert.deepEqual(xlsx.buildXlsx(empty), xlsx.buildXlsx(reports.buildClientPackageWorkbook({ ledger: emptyLedger, contents: [], settings: {}, analytics: [] })))
 })
 
-check('engine: text cells with a line break are wrapped automatically; widths stay in [12, 48]', () => {
+check('OOXML validator: monthly ledger, range report (3 sheets), publication schedule & client package (3 sheets) all pass', () => {
+  const ledger = fs.buildMonthlyLedger(seed, month, month)
+  const range = fs.buildRangeReport(seed, fs.addJalaliMonths(month, -2), month, month)
+  checkWorkbook(xlsx.buildXlsx(books.buildMonthlyWorkbook(ledger)), books.MONTHLY_SHEET_NAMES)
+  const rangeResult = checkWorkbook(xlsx.buildXlsx(books.buildRangeWorkbook(range)), books.RANGE_SHEET_NAMES)
+  const pubResult = checkWorkbook(xlsx.buildXlsx([reports.buildPublicationScheduleSheet(fixtures, month)]), [reports.PUBLICATION_SHEET_NAME])
+  const pkgResult = checkWorkbook(
+    xlsx.buildXlsx(reports.buildClientPackageWorkbook({ ledger, contents: seed.content, settings: seed.settings, analytics: seed.analytics })),
+    reports.CLIENT_PACKAGE_SHEET_NAMES,
+  )
+  // صورتحساب مالی A2:C2 uses soft Indigo subHeader (style 18)
+  const statement = pkgResult.sheets[0]
+  assert.deepEqual(['A2', 'B2', 'C2'].map((ref) => statement.get(ref)!.style), [18, 18, 18])
+  // گزارش بازه‌ای ماه column is right-aligned (text=1, textAlt=24, or mutedText=32 — never centered)
+  const rangeSummary = rangeResult.sheets[0]
+  range.months.forEach((row: any, i: number) => {
+    const s = rangeSummary.get(`A${3 + i}`)!.style
+    assert.ok([1, 24, 32].includes(s), `month row ${3 + i} style ${s} must be right-aligned`)
+    if (!row.isActiveMonth) assert.equal(s, 32, `inactive month row ${3 + i} must use mutedText`)
+  })
+  // Anti-bloat row-height guards: single-line statement row <= 28pt, 4-line publication day <= 110pt
+  const rowHt = (xml: string, rowNum: number) => {
+    const m = xml.match(new RegExp(`<row r="${rowNum}"[^>]*ht="([\\d.]+)"`))
+    assert.ok(m, `missing ht on row ${rowNum}`)
+    return Number(m[1])
+  }
+  const statementXml = pkgResult.parts['xl/worksheets/sheet1.xml']
+  assert.ok(rowHt(statementXml, 3) <= 28, `statement row 3 ht=${rowHt(statementXml, 3)} exceeds 28pt`)
+  const pubXml = pubResult.parts['xl/worksheets/sheet1.xml']
+  assert.ok(rowHt(pubXml, 3) <= 110, `publication row 3 ht=${rowHt(pubXml, 3)} exceeds 110pt`)
+})
+
+check('engine: text cells with a line break are wrapped automatically; widths stay in [12, 64]', () => {
   const xml = xlsx.sheetXml({ name: 'آزمون', rows: [['یک\nدو', 'سه'], [{ text: 'x'.repeat(200) }]], frozenRows: 1 })
   const cells = cellsOf(xml)
   assert.equal(cells.get('A1')!.style, 2)
   assert.equal(cells.get('B1')!.style, 1)
-  for (const width of xml.matchAll(/width="([\d.]+)"/g)) assert.ok(Number(width[1]) >= 12 && Number(width[1]) <= 48)
-  assert.ok(xml.includes('width="48"'))
+  for (const width of xml.matchAll(/width="([\d.]+)"/g)) assert.ok(Number(width[1]) >= 12 && Number(width[1]) <= 64)
+  assert.ok(xml.includes('width="64"'))
   assert.equal(xlsx.sumCell(3, 5, 4, 999).number, 0, 'safe 0 on an empty section')
 })
 

@@ -30,9 +30,10 @@ export const RANGE_SHEET_NAMES = ['خلاصه و مقایسه ماهانه', 'ت
 const OUTSIDE_CONTRACT = 'خارج از دوره فعال قرارداد'
 
 const text = (value: string, style: XlsxStyle = 'text'): XlsxCell => ({ text: value, style })
+const center = (value: string): XlsxCell => ({ text: value, style: 'centerText' })
 const money = (value: number): XlsxCell => ({ number: value, style: 'money' })
+const countNum = (value: number): XlsxCell => ({ number: value, style: 'count' })
 const header = (labels: readonly string[]): XlsxCell[] => labels.map((label) => text(label, 'header'))
-/** A title over the whole width, merged. */
 const titleRow = (value: string): XlsxCell[] => [text(value, 'title')]
 const mergeTitle = (columns: number) => `A1:${columnName(columns - 1)}1`
 
@@ -44,8 +45,19 @@ function settlementText(isSettled: boolean): string {
   return isSettled ? CLIENT_SETTLEMENT_LABELS.settled : CLIENT_SETTLEMENT_LABELS.pending
 }
 
-function retainerStatus(line: RetainerLine): string {
-  return line.isBillable ? settlementText(line.isSettled) : OUTSIDE_CONTRACT
+function settlementCell(isSettled: boolean): XlsxCell {
+  return text(settlementText(isSettled), isSettled ? 'statusSettled' : 'statusPending')
+}
+
+function paymentStatusCell(status: 'pending' | 'deposit' | 'settled'): XlsxCell {
+  const style: XlsxStyle =
+    status === 'settled' ? 'statusSettled' : status === 'deposit' ? 'statusPending' : 'statusNeutral'
+  return text(CUSTOMER_PAYMENT_STATUS_LABELS[status], style)
+}
+
+function retainerStatusCell(line: RetainerLine): XlsxCell {
+  if (!line.isBillable) return text(OUTSIDE_CONTRACT, 'statusNeutral')
+  return settlementCell(line.isSettled)
 }
 
 function dayText(day: string | null): string {
@@ -56,13 +68,13 @@ function dayText(day: string | null): string {
 function totalRow(
   label: string,
   width: number,
-  sums: readonly { column: number; cached: number }[],
+  sums: readonly { column: number; cached: number; style?: XlsxStyle }[],
   fromRow: number,
   toRow: number,
 ): XlsxCell[] {
   const row: XlsxCell[] = Array.from({ length: width }, () => text('', 'totalText'))
   row[0] = text(label, 'totalText')
-  for (const entry of sums) row[entry.column] = sumCell(entry.column, fromRow, toRow, entry.cached)
+  for (const entry of sums) row[entry.column] = sumCell(entry.column, fromRow, toRow, entry.cached, entry.style ?? 'totalMoney')
   return row
 }
 
@@ -77,22 +89,26 @@ export function buildMonthlyWorkbook(ledger: MonthlyLedger): XlsxSheet[] {
   const summaryRows: XlsxCell[][] = [
     titleRow(`دفتر کل مالی و تسویه — ${monthLabel}`),
     header(['شرح', 'مبلغ (تومان)', 'وضعیت و توضیح']),
-    [text(RETAINER_LABEL), money(ledger.retainerAmount), text(retainerStatus(ledger.retainer))],
+    [text(RETAINER_LABEL), money(ledger.retainerAmount), retainerStatusCell(ledger.retainer)],
     [
       text(COMMISSION_LABEL),
       money(ledger.commissionTotal),
-      text(toPersianDigits(`${ledger.orders.length} سفارش قطعی`)),
+      center(toPersianDigits(`${ledger.orders.length} سفارش قطعی`)),
     ],
     [text('درآمد کل', 'totalText'), sumCell(1, 3, 4, ledger.revenueTotal), text('', 'totalText')],
     [text('تسویه‌شده'), money(ledger.settledTotal), text('')],
-    [text('مانده تسویه‌نشده'), money(ledger.remaining), text('')],
-    [text('مبلغ فروش قطعی'), money(ledger.orderValueTotal), text('پایه محاسبه پورسانت')],
+    [text('مانده تسویه‌نشده', 'highlightText'), { number: ledger.remaining, style: 'highlightMoney' }, text('', 'highlightText')],
+    [text('مبلغ فروش قطعی'), money(ledger.orderValueTotal), center('پایه محاسبه پورسانت')],
     [
       text(SIDE_EXPENSES_LABEL),
       money(ledger.expenseTotal),
-      text(toPersianDigits(`${ledger.expenses.length} مورد`)),
+      center(toPersianDigits(`${ledger.expenses.length} مورد`)),
     ],
-    [text('خالص دریافتی تیم', 'totalText'), { number: ledger.net, style: 'totalMoney' }, text('درآمد کل منهای هزینه‌های جانبی', 'totalText')],
+    [
+      text('خالص دریافتی تیم', 'totalText'),
+      { number: ledger.net, style: 'totalMoney' },
+      text('درآمد کل منهای هزینه‌های جانبی', 'totalText'),
+    ],
   ]
 
   // 2. درآمد و سفارش‌ها
@@ -106,10 +122,10 @@ export function buildMonthlyWorkbook(ledger: MonthlyLedger): XlsxSheet[] {
   const expenseRows: XlsxCell[][] = [titleRow(`${SIDE_EXPENSES_LABEL} — ${monthLabel}`), header(expenseHeader)]
   for (const line of ledger.expenses) {
     expenseRows.push([
-      text(dayText(line.day)),
+      center(dayText(line.day)),
       text(line.title),
-      text(EXPENSE_CATEGORY_LABELS[line.category]),
-      text(payerName(line.paidBy)),
+      center(EXPENSE_CATEGORY_LABELS[line.category]),
+      center(payerName(line.paidBy)),
       money(line.amount),
       text(line.note, 'wrap'),
     ])
@@ -118,9 +134,27 @@ export function buildMonthlyWorkbook(ledger: MonthlyLedger): XlsxSheet[] {
   expenseRows.push(totalRow('جمع کل', expenseHeader.length, [{ column: 4, cached: ledger.expenseTotal }], 3, expenseLast))
 
   return [
-    { name: MONTHLY_SHEET_NAMES[0], rows: summaryRows, frozenRows: 2, merges: [mergeTitle(3)] },
-    { name: MONTHLY_SHEET_NAMES[1], rows: incomeRows, frozenRows: 2, merges: [mergeTitle(INCOME_HEADER.length)] },
-    { name: MONTHLY_SHEET_NAMES[2], rows: expenseRows, frozenRows: 2, merges: [mergeTitle(expenseHeader.length)] },
+    {
+      name: MONTHLY_SHEET_NAMES[0],
+      rows: summaryRows,
+      frozenRows: 2,
+      merges: [mergeTitle(3)],
+      minWidths: [28, 19, 20],
+    },
+    {
+      name: MONTHLY_SHEET_NAMES[1],
+      rows: incomeRows,
+      frozenRows: 2,
+      merges: [mergeTitle(INCOME_HEADER.length)],
+      minWidths: [14, 28, 12, 14, 18, 18, 13, 18, 18, 18],
+    },
+    {
+      name: MONTHLY_SHEET_NAMES[2],
+      rows: expenseRows,
+      frozenRows: 2,
+      merges: [mergeTitle(expenseHeader.length)],
+      minWidths: [14, 28, 18, 16, 18, 28],
+    },
   ]
 }
 
@@ -146,30 +180,30 @@ function incomeSection(ledger: MonthlyLedger, monthLabel: string, headerRow: num
   const rows: XlsxCell[][] = [header(INCOME_HEADER)]
   if (ledger.retainer.isBillable) {
     rows.push([
-      text(monthLabel),
+      center(monthLabel),
       text(RETAINER_LABEL),
-      text('قرارداد'),
-      text(''),
-      text(''),
+      center('قرارداد'),
+      center(''),
+      center(''),
       null,
       null,
       money(ledger.retainerAmount),
-      text(''),
-      text(settlementText(ledger.retainer.isSettled)),
+      center(''),
+      settlementCell(ledger.retainer.isSettled),
     ])
   }
   for (const line of ledger.orders) {
     rows.push([
-      text(dayText(line.day)),
+      center(dayText(line.day)),
       text(line.name),
-      text(LEAD_TRACK_SHORT_LABELS[line.track]),
-      text(LEAD_SOURCE_LABELS[line.source]),
-      text(PRINT_CATEGORY_OPTION_LABELS[line.printCategory]),
+      center(LEAD_TRACK_SHORT_LABELS[line.track]),
+      center(LEAD_SOURCE_LABELS[line.source]),
+      center(PRINT_CATEGORY_OPTION_LABELS[line.printCategory]),
       money(line.amount),
       { number: COMMISSION_RATES[line.printCategory], style: 'percent' },
       money(line.commission),
-      text(CUSTOMER_PAYMENT_STATUS_LABELS[line.lead.paymentStatus]),
-      text(settlementText(line.isSettled)),
+      paymentStatusCell(line.lead.paymentStatus),
+      settlementCell(line.isSettled),
     ])
   }
   const first = headerRow + 1
@@ -205,20 +239,31 @@ export function buildClientStatementSheet(ledger: MonthlyLedger): XlsxSheet {
   const monthLabel = formatJalaliMonthKey(ledger.month)
   const rows: XlsxCell[][] = [
     titleRow(`صورتحساب همکاری — ${monthLabel}`),
-    header(['شرح', 'مبلغ (تومان)', 'وضعیت و توضیح']),
-    [text(RETAINER_LABEL), money(ledger.retainerAmount), text(retainerStatus(ledger.retainer))],
+    // Soft Indigo subHeader avoids a heavy dark L-shape right under the full-width Indigo title banner.
+    [text('شرح', 'subHeader'), text('مبلغ (تومان)', 'subHeader'), text('وضعیت و توضیح', 'subHeader')],
+    [text(RETAINER_LABEL), money(ledger.retainerAmount), retainerStatusCell(ledger.retainer)],
     [
       text(COMMISSION_LABEL),
       money(ledger.commissionTotal),
-      text(toPersianDigits(`${ledger.orders.length} سفارش قطعی`)),
+      center(toPersianDigits(`${ledger.orders.length} سفارش قطعی`)),
     ],
     [text('جمع کل قابل پرداخت به تیم', 'totalText'), sumCell(1, 3, 4, ledger.revenueTotal), text('', 'totalText')],
     [text('تسویه‌شده تاکنون'), money(ledger.settledTotal), text('')],
-    [text('مانده قابل پرداخت', 'totalText'), { number: ledger.remaining, style: 'totalMoney' }, text('', 'totalText')],
+    [
+      text('مانده قابل پرداخت', 'highlightText'),
+      { number: ledger.remaining, style: 'highlightMoney' },
+      text('', 'highlightText'),
+    ],
     [],
   ]
   rows.push(...incomeSection(ledger, monthLabel, rows.length + 1))
-  return { name: CLIENT_STATEMENT_SHEET_NAME, rows, frozenRows: 2, merges: [mergeTitle(INCOME_HEADER.length)] }
+  return {
+    name: CLIENT_STATEMENT_SHEET_NAME,
+    rows,
+    frozenRows: 2,
+    merges: [mergeTitle(INCOME_HEADER.length)],
+    minWidths: [28, 28, 20, 14, 18, 18, 13, 18, 18, 18],
+  }
 }
 
 export function monthlyWorkbookFileName(month: JalaliMonthKey): string {
@@ -252,16 +297,19 @@ export function buildRangeWorkbook(report: RangeReport): XlsxSheet[] {
   ]
   const summaryRows: XlsxCell[][] = [titleRow(`${LEDGER_MODE_LABELS.range} — ${label}`), header(monthHeader)]
   for (const row of report.months) {
+    const isMuted = !row.isActiveMonth
+    const mMoney = (value: number): XlsxCell => ({ number: value, style: isMuted ? 'mutedMoney' : 'money' })
+    const mCount = (value: number): XlsxCell => ({ number: value, style: isMuted ? 'mutedCount' : 'count' })
     summaryRows.push([
-      text(formatJalaliMonthKey(row.month) + (row.isActiveMonth ? '' : ` (${OUTSIDE_CONTRACT})`)),
-      money(row.orderCount),
-      money(row.orderValue),
-      money(row.retainer),
-      money(row.commission),
-      money(row.income),
-      money(row.expenses),
-      money(row.net),
-      money(row.unsettled),
+      text(formatJalaliMonthKey(row.month) + (row.isActiveMonth ? '' : ` (${OUTSIDE_CONTRACT})`), isMuted ? 'mutedText' : 'text'),
+      mCount(row.orderCount),
+      mMoney(row.orderValue),
+      mMoney(row.retainer),
+      mMoney(row.commission),
+      mMoney(row.income),
+      mMoney(row.expenses),
+      mMoney(row.net),
+      mMoney(row.unsettled),
     ])
   }
   const monthLast = summaryRows.length
@@ -271,7 +319,7 @@ export function buildRangeWorkbook(report: RangeReport): XlsxSheet[] {
       'جمع کل بازه',
       monthHeader.length,
       [
-        { column: 1, cached: totals.orderCount },
+        { column: 1, cached: totals.orderCount, style: 'totalCount' },
         { column: 2, cached: totals.orderValue },
         { column: 3, cached: totals.retainer },
         { column: 4, cached: totals.commission },
@@ -285,8 +333,8 @@ export function buildRangeWorkbook(report: RangeReport): XlsxSheet[] {
     ),
   )
   summaryRows.push([])
-  summaryRows.push([text('شاخص‌های بازه', 'label'), text('مقدار', 'label')])
-  summaryRows.push([text('ماه‌های فعال قرارداد'), money(report.activeMonthCount)])
+  summaryRows.push([text('شاخص‌های بازه', 'subHeader'), text('مقدار', 'subHeader')])
+  summaryRows.push([text('ماه‌های فعال قرارداد'), { number: report.activeMonthCount, style: 'countRight' }])
   summaryRows.push([text('میانگین درآمد ماهانه'), money(averages.income)])
   summaryRows.push([text('میانگین هزینه ماهانه'), money(averages.expenses)])
   summaryRows.push([text('میانگین خالص ماهانه'), money(averages.net)])
@@ -308,8 +356,8 @@ export function buildRangeWorkbook(report: RangeReport): XlsxSheet[] {
     for (const row of rows) {
       shareRows.push([
         text(title),
-        text(labelOf(row.key)),
-        money(row.count),
+        center(labelOf(row.key)),
+        countNum(row.count),
         money(row.value),
         withCommission ? money(row.commission) : null,
         { number: row.share, style: 'percent' },
@@ -350,43 +398,43 @@ export function buildRangeWorkbook(report: RangeReport): XlsxSheet[] {
     const monthLabel = formatJalaliMonthKey(ledger.month)
     if (ledger.retainer.isBillable) {
       detailRows.push([
-        text(monthLabel),
-        text('—'),
-        text(RETAINER_LABEL),
+        center(monthLabel),
+        center('—'),
+        center(RETAINER_LABEL),
         text('طبق نرخ قرارداد'),
         text(''),
         null,
         money(ledger.retainerAmount),
         null,
-        text(settlementText(ledger.retainer.isSettled)),
+        settlementCell(ledger.retainer.isSettled),
         text(ledger.retainer.note, 'wrap'),
       ])
     }
     for (const line of ledger.orders) {
       detailRows.push([
-        text(monthLabel),
-        text(dayText(line.day)),
-        text(COMMISSION_LABEL),
+        center(monthLabel),
+        center(dayText(line.day)),
+        center(COMMISSION_LABEL),
         text(line.name),
         text(`${LEAD_SOURCE_LABELS[line.source]}، ${PRINT_CATEGORY_OPTION_LABELS[line.printCategory]}`),
         money(line.amount),
         money(line.commission),
         null,
-        text(settlementText(line.isSettled)),
+        settlementCell(line.isSettled),
         text(''),
       ])
     }
     for (const line of ledger.expenses) {
       detailRows.push([
-        text(monthLabel),
-        text(dayText(line.day)),
-        text(SIDE_EXPENSES_LABEL),
+        center(monthLabel),
+        center(dayText(line.day)),
+        center(SIDE_EXPENSES_LABEL),
         text(line.title),
         text(`${EXPENSE_CATEGORY_LABELS[line.category]}، ${payerName(line.paidBy)}`),
         null,
         null,
         money(line.amount),
-        text(''),
+        center(''),
         text(line.note, 'wrap'),
       ])
     }
@@ -407,9 +455,27 @@ export function buildRangeWorkbook(report: RangeReport): XlsxSheet[] {
   )
 
   return [
-    { name: RANGE_SHEET_NAMES[0], rows: summaryRows, frozenRows: 2, merges: [mergeTitle(monthHeader.length)] },
-    { name: RANGE_SHEET_NAMES[1], rows: shareRows, frozenRows: 2, merges: [mergeTitle(shareHeader.length)] },
-    { name: RANGE_SHEET_NAMES[2], rows: detailRows, frozenRows: 2, merges: [mergeTitle(detailHeader.length)] },
+    {
+      name: RANGE_SHEET_NAMES[0],
+      rows: summaryRows,
+      frozenRows: 2,
+      merges: [mergeTitle(monthHeader.length)],
+      minWidths: [36, 13, 18, 18, 18, 18, 18, 18, 18],
+    },
+    {
+      name: RANGE_SHEET_NAMES[1],
+      rows: shareRows,
+      frozenRows: 2,
+      merges: [mergeTitle(shareHeader.length)],
+      minWidths: [26, 20, 12, 18, 18, 13],
+    },
+    {
+      name: RANGE_SHEET_NAMES[2],
+      rows: detailRows,
+      frozenRows: 2,
+      merges: [mergeTitle(detailHeader.length)],
+      minWidths: [18, 14, 18, 28, 26, 18, 18, 18, 18, 26],
+    },
   ]
 }
 

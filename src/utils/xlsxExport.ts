@@ -1,30 +1,24 @@
 /**
- * A small, dependency-free `.xlsx` writer for the ledger and, since Batch 4, the publication schedule, the
- * channel growth trend and the client's monthly package (`reportWorkbooks.ts`): SpreadsheetML parts packed in a ZIP with no
- * compression (method 0, STORE). Every sheet is right-to-left with a frozen header; text is an inline string
- * (never a shared-string table), numbers carry a real number format, and totals are `SUM()` formulas with a
- * cached value, so the file opens with its figures in place even where formulas are not recalculated.
+ * Dependency-free OOXML `.xlsx` writer with a unified executive RTL design system across all 4 workbooks
+ * (all 8 sheets): `جدول انتشار`, `دفتر مالی ماهانه`, `گزارش بازه‌ای`, and `پکیج جامع ماهانه کارفرما`.
  *
- * Pure: building the bytes needs no DOM. Only `downloadXlsx` touches the page. Loaded on demand (dynamic
- * import), so it never weighs on the first paint.
+ * Strictly OOXML-compliant (zero Excel repair warnings):
+ * - 8-char uppercase ARGB colors only (never `#` or 6-char hex).
+ * - Reserved fills: `fills[0] = none`, `fills[1] = gray125`, custom solid fills from `fillId="2"`.
+ * - Exact `xl/styles.xml` order: `numFmts → fonts → fills → borders → cellStyleXfs → cellXfs → cellStyles`.
+ * - Exact worksheet order: `sheetPr → sheetViews → sheetFormatPr → cols → sheetData → mergeCells → pageMargins → pageSetup`.
+ * - Landscape print fit-to-width (`fitToPage="1"` + `fitToWidth="1" fitToHeight="0"`).
+ * - Native RTL paragraph direction (`readingOrder="2"`) on all Persian/mixed styles.
+ * - Never sets `indent` on `horizontal="center"` styles.
+ * - Writes stub styled cells for every cell inside a `mergeCells` range so borders & fills span cleanly.
+ * - Every monetary value, count, and percent remains a real Excel numeric cell (`SUM()` formulas with cached values).
  */
 import { downloadBlob, neutralizeFormula } from './csvExport'
 
 // ---------------------------------------------------------------------------
-// The sheet model
+// Sheet model & style catalog
 // ---------------------------------------------------------------------------
 
-/**
- * `text` plain, `wrap` long text (notes), `header` the bold grey header row, `money` `#,##0`, `percent`
- * `0.0"%"` (the value is already a percent: 10 shows `10.0%`), `totalText` / `totalMoney` the bold total row,
- * `title` the bold sheet title, `label` a bold row label without fill.
- *
- * Batch 4 (same style table, appended): colour-coded column headers (`headerReels` rose, `headerStory` amber,
- * `headerTelegram` sky, `headerBale` emerald, `headerLinks` indigo), signed deltas `+#,##0;-#,##0;0` in green
- * (`deltaUp`), red (`deltaDown`) or plain (`deltaFlat`), the shaded baseline row (`baselineText`,
- * `baselineCount`), and `count` / `totalCount`, whole counts in `#,##0` (the same look as `money` and
- * `totalMoney`). A plain `text` cell holding a line break is written wrapped.
- */
 export type XlsxStyle =
   | 'text'
   | 'wrap'
@@ -47,11 +41,33 @@ export type XlsxStyle =
   | 'baselineCount'
   | 'count'
   | 'totalCount'
+  | 'centerText'
+  | 'subHeader'
+  | 'highlightText'
+  | 'highlightMoney'
+  | 'statusSettled'
+  | 'statusPending'
+  | 'statusNeutral'
+  | 'spacer'
+  | 'countRight'
+  | 'mutedText'
+  | 'mutedCount'
+  | 'mutedMoney'
+
+/** Internal zebra-stripe alternate style keys (paired with white data styles). */
+type InternalStyle =
+  | XlsxStyle
+  | 'default'
+  | 'textAlt'
+  | 'wrapAlt'
+  | 'moneyAlt'
+  | 'percentAlt'
+  | 'countAlt'
+  | 'centerTextAlt'
+  | 'countRightAlt'
 
 export interface XlsxSumCell {
-  /** Zero-based column, and the 1-based first and last row summed. */
   sum: { column: number; fromRow: number; toRow: number }
-  /** The value Excel shows before it recalculates. */
   cached: number
   style?: XlsxStyle
 }
@@ -67,13 +83,18 @@ export type XlsxCell =
 export interface XlsxSheet {
   name: string
   rows: readonly (readonly XlsxCell[])[]
-  /** Rows kept on screen while scrolling (title and header). */
   frozenRows?: number
-  /** Ranges like `A1:F1`. */
   merges?: readonly string[]
+  /** Optional per-column minimum widths (in Excel character units). */
+  minWidths?: readonly (number | undefined)[]
 }
 
-const STYLE_INDEX: Record<XlsxStyle | 'default', number> = {
+/**
+ * Style indices into `CELL_XFS`.
+ * Note: `headerReels`, `headerStory`, `headerTelegram`, `headerBale`, and `headerLinks` all share the unified
+ * Slate-800 executive header style (`header`) — zero mismatched rainbow pastel headers anywhere.
+ */
+const STYLE_INDEX: Record<InternalStyle, number> = {
   default: 0,
   text: 1,
   wrap: 2,
@@ -84,22 +105,54 @@ const STYLE_INDEX: Record<XlsxStyle | 'default', number> = {
   totalMoney: 7,
   title: 8,
   label: 9,
-  headerReels: 10,
-  headerStory: 11,
-  headerTelegram: 12,
-  headerBale: 13,
-  headerLinks: 14,
-  deltaUp: 15,
-  deltaDown: 16,
-  deltaFlat: 17,
-  baselineText: 18,
-  baselineCount: 19,
-  count: 4,
-  totalCount: 7,
+  headerReels: 3,
+  headerStory: 3,
+  headerTelegram: 3,
+  headerBale: 3,
+  headerLinks: 3,
+  deltaUp: 10,
+  deltaDown: 11,
+  deltaFlat: 12,
+  baselineText: 13,
+  baselineCount: 14,
+  count: 15,
+  totalCount: 16,
+  centerText: 17,
+  subHeader: 18,
+  highlightText: 19,
+  highlightMoney: 20,
+  statusSettled: 21,
+  statusPending: 22,
+  statusNeutral: 23,
+  spacer: 0,
+  // Alternating zebra (Slate-50 `FFF8FAFC`) variants
+  textAlt: 24,
+  wrapAlt: 25,
+  moneyAlt: 26,
+  percentAlt: 27,
+  countAlt: 28,
+  centerTextAlt: 29,
+  // Precision polish styles: right-aligned LTR count & muted inactive month row
+  countRight: 30,
+  countRightAlt: 31,
+  mutedText: 32,
+  mutedCount: 33,
+  mutedMoney: 34,
+}
+
+const ZEBRA_ALT: Partial<Record<XlsxStyle, InternalStyle>> = {
+  text: 'textAlt',
+  wrap: 'wrapAlt',
+  money: 'moneyAlt',
+  percent: 'percentAlt',
+  count: 'countAlt',
+  centerText: 'centerTextAlt',
+  countRight: 'countRightAlt',
 }
 
 export const MIN_COLUMN_WIDTH = 12
-export const MAX_COLUMN_WIDTH = 48
+export const MAX_COLUMN_WIDTH = 64
+const MIN_MONEY_COLUMN_WIDTH = 18
 const SHEET_NAME_MAX = 31
 
 // ---------------------------------------------------------------------------
@@ -141,12 +194,24 @@ export function columnName(index: number): string {
   return name
 }
 
+function columnIndexFromName(letters: string): number {
+  let result = 0
+  for (const ch of letters) result = result * 26 + (ch.charCodeAt(0) - 64)
+  return result - 1
+}
+
 function finiteNumber(value: number): number {
   return Number.isFinite(value) ? value : 0
 }
 
 /** A total: `SUM()` over the rows with a cached value, or a plain `0` when there is no row to sum. */
-export function sumCell(column: number, fromRow: number, toRow: number, cached: number, style: XlsxStyle = 'totalMoney'): XlsxCell {
+export function sumCell(
+  column: number,
+  fromRow: number,
+  toRow: number,
+  cached: number,
+  style: XlsxStyle = 'totalMoney',
+): XlsxCell {
   if (toRow < fromRow) return { number: 0, style }
   return { sum: { column, fromRow, toRow }, cached: finiteNumber(cached), style }
 }
@@ -155,31 +220,73 @@ function isSumCell(cell: XlsxCell): cell is XlsxSumCell {
   return typeof cell === 'object' && cell !== null && 'sum' in cell
 }
 
-function cellXml(cell: XlsxCell, ref: string): string {
-  if (cell === null) return ''
-  if (typeof cell === 'string') return textCellXml(cell, ref, 'text')
-  if (typeof cell === 'number') return numberCellXml(cell, ref, 'money')
-  if (isSumCell(cell)) {
-    const column = columnName(cell.sum.column)
-    const style = STYLE_INDEX[cell.style ?? 'totalMoney']
-    return `<c r="${ref}" s="${style}"><f>SUM(${column}${cell.sum.fromRow}:${column}${cell.sum.toRow})</f><v>${finiteNumber(cell.cached)}</v></c>`
+function cellBaseStyle(cell: XlsxCell): XlsxStyle | null {
+  if (cell === null) return null
+  if (typeof cell === 'string') return /[\n\r]/.test(cell) ? 'wrap' : 'text'
+  if (typeof cell === 'number') return 'money'
+  if (isSumCell(cell)) return cell.style ?? 'totalMoney'
+  if ('text' in cell) {
+    const s = cell.style ?? 'text'
+    return s === 'text' && /[\n\r]/.test(cell.text) ? 'wrap' : s
   }
-  if ('text' in cell) return textCellXml(cell.text, ref, cell.style ?? 'text')
-  return numberCellXml(cell.number, ref, cell.style ?? 'money')
+  return cell.style ?? 'money'
 }
 
-function textCellXml(text: string, ref: string, style: XlsxStyle): string {
+function isMoneyStyle(style: XlsxStyle | null): boolean {
+  return style === 'money' || style === 'totalMoney' || style === 'highlightMoney' || style === 'mutedMoney'
+}
+
+function cellXml(cell: XlsxCell, ref: string, useAlt: boolean): string {
+  if (cell === null) return ''
+  const resolveStyle = (style: XlsxStyle): number => {
+    const alt = useAlt ? ZEBRA_ALT[style] : undefined
+    return STYLE_INDEX[alt ?? style]
+  }
+  if (typeof cell === 'string') return textCellXml(cell, ref, 'text', useAlt)
+  if (typeof cell === 'number') return `<c r="${ref}" s="${resolveStyle('money')}"><v>${finiteNumber(cell)}</v></c>`
+  if (isSumCell(cell)) {
+    const column = columnName(cell.sum.column)
+    const style = resolveStyle(cell.style ?? 'totalMoney')
+    return `<c r="${ref}" s="${style}"><f>SUM(${column}${cell.sum.fromRow}:${column}${cell.sum.toRow})</f><v>${finiteNumber(cell.cached)}</v></c>`
+  }
+  if ('text' in cell) return textCellXml(cell.text, ref, cell.style ?? 'text', useAlt)
+  return `<c r="${ref}" s="${resolveStyle(cell.style ?? 'money')}"><v>${finiteNumber(cell.number)}</v></c>`
+}
+
+function textCellXml(text: string, ref: string, style: XlsxStyle, useAlt: boolean): string {
   const clean = sanitizeCellText(text)
-  // A line break only shows as one in a wrapped cell (several posts of one day, a list of links).
-  const applied = style === 'text' && /[\n\r]/.test(clean) ? 'wrap' : style
+  const effective: XlsxStyle = style === 'text' && /[\n\r]/.test(clean) ? 'wrap' : style
+  const applied = (useAlt ? ZEBRA_ALT[effective] : undefined) ?? effective
   return `<c r="${ref}" t="inlineStr" s="${STYLE_INDEX[applied]}"><is><t xml:space="preserve">${escapeXml(clean)}</t></is></c>`
 }
 
-function numberCellXml(value: number, ref: string, style: XlsxStyle): string {
-  return `<c r="${ref}" s="${STYLE_INDEX[style]}"><v>${finiteNumber(value)}</v></c>`
+/** Parses merge ranges (`A1:G1`) into row -> list of { startCol, endCol }. */
+interface MergeSpan {
+  startRow: number
+  endRow: number
+  startCol: number
+  endCol: number
 }
 
-/** How wide a cell reads, in characters, for the column width. */
+function parseMerges(merges: readonly string[]): MergeSpan[] {
+  const spans: MergeSpan[] = []
+  for (const ref of merges) {
+    const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(ref)
+    if (!m) continue
+    spans.push({
+      startCol: columnIndexFromName(m[1]),
+      startRow: Number(m[2]),
+      endCol: columnIndexFromName(m[3]),
+      endRow: Number(m[4]),
+    })
+  }
+  return spans
+}
+
+// ---------------------------------------------------------------------------
+// Widths and conservative Persian row heights
+// ---------------------------------------------------------------------------
+
 function displayLength(cell: XlsxCell): number {
   if (cell === null) return 0
   if (typeof cell === 'string') return longestLine(cell)
@@ -195,17 +302,136 @@ function longestLine(text: string): number {
 
 function groupedLength(value: number): number {
   const digits = String(Math.trunc(Math.abs(finiteNumber(value)))).length
-  return digits + Math.floor((digits - 1) / 3) + (value < 0 ? 1 : 0) + 2
+  return digits + Math.floor((digits - 1) / 3) + (value < 0 ? 1 : 0) + 4
 }
 
-export function columnWidths(rows: readonly (readonly XlsxCell[])[]): number[] {
-  const count = Math.max(0, ...rows.map((row) => row.length))
+export function columnWidths(
+  rows: readonly (readonly XlsxCell[])[],
+  minWidths?: readonly (number | undefined)[],
+): number[] {
+  const count = Math.max(minWidths?.length ?? 0, ...rows.map((row) => row.length))
   const widths: number[] = []
   for (let column = 0; column < count; column += 1) {
-    const longest = Math.max(0, ...rows.map((row) => displayLength(row[column] ?? null)))
-    widths.push(Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, longest + 2)))
+    let longest = 0
+    let hasMoney = false
+    for (const row of rows) {
+      const cell = row[column] ?? null
+      longest = Math.max(longest, displayLength(cell))
+      if (isMoneyStyle(cellBaseStyle(cell))) hasMoney = true
+    }
+    const baseMin = hasMoney ? MIN_MONEY_COLUMN_WIDTH : MIN_COLUMN_WIDTH
+    const minWidth = Math.max(baseMin, minWidths?.[column] ?? 0)
+    widths.push(Math.min(MAX_COLUMN_WIDTH, Math.max(minWidth, longest + 3)))
   }
   return widths
+}
+
+function cellTextForHeight(cell: XlsxCell): string | null {
+  if (cell === null) return null
+  if (typeof cell === 'string') return cell
+  if (typeof cell === 'object' && 'text' in cell) return cell.text
+  return null
+}
+
+/** Visual width of a line in Excel column units for `Segoe UI 10.5pt`. */
+function visualLineWidth(line: string): number {
+  let width = 0
+  for (const ch of line) {
+    const code = ch.charCodeAt(0)
+    width += code <= 0x7f ? 0.78 : 1.05
+  }
+  return width
+}
+
+/**
+ * Character-class-aware row height estimator for `Segoe UI 10.5pt`:
+ * - Single-line data rows stay crisp at `24pt` (totals `26pt`, highlight `27pt`, headers `28pt`, title `34pt`).
+ * - Multi-line rows scale proportionally (`nonEmptyLines * 15.5 + emptyLines * 6 + 8`).
+ * - Empty separator lines (`\n\n`) count at `6pt` instead of a full text line.
+ */
+function rowHeightOf(
+  row: readonly XlsxCell[],
+  rowNumber: number,
+  widths: readonly number[],
+  merges: readonly MergeSpan[],
+): number {
+  const styles = row.map((cell) => cellBaseStyle(cell)).filter((s): s is XlsxStyle => s !== null)
+  if (styles.length === 0) return 11 // borderless blank visual separator row
+  if (styles.includes('title')) return 34
+  if (
+    styles.includes('header') ||
+    styles.includes('headerReels') ||
+    styles.includes('headerStory') ||
+    styles.includes('headerTelegram') ||
+    styles.includes('headerBale') ||
+    styles.includes('headerLinks')
+  ) {
+    return 28
+  }
+  if (styles.includes('highlightText') || styles.includes('highlightMoney')) return 27
+  if (styles.includes('totalText') || styles.includes('totalMoney') || styles.includes('totalCount')) return 26
+  if (styles.includes('subHeader') || styles.includes('label')) return 24
+
+  let maxHeight = 24
+  for (let col = 0; col < row.length; col += 1) {
+    const text = cellTextForHeight(row[col])
+    if (!text) continue
+    const span = merges.find((m) => rowNumber >= m.startRow && rowNumber <= m.endRow && col === m.startCol)
+    const spanWidth = span
+      ? widths.slice(span.startCol, span.endCol + 1).reduce((sum, w) => sum + w, 0)
+      : (widths[col] ?? MIN_COLUMN_WIDTH)
+    const usableWidth = Math.max(6, spanWidth - 2)
+    let nonEmptyLines = 0
+    let emptyLines = 0
+    for (const part of text.split(/\r?\n/)) {
+      if (!part.trim()) {
+        emptyLines += 1
+        continue
+      }
+      nonEmptyLines += Math.max(1, Math.ceil(visualLineWidth(part) / usableWidth))
+    }
+    const height =
+      nonEmptyLines <= 1 && emptyLines === 0
+        ? 24
+        : Math.max(24, Math.ceil(nonEmptyLines * 15.5 + emptyLines * 6 + 8))
+    if (height > maxHeight) maxHeight = height
+  }
+  return maxHeight
+}
+
+function isHeaderRow(row: readonly XlsxCell[]): boolean {
+  return row.some((cell) => {
+    const s = cellBaseStyle(cell)
+    return (
+      s === 'header' ||
+      s === 'subHeader' ||
+      s === 'label' ||
+      s === 'headerReels' ||
+      s === 'headerStory' ||
+      s === 'headerTelegram' ||
+      s === 'headerBale' ||
+      s === 'headerLinks'
+    )
+  })
+}
+
+function isDataRow(row: readonly XlsxCell[]): boolean {
+  if (row.length === 0 || isHeaderRow(row)) return false
+  const styles = row.map((cell) => cellBaseStyle(cell)).filter((s): s is XlsxStyle => s !== null)
+  if (styles.length === 0) return false
+  if (
+    styles.includes('title') ||
+    styles.includes('totalText') ||
+    styles.includes('totalMoney') ||
+    styles.includes('totalCount') ||
+    styles.includes('highlightText') ||
+    styles.includes('highlightMoney') ||
+    styles.includes('baselineText') ||
+    styles.includes('baselineCount')
+  ) {
+    return false
+  }
+  return true
 }
 
 // ---------------------------------------------------------------------------
@@ -235,7 +461,7 @@ export function sanitizeSheetNames(names: readonly string[]): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Parts
+// Worksheet XML (strict OOXML element order)
 // ---------------------------------------------------------------------------
 
 const XML_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -250,106 +476,210 @@ export function sheetXml(sheet: XlsxSheet): string {
       ? `<pane ySplit="${frozen}" topLeftCell="A${frozen + 1}" activePane="bottomLeft" state="frozen"/>` +
         `<selection pane="bottomLeft" activeCell="A${frozen + 1}" sqref="A${frozen + 1}"/>`
       : ''
-  const views = `<sheetViews><sheetView rightToLeft="1" workbookViewId="0">${pane}</sheetView></sheetViews>`
 
-  const widths = columnWidths(sheet.rows)
+  // Strict OOXML order: sheetPr → sheetViews → sheetFormatPr → cols → sheetData → mergeCells → pageMargins → pageSetup
+  const sheetPr = '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+  const views = `<sheetViews><sheetView rightToLeft="1" showGridLines="1" workbookViewId="0">${pane}</sheetView></sheetViews>`
+  const formatPr = '<sheetFormatPr defaultRowHeight="22"/>'
+
+  const widths = columnWidths(sheet.rows, sheet.minWidths)
   const cols =
     widths.length > 0
       ? `<cols>${widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join('')}</cols>`
       : ''
 
-  // Rows ascending, cells ascending within each row; an empty row or cell is simply left out.
-  const rows = sheet.rows
+  const merges = sheet.merges ?? []
+  const mergeSpans = parseMerges(merges)
+
+  // Map every non-anchor cell inside a merge range to the anchor cell's style index so fills/borders span cleanly.
+  const stubStyles = new Map<string, number>()
+  for (const span of mergeSpans) {
+    const anchorRow = sheet.rows[span.startRow - 1]
+    const anchorCell = anchorRow?.[span.startCol] ?? null
+    const anchorStyle = cellBaseStyle(anchorCell)
+    const styleIdx = anchorStyle ? STYLE_INDEX[anchorStyle] : 0
+    for (let r = span.startRow; r <= span.endRow; r += 1) {
+      for (let c = span.startCol; c <= span.endCol; c += 1) {
+        if (r === span.startRow && c === span.startCol) continue
+        stubStyles.set(`${r}:${c}`, styleIdx)
+      }
+    }
+  }
+
+  let zebraIndex = 0
+  const rowsXml = sheet.rows
     .map((row, rowIndex) => {
       const r = rowIndex + 1
-      const cells = row.map((cell, column) => cellXml(cell, `${columnName(column)}${r}`)).join('')
-      return cells ? `<row r="${r}">${cells}</row>` : ''
+      const ht = rowHeightOf(row, r, widths, mergeSpans)
+      let useAlt = false
+      if (isDataRow(row)) {
+        useAlt = zebraIndex % 2 === 1
+        zebraIndex += 1
+      } else {
+        zebraIndex = 0
+      }
+
+      const maxCol = Math.max(
+        row.length,
+        ...mergeSpans.filter((s) => r >= s.startRow && r <= s.endRow).map((s) => s.endCol + 1),
+      )
+      if (maxCol === 0) {
+        // Explicit low-height borderless separator row
+        return `<row r="${r}" ht="${ht}" customHeight="1"/>`
+      }
+      const parts: string[] = []
+      for (let col = 0; col < maxCol; col += 1) {
+        const ref = `${columnName(col)}${r}`
+        const cell = col < row.length ? row[col] : null
+        if (cell !== null) {
+          parts.push(cellXml(cell, ref, useAlt))
+        } else {
+          const stub = stubStyles.get(`${r}:${col}`)
+          if (stub !== undefined) parts.push(`<c r="${ref}" s="${stub}"/>`)
+        }
+      }
+      return `<row r="${r}" ht="${ht}" customHeight="1">${parts.join('')}</row>`
     })
     .join('')
 
-  const merges = sheet.merges ?? []
   const mergeXml =
     merges.length > 0
       ? `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`
       : ''
+  const pageMargins = '<pageMargins left="0.35" right="0.35" top="0.45" bottom="0.45" header="0.2" footer="0.2"/>'
+  const pageSetup = '<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
 
-  return `${XML_HEADER}<worksheet xmlns="${MAIN_NS}" xmlns:r="${REL_NS}">${views}${cols}<sheetData>${rows}</sheetData>${mergeXml}</worksheet>`
+  return (
+    `${XML_HEADER}<worksheet xmlns="${MAIN_NS}" xmlns:r="${REL_NS}">` +
+    `${sheetPr}${views}${formatPr}${cols}<sheetData>${rowsXml}</sheetData>${mergeXml}${pageMargins}${pageSetup}</worksheet>`
+  )
 }
 
-/** A solid fill. Fills 0 and 1 must stay `none` and `gray125`: Excel reserves them. */
+// ---------------------------------------------------------------------------
+// Unified Executive Styles (`xl/styles.xml`) — 8-char uppercase ARGB only
+// ---------------------------------------------------------------------------
+
+/** A solid fill. Fills 0 and 1 MUST stay `none` and `gray125` (reserved by Excel). */
 const solidFill = (rgb: string) =>
   `<fill><patternFill patternType="solid"><fgColor rgb="${rgb}"/><bgColor indexed="64"/></patternFill></fill>`
 
-/** Fill ids 3 to 10 (Batch 4): the colour-coded headers, the delta cells and the baseline row. */
-const BATCH4_FILLS = [
-  'FFFFE4E6', // 3 rose: ریلز اینستاگرام
-  'FFFEF3C7', // 4 amber: استوری اینستاگرام
-  'FFE0F2FE', // 5 sky: تلگرام
-  'FFD1FAE5', // 6 emerald: بله
-  'FFE0E7FF', // 7 indigo: links
-  'FFECFDF5', // 8 light emerald: growth
-  'FFFFF1F2', // 9 light rose: decline
-  'FFEEF2FF', // 10 light indigo: the baseline row
+const FILLS = [
+  '<fill><patternFill patternType="none"/></fill>',        // 0: reserved none
+  '<fill><patternFill patternType="gray125"/></fill>',     // 1: reserved gray125
+  solidFill('FF312E81'), // 2: deep Indigo title banner
+  solidFill('FF1E293B'), // 3: Slate-800 executive table header
+  solidFill('FFE0E7FF'), // 4: soft Indigo sub-header / label
+  solidFill('FFF8FAFC'), // 5: soft Slate-50 zebra stripe
+  solidFill('FFEEF2FF'), // 6: Indigo-50 total / baseline row
+  solidFill('FFFEF3C7'), // 7: Amber-100 highlight / pending status
+  solidFill('FFDCFCE7'), // 8: Emerald-100 settled status
+  solidFill('FFF1F5F9'), // 9: Slate-100 neutral status
+  solidFill('FFECFDF5'), // 10: Emerald-50 positive growth delta
+  solidFill('FFFFF1F2'), // 11: Rose-50 negative growth delta
 ]
 
-const HEADER_XF = (fillId: number) =>
-  `<xf numFmtId="0" fontId="1" fillId="${fillId}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`
-
-/** Styles 10 to 19, in `STYLE_INDEX` order. */
-const BATCH4_XFS = [
-  HEADER_XF(3),
-  HEADER_XF(4),
-  HEADER_XF(5),
-  HEADER_XF(6),
-  HEADER_XF(7),
-  '<xf numFmtId="166" fontId="3" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>',
-  '<xf numFmtId="166" fontId="4" fillId="9" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>',
-  '<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>',
-  '<xf numFmtId="0" fontId="1" fillId="10" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>',
-  '<xf numFmtId="164" fontId="1" fillId="10" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>',
+const FONTS = [
+  '<font><sz val="10.5"/><color rgb="FF0F172A"/><name val="Segoe UI"/><family val="2"/></font>',          // 0: body
+  '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Segoe UI"/><family val="2"/></font>',        // 1: header (white 11pt bold)
+  '<font><b/><sz val="13.5"/><color rgb="FFFFFFFF"/><name val="Segoe UI"/><family val="2"/></font>',      // 2: title (white 13.5pt bold)
+  '<font><b/><sz val="11"/><color rgb="FF1E1B4B"/><name val="Segoe UI"/><family val="2"/></font>',        // 3: Indigo-950 11pt bold (totals/labels/subHeader)
+  '<font><b/><sz val="11"/><color rgb="FF92400E"/><name val="Segoe UI"/><family val="2"/></font>',        // 4: Amber-800 11pt bold (highlight/pending)
+  '<font><b/><sz val="10.5"/><color rgb="FF166534"/><name val="Segoe UI"/><family val="2"/></font>',      // 5: Emerald-800 bold (settled)
+  '<font><b/><sz val="10.5"/><color rgb="FF475569"/><name val="Segoe UI"/><family val="2"/></font>',      // 6: Slate-600 bold (neutral status)
+  '<font><b/><sz val="10.5"/><color rgb="FF047857"/><name val="Segoe UI"/><family val="2"/></font>',      // 7: Emerald-700 deltaUp
+  '<font><b/><sz val="10.5"/><color rgb="FFBE123C"/><name val="Segoe UI"/><family val="2"/></font>',      // 8: Rose-700 deltaDown
+  '<font><sz val="10.5"/><color rgb="FF64748B"/><name val="Segoe UI"/><family val="2"/></font>',          // 9: Slate-500 muted (out-of-contract month)
 ]
 
-const BASE_XFS = [
-  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
-  '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="center"/></xf>',
-  '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>',
-  '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>',
-  '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>',
-  '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>',
-  '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>',
-  '<xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>',
-  '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
-  '<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>',
+const thinAll = (rgb: string) =>
+  `<border><left style="thin"><color rgb="${rgb}"/></left><right style="thin"><color rgb="${rgb}"/></right>` +
+  `<top style="thin"><color rgb="${rgb}"/></top><bottom style="thin"><color rgb="${rgb}"/></bottom><diagonal/></border>`
+
+const BORDERS = [
+  '<border><left/><right/><top/><bottom/><diagonal/></border>', // 0: none
+  thinAll('FFCBD5E1'),                                          // 1: crisp thin gray data grid
+  thinAll('FF334155'),                                          // 2: subtle header border
+  thinAll('FFA5B4FC'),                                          // 3: soft Indigo sub-header border
+  // 4: total row (medium Indigo-700 top, double Indigo-700 bottom, thin sides)
+  '<border><left style="thin"><color rgb="FFA5B4FC"/></left><right style="thin"><color rgb="FFA5B4FC"/></right>' +
+    '<top style="medium"><color rgb="FF4338CA"/></top><bottom style="double"><color rgb="FF4338CA"/></bottom><diagonal/></border>',
+  // 5: highlight bottom-line payable (medium Amber-600 top & bottom, thin Amber-300 sides)
+  '<border><left style="thin"><color rgb="FFFCD34D"/></left><right style="thin"><color rgb="FFFCD34D"/></right>' +
+    '<top style="medium"><color rgb="FFD97706"/></top><bottom style="medium"><color rgb="FFD97706"/></bottom><diagonal/></border>',
+  thinAll('FF312E81'),                                          // 6: title banner border
 ]
 
-const CELL_XFS = [...BASE_XFS, ...BATCH4_XFS]
+/** Helper builders guaranteeing NO `indent` on `horizontal="center"` and `readingOrder="2"` on Persian styles. */
+const xf = (
+  numFmtId: number,
+  fontId: number,
+  fillId: number,
+  borderId: number,
+  alignment: string,
+) =>
+  `<xf numFmtId="${numFmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"` +
+  `${numFmtId > 0 ? ' applyNumberFormat="1"' : ''} applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">` +
+  `<alignment ${alignment}/></xf>`
+
+const ALIGN_RIGHT_RTL = 'horizontal="right" vertical="center" wrapText="1" readingOrder="2" indent="1"'
+const ALIGN_CENTER_RTL = 'horizontal="center" vertical="center" wrapText="1" readingOrder="2"'
+const ALIGN_CENTER_NUM = 'horizontal="center" vertical="center"'
+// Right-aligned LTR: ones digits align strictly on the right spine and negative minus signs never flip in RTL sheets.
+const ALIGN_MONEY_RIGHT = 'horizontal="right" vertical="center" readingOrder="1" indent="1"'
+
+/** Styles 0..34 in exact `STYLE_INDEX` order. */
+const CELL_XFS = [
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>', // 0 default / spacer
+  xf(0, 0, 0, 1, ALIGN_RIGHT_RTL),                                  // 1 text
+  xf(0, 0, 0, 1, ALIGN_RIGHT_RTL),                                  // 2 wrap
+  xf(0, 1, 3, 2, ALIGN_CENTER_RTL),                                 // 3 header (Slate-800)
+  xf(164, 0, 0, 1, ALIGN_MONEY_RIGHT),                              // 4 money (right-aligned LTR)
+  xf(165, 0, 0, 1, ALIGN_CENTER_NUM),                               // 5 percent
+  xf(0, 3, 6, 4, ALIGN_RIGHT_RTL),                                  // 6 totalText
+  xf(164, 3, 6, 4, ALIGN_MONEY_RIGHT),                              // 7 totalMoney
+  xf(0, 2, 2, 6, ALIGN_RIGHT_RTL),                                  // 8 title (deep Indigo 13.5pt)
+  xf(0, 3, 4, 3, ALIGN_RIGHT_RTL),                                  // 9 label (soft Indigo sub-section label)
+  xf(166, 7, 10, 1, ALIGN_CENTER_NUM),                              // 10 deltaUp
+  xf(166, 8, 11, 1, ALIGN_CENTER_NUM),                              // 11 deltaDown
+  xf(166, 0, 0, 1, ALIGN_CENTER_NUM),                               // 12 deltaFlat
+  xf(0, 3, 6, 1, ALIGN_RIGHT_RTL),                                  // 13 baselineText
+  xf(164, 3, 6, 1, ALIGN_CENTER_NUM),                               // 14 baselineCount
+  xf(164, 0, 0, 1, ALIGN_CENTER_NUM),                               // 15 count
+  xf(164, 3, 6, 4, ALIGN_CENTER_NUM),                               // 16 totalCount
+  xf(0, 0, 0, 1, ALIGN_CENTER_RTL),                                 // 17 centerText
+  xf(0, 3, 4, 3, ALIGN_CENTER_RTL),                                 // 18 subHeader
+  xf(0, 4, 7, 5, ALIGN_RIGHT_RTL),                                  // 19 highlightText (Amber payable)
+  xf(164, 4, 7, 5, ALIGN_MONEY_RIGHT),                              // 20 highlightMoney (Amber payable)
+  xf(0, 5, 8, 1, ALIGN_CENTER_RTL),                                 // 21 statusSettled (Emerald)
+  xf(0, 4, 7, 1, ALIGN_CENTER_RTL),                                 // 22 statusPending (Amber)
+  xf(0, 6, 9, 1, ALIGN_CENTER_RTL),                                 // 23 statusNeutral (Slate)
+  // Zebra alternate (Slate-50 `FFF8FAFC`) variants:
+  xf(0, 0, 5, 1, ALIGN_RIGHT_RTL),                                  // 24 textAlt
+  xf(0, 0, 5, 1, ALIGN_RIGHT_RTL),                                  // 25 wrapAlt
+  xf(164, 0, 5, 1, ALIGN_MONEY_RIGHT),                              // 26 moneyAlt
+  xf(165, 0, 5, 1, ALIGN_CENTER_NUM),                               // 27 percentAlt
+  xf(164, 0, 5, 1, ALIGN_CENTER_NUM),                               // 28 countAlt
+  xf(0, 0, 5, 1, ALIGN_CENTER_RTL),                                 // 29 centerTextAlt
+  // Right-aligned LTR count (شاخص‌های بازه) & muted out-of-contract month row:
+  xf(164, 0, 0, 1, ALIGN_MONEY_RIGHT),                              // 30 countRight
+  xf(164, 0, 5, 1, ALIGN_MONEY_RIGHT),                              // 31 countRightAlt
+  xf(0, 9, 0, 1, ALIGN_RIGHT_RTL),                                  // 32 mutedText
+  xf(164, 9, 0, 1, ALIGN_CENTER_NUM),                               // 33 mutedCount
+  xf(164, 9, 0, 1, ALIGN_MONEY_RIGHT),                              // 34 mutedMoney
+]
 
 export const STYLES_XML =
   `${XML_HEADER}<styleSheet xmlns="${MAIN_NS}">` +
-  '<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="0.0&quot;%&quot;"/>' +
-  '<numFmt numFmtId="166" formatCode="+#,##0;-#,##0;0"/></numFmts>' +
-  '<fonts count="5">' +
-  '<font><sz val="11"/><name val="Tahoma"/><family val="2"/></font>' +
-  '<font><b/><sz val="11"/><name val="Tahoma"/><family val="2"/></font>' +
-  '<font><b/><sz val="13"/><name val="Tahoma"/><family val="2"/></font>' +
-  '<font><sz val="11"/><color rgb="FF047857"/><name val="Tahoma"/><family val="2"/></font>' +
-  '<font><sz val="11"/><color rgb="FFBE123C"/><name val="Tahoma"/><family val="2"/></font>' +
-  '</fonts>' +
-  `<fills count="${3 + BATCH4_FILLS.length}">` +
-  '<fill><patternFill patternType="none"/></fill>' +
-  '<fill><patternFill patternType="gray125"/></fill>' +
-  solidFill('FFF1F5F9') +
-  BATCH4_FILLS.map(solidFill).join('') +
-  '</fills>' +
-  '<borders count="2">' +
-  '<border><left/><right/><top/><bottom/><diagonal/></border>' +
-  '<border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right>' +
-  '<top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom><diagonal/></border>' +
-  '</borders>' +
+  '<numFmts count="3">' +
+  '<numFmt numFmtId="164" formatCode="#,##0"/>' +
+  '<numFmt numFmtId="165" formatCode="0.0&quot;%&quot;"/>' +
+  '<numFmt numFmtId="166" formatCode="+#,##0;-#,##0;0"/>' +
+  '</numFmts>' +
+  `<fonts count="${FONTS.length}">${FONTS.join('')}</fonts>` +
+  `<fills count="${FILLS.length}">${FILLS.join('')}</fills>` +
+  `<borders count="${BORDERS.length}">${BORDERS.join('')}</borders>` +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  `<cellXfs count="${CELL_XFS.length}">` +
-  CELL_XFS.join('') +
-  '</cellXfs>' +
+  `<cellXfs count="${CELL_XFS.length}">${CELL_XFS.join('')}</cellXfs>` +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   '</styleSheet>'
 
@@ -448,9 +778,9 @@ export function zipStore(files: readonly { path: string; data: Uint8Array }[]): 
   for (const entry of entries) {
     offsets.push(offset)
     view.setUint32(offset, 0x04034b50, true)
-    view.setUint16(offset + 4, 20, true) // version needed
-    view.setUint16(offset + 6, 0, true) // flags
-    view.setUint16(offset + 8, 0, true) // method: STORE
+    view.setUint16(offset + 4, 20, true)
+    view.setUint16(offset + 6, 0, true)
+    view.setUint16(offset + 8, 0, true)
     view.setUint16(offset + 10, DOS_TIME, true)
     view.setUint16(offset + 12, DOS_DATE, true)
     view.setUint32(offset + 14, entry.crc, true)
@@ -466,8 +796,8 @@ export function zipStore(files: readonly { path: string; data: Uint8Array }[]): 
   const centralStart = offset
   entries.forEach((entry, index) => {
     view.setUint32(offset, 0x02014b50, true)
-    view.setUint16(offset + 4, 20, true) // version made by
-    view.setUint16(offset + 6, 20, true) // version needed
+    view.setUint16(offset + 4, 20, true)
+    view.setUint16(offset + 6, 20, true)
     view.setUint16(offset + 8, 0, true)
     view.setUint16(offset + 10, 0, true)
     view.setUint16(offset + 12, DOS_TIME, true)
@@ -476,11 +806,11 @@ export function zipStore(files: readonly { path: string; data: Uint8Array }[]): 
     view.setUint32(offset + 20, entry.data.length, true)
     view.setUint32(offset + 24, entry.data.length, true)
     view.setUint16(offset + 28, entry.name.length, true)
-    view.setUint16(offset + 30, 0, true) // extra
-    view.setUint16(offset + 32, 0, true) // comment
-    view.setUint16(offset + 34, 0, true) // disk
-    view.setUint16(offset + 36, 0, true) // internal attributes
-    view.setUint32(offset + 38, 0, true) // external attributes
+    view.setUint16(offset + 30, 0, true)
+    view.setUint16(offset + 32, 0, true)
+    view.setUint16(offset + 34, 0, true)
+    view.setUint16(offset + 36, 0, true)
+    view.setUint32(offset + 38, 0, true)
     view.setUint32(offset + 42, offsets[index], true)
     out.set(entry.name, offset + 46)
     offset += 46 + entry.name.length

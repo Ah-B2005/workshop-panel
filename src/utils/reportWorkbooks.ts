@@ -52,6 +52,7 @@ import { buildClientStatementSheet, CLIENT_STATEMENT_SHEET_NAME } from './ledger
 import { columnName, downloadXlsx, type XlsxCell, type XlsxSheet, type XlsxStyle } from './xlsxExport'
 
 const text = (value: string, style: XlsxStyle = 'text'): XlsxCell => ({ text: value, style })
+const center = (value: string): XlsxCell => ({ text: value, style: 'centerText' })
 const count = (value: number, style: XlsxStyle = 'count'): XlsxCell => ({ number: value, style })
 const titleRow = (value: string): XlsxCell[] => [text(value, 'title')]
 const mergeTitle = (columns: number) => `A1:${columnName(columns - 1)}1`
@@ -97,14 +98,16 @@ export function publicationChannelsOf(item: ContentItem): PublicationChannel[] {
 }
 
 /**
- * One card's links: `عنوان — اینستاگرام: … | تلگرام: …`, only the links it really has (a story's link is
- * optional), so never an empty `اینستاگرام: `. `null` when it has none.
+ * Cleanly separates Persian labels and URLs on their own lines so mixed bidi punctuation never collides
+ * (`:بله | https://...` -> label on one line, URL on the next line). Keeps every URL intact.
  */
 export function publicationLinkLine(item: ContentItem): string | null {
   const links = getPublishLinks(item)
   if (links.length === 0) return null
   const title = item.title.trim() || 'بدون عنوان'
-  return `${title} — ${links.map(({ platform, url }) => `${PLATFORM_LABELS[platform]}: ${url}`).join(' | ')}`
+  return links
+    .map(({ platform, url }) => `${title} — ${PLATFORM_LABELS[platform]}\n${url}`)
+    .join('\n')
 }
 
 export interface PublicationDay {
@@ -157,6 +160,9 @@ export function buildPublicationSchedule(contents: readonly ContentItem[], month
 
 const PUBLICATION_WIDTH = 7
 
+const PUBLICATION_MIN_WIDTHS = [14, 14, 24, 24, 22, 22, 52] as const
+const GROWTH_MIN_WIDTHS = [14, 14, 16, 18, 14, 18, 14, 18, 14, 26, 15] as const
+
 export function buildPublicationScheduleSheet(contents: readonly ContentItem[], month: JalaliMonthKey): XlsxSheet {
   const schedule = buildPublicationSchedule(contents, month)
   const rows: XlsxCell[][] = [
@@ -172,25 +178,29 @@ export function buildPublicationScheduleSheet(contents: readonly ContentItem[], 
 
   for (const entry of schedule.days) {
     rows.push([
-      text(dayText(entry.day)),
-      text(weekdayText(entry.day)),
+      center(dayText(entry.day)),
+      center(weekdayText(entry.day)),
       ...PUBLICATION_CHANNELS.map((channel) => text(entry.channels[channel].join('\n'), 'wrap')),
-      text(entry.links.join('\n'), 'wrap'),
+      text(entry.links.join('\n\n'), 'wrap'),
     ])
   }
   if (schedule.days.length === 0) {
-    rows.push([text('در این ماه محتوایی منتشر نشده است.'), ...Array.from({ length: PUBLICATION_WIDTH - 1 }, () => text(''))])
+    rows.push([center('در این ماه محتوایی منتشر نشده است.'), ...Array.from({ length: PUBLICATION_WIDTH - 1 }, () => text(''))])
     merges.push(mergeRow(rows.length, 0, PUBLICATION_WIDTH - 1))
   }
 
-  // Totals: exact numbers, never a SUM over the text cells above. Placements per channel, then the unique count.
+  // Totals: merge label A:B cleanly; exact numeric counts centered under C–F and unique count centered in C:F.
   rows.push([])
+  const channelTotalRow = rows.length + 1
   rows.push([
     text('جمع انتشار هر کانال', 'totalText'),
     text('', 'totalText'),
     ...PUBLICATION_CHANNELS.map((channel) => count(schedule.channelCounts[channel], 'totalCount')),
     text('', 'totalText'),
   ])
+  merges.push(mergeRow(channelTotalRow, 0, 1))
+
+  const uniqueTotalRow = rows.length + 1
   rows.push([
     text('تعداد کل محتواهای منتشرشده ماه', 'totalText'),
     text('', 'totalText'),
@@ -200,9 +210,16 @@ export function buildPublicationScheduleSheet(contents: readonly ContentItem[], 
     text('', 'totalText'),
     text('', 'totalText'),
   ])
-  merges.push(mergeRow(rows.length, 2, 5))
+  merges.push(mergeRow(uniqueTotalRow, 0, 1))
+  merges.push(mergeRow(uniqueTotalRow, 2, 5))
 
-  return { name: PUBLICATION_SHEET_NAME, rows, frozenRows: 2, merges }
+  return {
+    name: PUBLICATION_SHEET_NAME,
+    rows,
+    frozenRows: 2,
+    merges,
+    minWidths: PUBLICATION_MIN_WIDTHS,
+  }
 }
 
 export function publicationScheduleFileName(month: JalaliMonthKey): string {
@@ -268,12 +285,12 @@ function baselineRow(baseline: ChannelGrowthBaseline): XlsxCell[] {
 function snapshotRow(row: GrowthRow): XlsxCell[] {
   const { snapshot, deltas } = row
   return [
-    text(dayText(snapshot.date)),
-    text(weekdayText(snapshot.date)),
-    text(snapshot.sessionKey ? GROWTH_READING_KIND_LABELS.session : GROWTH_READING_KIND_LABELS.offCycle),
+    center(dayText(snapshot.date)),
+    center(weekdayText(snapshot.date)),
+    center(snapshot.sessionKey ? GROWTH_READING_KIND_LABELS.session : GROWTH_READING_KIND_LABELS.offCycle),
     ...GROWTH_PLATFORMS.flatMap((platform) => [countCell(snapshot.counts[platform]), deltaCell(deltas[platform])]),
     text(snapshot.note, 'wrap'),
-    text(getUserName(snapshot.recordedBy)),
+    center(getUserName(snapshot.recordedBy)),
   ]
 }
 
@@ -294,24 +311,24 @@ function growthBlock(
   if (baseline) rows.push(baselineRow(baseline))
   for (const row of inRange) rows.push(snapshotRow(row))
   if (inRange.length === 0) {
-    rows.push([text('در این بازه آماری ثبت نشده است.'), ...Array.from({ length: GROWTH_WIDTH - 1 }, () => text(''))])
+    rows.push([center('در این بازه آماری ثبت نشده است.'), ...Array.from({ length: GROWTH_WIDTH - 1 }, () => text(''))])
     merges.push(mergeRow(rows.length, 0, GROWTH_WIDTH - 1))
   }
 
   const summary = summarizeGrowthRange(inRange)
   rows.push([])
   rows.push([
-    text('کانال', 'label'),
-    text('آخرین آمار بازه', 'label'),
-    text('تاریخ آخرین ثبت', 'label'),
-    text('خالص رشد در بازه', 'label'),
+    text('کانال', 'subHeader'),
+    text('آخرین آمار بازه', 'subHeader'),
+    text('تاریخ آخرین ثبت', 'subHeader'),
+    text('خالص رشد در بازه', 'subHeader'),
   ])
   for (const platform of GROWTH_PLATFORMS) {
     const entry = summary[platform]
     rows.push([
-      text(PLATFORM_LABELS[platform]),
+      center(PLATFORM_LABELS[platform]),
       countCell(entry.latest),
-      text(entry.latestDate ? dayText(entry.latestDate) : NO_GROWTH_VALUE),
+      center(entry.latestDate ? dayText(entry.latestDate) : NO_GROWTH_VALUE),
       deltaCell(entry.net),
     ])
   }
@@ -320,7 +337,7 @@ function growthBlock(
 
 export function buildGrowthTrendSheet(settings: GrowthSettings, range: GrowthRange): XlsxSheet {
   const { rows, merges } = growthBlock(settings, range, `روند رشد کانال‌ها — ${growthRangeLabel(range)}`)
-  return { name: GROWTH_SHEET_NAME, rows, frozenRows: 2, merges }
+  return { name: GROWTH_SHEET_NAME, rows, frozenRows: 2, merges, minWidths: GROWTH_MIN_WIDTHS }
 }
 
 export function growthTrendFileName(range: GrowthRange, today: ISODate): string {
@@ -354,17 +371,20 @@ function monthAnalyticsRows(analytics: readonly MonthlyAnalytics[], month: Jalal
   const records = analytics.filter((record) => !record.deletedAt && record.monthStart === monthStart)
   const rows: XlsxCell[][] = [
     [],
-    [text(`آمار ماهانه کانال‌ها — ${formatJalaliMonthKey(month)}`, 'label')],
-    [text('کانال', 'header'), ...ANALYTICS_COLUMNS.map((column) => text(column.label, 'header'))],
+    [
+      text(`آمار ماهانه کانال‌ها — ${formatJalaliMonthKey(month)}`, 'label'),
+      ...ANALYTICS_COLUMNS.map(() => text('', 'label')),
+    ],
+    [text('کانال', 'subHeader'), ...ANALYTICS_COLUMNS.map((column) => text(column.label, 'subHeader'))],
   ]
   let isEmpty = true
   for (const platform of GROWTH_PLATFORMS) {
     const record = records.find((candidate) => candidate.platform === platform)
     if (!record) continue
     isEmpty = false
-    rows.push([text(PLATFORM_LABELS[platform]), ...ANALYTICS_COLUMNS.map((column) => count(record[column.key]))])
+    rows.push([center(PLATFORM_LABELS[platform]), ...ANALYTICS_COLUMNS.map((column) => count(record[column.key]))])
   }
-  if (isEmpty) rows.push([text('آمار ماهانه این ماه هنوز ثبت نشده است.')])
+  if (isEmpty) rows.push([center('آمار ماهانه این ماه هنوز ثبت نشده است.')])
   return rows
 }
 
@@ -396,6 +416,7 @@ export function buildClientPackageWorkbook(input: ClientPackageInput): XlsxSheet
       rows: [...growth.rows, ...monthAnalyticsRows(input.analytics, month)],
       frozenRows: 2,
       merges: growth.merges,
+      minWidths: GROWTH_MIN_WIDTHS,
     },
   ]
 }

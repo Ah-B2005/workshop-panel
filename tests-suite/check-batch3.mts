@@ -786,20 +786,23 @@ const colIndex = (letters: string) => [...letters].reduce((n, c) => n * 26 + c.c
 
 function checkSheet(xml: string, name: string) {
   assertBalanced(xml, name)
-  // Element order: sheetViews → cols → sheetData → mergeCells.
-  const order = ['<sheetViews>', '<cols>', '<sheetData>', '<mergeCells'].map((tag) => xml.indexOf(tag))
-  assert.ok(order[0] > 0 && order[1] > order[0] && order[2] > order[1], `${name}: element order`)
-  if (order[3] >= 0) assert.ok(order[3] > xml.indexOf('</sheetData>'), `${name}: mergeCells after sheetData`)
+  // Element order: sheetPr → sheetViews → sheetFormatPr → cols → sheetData → mergeCells → pageMargins → pageSetup.
+  const order = ['<sheetPr>', '<sheetViews>', '<sheetFormatPr ', '<cols>', '<sheetData>'].map((tag) => xml.indexOf(tag))
+  for (let i = 0; i < order.length; i += 1) {
+    assert.ok(order[i] > 0 && (i === 0 || order[i] > order[i - 1]), `${name}: element order`)
+  }
+  const mergePos = xml.indexOf('<mergeCells')
+  if (mergePos >= 0) assert.ok(mergePos > xml.indexOf('</sheetData>'), `${name}: mergeCells after sheetData`)
   assert.ok(xml.includes('<sheetView rightToLeft="1"'), `${name}: RTL`)
   assert.ok(xml.includes('state="frozen"'), `${name}: frozen header`)
   // Rows ascending; cells ascending in each row and on their own row.
   let lastRow = 0
-  for (const row of xml.matchAll(/<row r="(\d+)">(.*?)<\/row>/g)) {
+  for (const row of xml.matchAll(/<row r="(\d+)"[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const r = Number(row[1])
     assert.ok(r > lastRow, `${name}: row ${r} after ${lastRow}`)
     lastRow = r
     let lastCol = 0
-    for (const ref of row[2].matchAll(/<c r="([A-Z]+)(\d+)"/g)) {
+    for (const ref of (row[2] ?? '').matchAll(/<c r="([A-Z]+)(\d+)"/g)) {
       assert.equal(Number(ref[2]), r, `${name}: cell ${ref[1]}${ref[2]} in row ${r}`)
       const c = colIndex(ref[1])
       assert.ok(c > lastCol, `${name}: column order in row ${r}`)
