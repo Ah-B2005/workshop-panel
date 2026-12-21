@@ -195,11 +195,25 @@ export function isValidRetainerSchedule(value: unknown): boolean {
   return true
 }
 
+const DANGEROUS_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype'])
+
+function hasDangerousKey(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  if (Array.isArray(value)) return value.some(hasDangerousKey)
+  for (const key of Object.getOwnPropertyNames(value)) {
+    if (DANGEROUS_KEYS.has(key)) return true
+    if (hasDangerousKey((value as Record<string, unknown>)[key])) return true
+  }
+  return false
+}
+
 /** A lead's Batch 3 fields: blank or absent, or a real value of the right kind. */
 export function hasValidLeadBatch3Fields(lead: UnknownRecord): boolean {
   const optional = (key: string, check: (value: unknown) => boolean) =>
     lead[key] === undefined || isBlankValue(lead[key]) || check(lead[key])
   const isDay = (value: unknown) => typeof value === 'string' && isISODate(value.trim())
+  const isCommissionPercent = (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100
   return (
     optional('submittedBy', isTeamId) &&
     optional('lostReason', isLostReason) &&
@@ -208,7 +222,10 @@ export function hasValidLeadBatch3Fields(lead: UnknownRecord): boolean {
     optional('confirmedAt', isDay) &&
     optional('lostFromStage', isLeadStage) &&
     (lead.estimatedValue === undefined || lead.estimatedValue === null || isStoredAmount(lead.estimatedValue)) &&
-    (lead.paidAmount === undefined || isStoredAmount(lead.paidAmount))
+    (lead.paidAmount === undefined || isStoredAmount(lead.paidAmount)) &&
+    (lead.commissionPercent === undefined ||
+      lead.commissionPercent === null ||
+      isCommissionPercent(lead.commissionPercent))
   )
 }
 
@@ -375,13 +392,20 @@ const WIKI_VISIBILITY_IDS: ReadonlySet<string> = new Set([
   'beik_only',
 ])
 
-/** Batch 5C: strict validation of optional `WikiArticle` fields & link URLs. */
+/** Batch 5C: strict validation of optional `WikiArticle` fields, category hard-floors & link URLs. */
 export function hasValidWikiBatch5CFields(article: UnknownRecord): boolean {
   const categoryOk = typeof article.category === 'string' && WIKI_CATEGORY_IDS.has(article.category)
+  const rawVis = article.visibility
   const visOk =
-    article.visibility === undefined ||
-    article.visibility === null ||
-    (typeof article.visibility === 'string' && WIKI_VISIBILITY_IDS.has(article.visibility))
+    rawVis === undefined ||
+    rawVis === null ||
+    (typeof rawVis === 'string' && WIKI_VISIBILITY_IDS.has(rawVis))
+  let floorOk = true
+  if (categoryOk && typeof rawVis === 'string') {
+    if (article.category === 'contract') floorOk = rawVis === 'beik_only'
+    else if (article.category === 'call_script') floorOk = rawVis === 'sales_team' || rawVis === 'beik_only'
+    else if (article.category === 'site_docs') floorOk = rawVis === 'site_social_team' || rawVis === 'beik_only'
+  }
   const linksOk =
     article.links === undefined ||
     (Array.isArray(article.links) &&
@@ -390,7 +414,7 @@ export function hasValidWikiBatch5CFields(article: UnknownRecord): boolean {
         const trimmed = link.url.trim()
         return trimmed === '' || isSafeHttpUrl(trimmed)
       }))
-  return categoryOk && visOk && linksOk
+  return categoryOk && visOk && floorOk && linksOk
 }
 
 export function hasValidBatch5Fields(database: UnknownRecord): boolean {
@@ -471,7 +495,7 @@ export function parseBackup(text: string): BackupParseResult {
   } catch {
     return { ok: false, error: BACKUP_ERRORS.corrupt }
   }
-  if (!isRecord(parsed)) return { ok: false, error: BACKUP_ERRORS.shape }
+  if (!isRecord(parsed) || hasDangerousKey(parsed)) return { ok: false, error: BACKUP_ERRORS.shape }
   if (parsed.app !== BACKUP_APP_ID) return { ok: false, error: BACKUP_ERRORS.wrongApp }
   if (!isRecord(parsed.data)) return { ok: false, error: BACKUP_ERRORS.shape }
 
@@ -594,6 +618,7 @@ export function createCleanDatabase(current: Database, actorId: UserId, now: Dat
       {
         ...base('wiki-contract'),
         category: 'contract',
+        visibility: 'beik_only',
         title: CONTRACT_SUMMARY_TITLE,
         body: CONTRACT_SUMMARY_BODY,
         links: [],

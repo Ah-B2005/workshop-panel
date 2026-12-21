@@ -29,7 +29,7 @@ type Errors = Partial<Record<'title' | 'body' | 'links' | 'permission', string>>
  * safe http(s) link checks, and a smart non-blocking credential keyword warning.
  */
 export function WikiArticleModal({ state, onClose }: { state: WikiModalState; onClose: () => void }) {
-  const { create, update, getSignedInUser } = useApp()
+  const { data, create, update, getSignedInUser } = useApp()
   const currentUser = useCurrentUser()
   const toast = useToast()
   const id = useId()
@@ -82,10 +82,11 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
     if (filled.some((link) => !link.label.trim() || !isSafeHttpUrl(link.url))) {
       next.links = 'هر لینک یک عنوان و یک نشانی معتبر (http یا https) لازم دارد.'
     }
+    const liveArticle = article ? (data.wiki.find((candidate) => candidate.id === article.id) ?? article) : null
     const permError = validateWikiNoteInput(
       getSignedInUser(),
       { category, visibility: effectiveVisibility },
-      article,
+      liveArticle,
     )
     if (permError) next.permission = permError
     return next

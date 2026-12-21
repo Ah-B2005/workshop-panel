@@ -2,6 +2,7 @@ import { Eraser, RotateCcw } from 'lucide-react'
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { useApp, useCurrentUser } from '../context/useApp'
 import { useToast } from '../hooks/useToast'
+import { db } from '../services/db'
 import { DB_VERSION } from '../services/schema'
 import { createSeedDatabase } from '../services/seed'
 import type { Database } from '../types'
@@ -50,9 +51,12 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
   const canAccessSite = canAccessSiteSupport(currentUser)
   /** Checked again at the moment of the action, with the member signed in then (after a switch of member). */
   const mayUseBackup = () => canUseFullBackup(getSignedInUser())
-  /** A member who does not see پشتیبانی سایت replaces everything but the site (checked at that moment). */
-  const withSiteGuard = (next: Database): Database =>
-    canAccessSiteSupport(getSignedInUser()) ? next : keepSiteData(next, data)
+  /** A member who does not see پشتیبانی سایت replaces everything but the site (checked live from storage). */
+  const withSiteGuard = async (next: Database): Promise<Database> => {
+    if (canAccessSiteSupport(getSignedInUser())) return next
+    const latest = await db.load()
+    return keepSiteData(next, latest)
+  }
 
   const exportBackup = (): boolean => {
     if (!mayUseBackup()) return false
@@ -83,6 +87,7 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
       return
     }
     const result = parseBackup(text)
+    if (!mayUseBackup()) return
     if (!result.ok) {
       toast.error(result.error)
       return
@@ -112,11 +117,12 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
 
   const confirmReplace = async (kind: ReplaceKind) => {
     if (kind === 'clean' && !mayUseBackup()) return
+    const actorId = getSignedInUser()?.id ?? currentUser.id
     const isDone =
       kind === 'demo'
         ? await replaceWith(createSeedDatabase(DB_VERSION), 'داده‌های آزمایشی دوباره بارگذاری شد.')
         : await replaceWith(
-            withSiteGuard(createCleanDatabase(data, currentUser.id)),
+            await withSiteGuard(createCleanDatabase(data, actorId)),
             `${CLEAN_START_NOTE}؛ آماده شروع کار واقعی.`,
           )
     if (isDone) setReplaceKind(null)
@@ -151,7 +157,7 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
           onClose={() => setPendingRestore(null)}
           onConfirm={async () => {
             if (!mayUseBackup()) return
-            const isDone = await replaceWith(withSiteGuard(pendingRestore.database), 'پشتیبان بازیابی شد.')
+            const isDone = await replaceWith(await withSiteGuard(pendingRestore.database), 'پشتیبان بازیابی شد.')
             if (isDone) setPendingRestore(null)
           }}
         />

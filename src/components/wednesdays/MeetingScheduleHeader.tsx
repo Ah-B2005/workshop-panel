@@ -108,7 +108,7 @@ export function MeetingScheduleHeader({
                 onChange={(event) => onSelectSession(event.target.value)}
                 className={INPUT}
               >
-                <option value={target}>{`جلسه این هفته (${formatJalali(target, 'long')})`}</option>
+                <option value={target}>{`جلسه این هفته (${formatJalali(isCurrent ? schedule.dateISO : target, 'long')})`}</option>
                 {past.map((meeting) => (
                   <option key={meeting.id} value={meeting.date}>
                     {sessionOptionLabel(meeting.date, meeting, 'جلسه')}

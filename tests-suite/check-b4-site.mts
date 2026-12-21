@@ -513,9 +513,9 @@ check('restore and clean start by داوری replace everything but the site; th
   other.settings.siteHealth = { siteUrl: 'https://other.example.com/' }
   assert.deepEqual(backup.keepSiteData(other, seed).settings.siteHealth, seed.settings.siteHealth)
   const tools = fileText('components/useDataTools.tsx')
-  assert.match(tools, /canAccessSiteSupport\(getSignedInUser\(\)\) \? next : keepSiteData\(next, data\)/)
-  assert.match(tools, /replaceWith\(withSiteGuard\(pendingRestore\.database\)/)
-  assert.match(tools, /withSiteGuard\(createCleanDatabase\(data, currentUser\.id\)\)/)
+  assert.match(tools, /if \(canAccessSiteSupport\(getSignedInUser\(\)\)\) return next[\s\S]*keepSiteData\(next, latest\)/)
+  assert.match(tools, /replaceWith\(await withSiteGuard\(pendingRestore\.database\)/)
+  assert.match(tools, /await withSiteGuard\(createCleanDatabase\(data, actorId\)\)/)
   assert.equal(tools.includes('پروژه سایت'), false)
   assert.match(tools, /\{canAccessSite && <li>\{SITE_SUPPORT_TITLE\}/)
 })

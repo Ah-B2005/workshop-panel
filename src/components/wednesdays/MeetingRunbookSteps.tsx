@@ -531,7 +531,7 @@ export function Step3SalesSection({
         </div>
       </div>
 
-      {approving && (
+      {approving && canTriage && isCurrent && (
         <ApproveCompanyModal
           lead={approving}
           onCancel={() => setApproving(null)}
@@ -542,7 +542,7 @@ export function Step3SalesSection({
           }}
         />
       )}
-      {rejecting && (
+      {rejecting && canTriage && isCurrent && (
         <LostReasonModal
           title="رد کردن شرکت"
           subject={rejecting.companyName.trim() || 'بدون نام'}

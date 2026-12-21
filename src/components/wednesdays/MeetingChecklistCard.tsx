@@ -1,6 +1,8 @@
 import { ListChecks, Plus, Trash2 } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
 import { EMPLOYER_LIAISON } from '../../constants/team'
+import { usePermissions } from '../../hooks/usePermissions'
+import { useToast } from '../../hooks/useToast'
 import type { CustomAgendaItem, EntityPatch, WednesdayMeeting } from '../../types'
 import { toPersianDigits } from '../../utils/format'
 import { createId } from '../../utils/id'
@@ -21,6 +23,8 @@ interface MeetingChecklistCardProps {
  */
 export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingChecklistCardProps) {
   const inputId = useId()
+  const { ensureCanEditMeetingMinutes } = usePermissions()
+  const toast = useToast()
   const [newTopic, setNewTopic] = useState('')
   const checks = meeting?.agendaChecks ?? {}
   const customItems = meeting?.customAgendaItems ?? []
@@ -28,8 +32,18 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
   const doneCount =
     FIXED_AGENDA_STEPS.filter((step) => checks[step.id]).length + customItems.filter((item) => item.done).length
 
+  const runChange = (
+    patchOf: (current: WednesdayMeeting) => EntityPatch<'meetings'>,
+    note: string,
+  ) => {
+    if (!ensureCanEditMeetingMinutes()) return
+    void onChange(patchOf, note).catch(() => {
+      toast.error('ذخیره چک‌لیست جلسه انجام نشد. دوباره تلاش کنید.')
+    })
+  }
+
   const toggleFixed = (stepId: string) => {
-    void onChange(
+    runChange(
       (current) => ({
         agendaChecks: { ...(current.agendaChecks ?? {}), [stepId]: !current.agendaChecks?.[stepId] },
       }),
@@ -38,7 +52,7 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
   }
 
   const toggleCustom = (itemId: string) => {
-    void onChange(
+    runChange(
       (current) => ({
         customAgendaItems: (current.customAgendaItems ?? []).map((item) =>
           item.id === itemId ? { ...item, done: !item.done } : item,
@@ -49,7 +63,7 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
   }
 
   const removeCustom = (itemId: string) => {
-    void onChange(
+    runChange(
       (current) => ({
         customAgendaItems: (current.customAgendaItems ?? []).filter((item) => item.id !== itemId),
       }),
@@ -59,11 +73,12 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
 
   const addCustom = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!ensureCanEditMeetingMinutes()) return
     const trimmed = newTopic.trim()
     if (!trimmed) return
     const item: CustomAgendaItem = { id: createId(), text: trimmed, done: false }
     setNewTopic('')
-    void onChange(
+    runChange(
       (current) => ({
         customAgendaItems: [...(current.customAgendaItems ?? []), item],
       }),

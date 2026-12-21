@@ -102,13 +102,14 @@ export function WikiTab() {
 
   const restoreArticle = async (article: WikiArticle) => {
     const actor = getSignedInUser()
-    if (!canRestoreWikiNote(actor, article)) {
+    const live = data.wiki.find((candidate) => candidate.id === article.id) ?? article
+    if (!canRestoreWikiNote(actor, live)) {
       toast.error('فقط یادداشت‌های غیرسنجاق‌شده خودتان قابل بازیابی هستند.')
       return
     }
     try {
-      await restore('wiki', article.id)
-      toast.success(`«${article.title}» بازیابی شد.`)
+      await restore('wiki', live.id)
+      toast.success(`«${live.title}» بازیابی شد.`)
     } catch {
       toast.error('بازیابی انجام نشد. دوباره تلاش کنید.')
     }
@@ -116,15 +117,16 @@ export function WikiTab() {
 
   const remove = async (article: WikiArticle) => {
     const actor = getSignedInUser()
-    if (!canDeleteWikiNote(actor, article)) {
+    const live = data.wiki.find((candidate) => candidate.id === article.id) ?? article
+    if (!canDeleteWikiNote(actor, live)) {
       toast.error('فقط یادداشت‌های غیرسنجاق‌شده خودتان قابل حذف هستند.')
       return
     }
     try {
-      await softDelete('wiki', article.id)
-      toast.success(`«${article.title}» به سطل زباله رفت.`, {
+      await softDelete('wiki', live.id)
+      toast.success(`«${live.title}» به سطل زباله رفت.`, {
         label: 'بازگردانی',
-        onClick: () => void restoreArticle(article),
+        onClick: () => void restoreArticle(live),
       })
     } catch {
       toast.error('انتقال به سطل زباله انجام نشد.')
@@ -137,15 +139,16 @@ export function WikiTab() {
       toast.error('سنجاق کردن یادداشت فقط با بیک‌محمدلو است.')
       return
     }
-    const nextPinned = !article.isPinned
+    const live = data.wiki.find((candidate) => candidate.id === article.id) ?? article
+    const nextPinned = !live.isPinned
     try {
-      await update('wiki', article.id, { isPinned: nextPinned }, nextPinned ? 'سنجاق شد' : 'سنجاق برداشته شد')
-      toast.success(nextPinned ? `«${article.title}» سنجاق شد.` : `سنجاق «${article.title}» برداشته شد.`, {
+      await update('wiki', live.id, { isPinned: nextPinned }, nextPinned ? 'سنجاق شد' : 'سنجاق برداشته شد')
+      toast.success(nextPinned ? `«${live.title}» سنجاق شد.` : `سنجاق «${live.title}» برداشته شد.`, {
         label: 'بازگردانی',
         onClick: async () => {
           if (!canPinWikiNote(getSignedInUser())) return
           try {
-            await update('wiki', article.id, { isPinned: !nextPinned }, 'تغییر سنجاق برگردانده شد')
+            await update('wiki', live.id, { isPinned: !nextPinned }, 'تغییر سنجاق برگردانده شد')
           } catch {
             toast.error('بازگردانی انجام نشد.')
           }

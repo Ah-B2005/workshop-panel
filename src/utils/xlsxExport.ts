@@ -159,12 +159,25 @@ const SHEET_NAME_MAX = 31
 // Cells and text
 // ---------------------------------------------------------------------------
 
-/** Drops the control characters XML 1.0 cannot carry (U+0000–U+0008, U+000B, U+000C, U+000E–U+001F). */
+/**
+ * Drops characters XML 1.0 cannot carry: C0 controls (except tab/LF/CR), lone UTF-16 surrogates,
+ * and non-characters U+FFFE / U+FFFF.
+ */
 export function stripInvalidXmlChars(value: string): string {
   let result = ''
-  for (const char of value) {
-    const code = char.charCodeAt(0)
-    if (code >= 0x20 || code === 0x09 || code === 0x0a || code === 0x0d) result += char
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < value.length ? value.charCodeAt(i + 1) : 0
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        result += value[i] + value[i + 1]
+        i += 1
+      }
+      continue
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) continue
+    if (code === 0xfffe || code === 0xffff) continue
+    if (code >= 0x20 || code === 0x09 || code === 0x0a || code === 0x0d) result += value[i]
   }
   return result
 }

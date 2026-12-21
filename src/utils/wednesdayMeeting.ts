@@ -191,7 +191,9 @@ export function getMeetingWindow(
   const startISO = previous
     ? getEffectiveMeetingSchedule(previous.date, previous).dateISO
     : addDaysISO(canonicalDate, -7)
-  return { startISO, endISO: effectiveDateISO }
+  // Guard against inverted empty windows when the prior session was rescheduled past this session.
+  const safeStartISO = startISO >= effectiveDateISO ? addDaysISO(effectiveDateISO, -7) : startISO
+  return { startISO: safeStartISO, endISO: effectiveDateISO }
 }
 
 /** Membership test for `(startISO, endISO]` using local calendar days. */
@@ -521,7 +523,7 @@ export function buildSafeWednesdayMinutes({ schedule, notes, tasks }: SafeMinute
     for (const memberId of TEAM_IDS) {
       const assigned = safeTasks
         .filter((task) => task.assigneeId === memberId)
-        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))
       if (assigned.length === 0) continue
       lines.push(`   ${getUserName(memberId)}:`)
       for (const task of assigned) {
