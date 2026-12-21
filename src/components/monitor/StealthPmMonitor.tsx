@@ -63,7 +63,6 @@ const MODULE_LABELS: Record<RadarModule, string> = {
   content: 'محتوا',
   sales: 'فروش',
   website: 'سایت',
-  phase0: 'فاز صفر',
   task: 'کار عمومی',
 }
 
@@ -168,9 +167,7 @@ function WorkloadSection() {
           </li>
           <li>{toPersianDigits(`صفحه، مرحله یا اصلاح باز سایت: ${WORKLOAD_WEIGHTS.website} امتیاز (جز پروژه بایگانی‌شده)`)}</li>
           <li>
-            {toPersianDigits(
-              `کار عمومی: ${TASK_WEIGHT_RANGE.min} تا ${TASK_WEIGHT_RANGE.max} امتیاز (بر اساس حجم کار)؛ مورد فاز صفر: ${WORKLOAD_WEIGHTS.general} امتیاز`,
-            )}
+            {toPersianDigits(`کار عمومی: ${TASK_WEIGHT_RANGE.min} تا ${TASK_WEIGHT_RANGE.max} امتیاز (بر اساس حجم کار)`)}
           </li>
           <li>
             {toPersianDigits(
@@ -265,9 +262,6 @@ function RadarSection({ onClose }: { onClose: () => void }) {
         break
       case 'website':
         openWebsiteTab(item.link.tab, item.link.ticketId)
-        break
-      case 'phase0':
-        openWednesdaysTab('phase0')
         break
       case 'task':
         openWednesdaysTab('meeting')

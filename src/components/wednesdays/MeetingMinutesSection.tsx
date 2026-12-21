@@ -1,0 +1,320 @@
+import { Info, ListChecks, NotebookPen, Plus } from 'lucide-react'
+import { useId, useState, type FormEvent } from 'react'
+import { MEETING_NOTES_PRIVACY_HINT } from '../../constants/labels'
+import { getUserName, TEAM_IDS } from '../../constants/team'
+import { useApp, useCurrentUser } from '../../context/useApp'
+import { usePermissions } from '../../hooks/usePermissions'
+import { useToast } from '../../hooks/useToast'
+import { useToday } from '../../hooks/useToday'
+import type { ISODate, UserId, WeeklyTask } from '../../types'
+import { toPersianDigits } from '../../utils/format'
+import { addDaysISO, formatJalali } from '../../utils/jalali'
+import { withTask } from '../../utils/meetingSession'
+import { newTask, taskDoneNote, taskDonePatch } from '../../utils/tasks'
+import { formatMeetingDateBadge } from '../../utils/wednesdayMeeting'
+import { GeneralTaskModal } from '../calendar/GeneralTaskModal'
+import { useCalendarActions } from '../calendar/useCalendarActions'
+import { JalaliDatePicker } from '../JalaliDatePicker'
+import { MemberPicker } from '../MemberPicker'
+import { StatusPill } from '../StatusPill'
+import { TaskCheckbox } from '../TaskCheckbox'
+import { TaskDescription } from '../TaskDescription'
+import { buttonClass, CARD, INPUT, TEXTAREA } from '../ui'
+import { ItemActions, MemberEmblem } from '../website/WebsiteParts'
+import type { ChangeSession } from './useMeetingSession'
+
+interface MeetingMinutesSectionProps {
+  date: ISODate
+  meetingDateISO: ISODate
+  tasks: readonly WeeklyTask[]
+  change: ChangeSession
+  isCurrent: boolean
+  savedNotes: string
+  notesDraft: string
+  isNotesDirty: boolean
+  isSavingNotes: boolean
+  onNotesDraftChange: (value: string) => void
+  onSaveNotes: () => void
+}
+
+/**
+ * Step 6: Minutes & category-free action items (`صورت‌جلسه و مصوبات جلسه`).
+ * - New action items take ONLY عنوان کار + مسئول + مهلت انجام and save as `area: 'general'`.
+ * - Legacy tasks carrying `area: 'website'` show a read-only `تگ سایت` lock badge on edit.
+ * - بیک‌محمدلو: writes notes and creates/edits/deletes/toggles any action item.
+ * - داوری & جهانگیری: read-only notes & list (filtering out `سایت` tasks for داوری), toggle own tasks ONLY.
+ */
+export function MeetingMinutesSection({
+  date,
+  meetingDateISO,
+  tasks,
+  change,
+  isCurrent,
+  savedNotes,
+  notesDraft,
+  isNotesDirty,
+  isSavingNotes,
+  onNotesDraftChange,
+  onSaveNotes,
+}: MeetingMinutesSectionProps) {
+  const { data, update } = useApp()
+  const { canEditMeetingMinutes, canToggleMeetingTask, ensureCanToggleMeetingTask, canAccessSite } = usePermissions()
+  const { deleteTask } = useCalendarActions()
+  const toast = useToast()
+  const today = useToday()
+  const notesId = useId()
+  const [editing, setEditing] = useState<WeeklyTask | null>(null)
+
+  const visibleTasks = tasks.filter((task) => canAccessSite || task.area !== 'website')
+  const canManage = isCurrent && canEditMeetingMinutes
+
+  const toggleTaskWithUndo = async (task: WeeklyTask) => {
+    const live = data.tasks.find((candidate) => candidate.id === task.id) ?? task
+    if (!ensureCanToggleMeetingTask(live)) return
+    const patch = taskDonePatch(live)
+    try {
+      await update('tasks', live.id, patch, taskDoneNote(live))
+      toast.success(!live.isDone ? `«${live.title}» انجام شد.` : `«${live.title}» به حالت باز برگشت.`, {
+        label: 'بازگردانی',
+        onClick: async () => {
+          const latest = data.tasks.find((candidate) => candidate.id === live.id) ?? live
+          if (!ensureCanToggleMeetingTask(latest)) return
+          try {
+            await update(
+              'tasks',
+              live.id,
+              { isDone: live.isDone, completedAt: live.completedAt },
+              taskDoneNote({ ...live, isDone: !live.isDone }),
+            )
+          } catch {
+            toast.error('بازگردانی انجام نشد. دوباره تلاش کنید.')
+          }
+        },
+      })
+    } catch {
+      toast.error('ذخیره انجام نشد. دوباره تلاش کنید.')
+    }
+  }
+
+  return (
+    <section aria-label="صورت‌جلسه و مصوبات جلسه" className="space-y-4">
+      <div className="flex items-center gap-2">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-700 ring-1 ring-indigo-100 ring-inset tabular-nums">
+          ۶
+        </span>
+        <h3 className="text-sm font-semibold text-slate-900">صورت‌جلسه و مصوبات جلسه</h3>
+        <span className="text-xs text-slate-500">(۲۵ دقیقه)</span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <div className={`${CARD} flex flex-col`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+            <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <NotebookPen aria-hidden className="size-4 text-indigo-600" />
+              یادداشت و تصمیمات جلسه
+            </h4>
+            {canManage && isNotesDirty && <StatusPill tone="amber">تغییرات ذخیره نشده</StatusPill>}
+          </div>
+
+          {canManage ? (
+            <div className="flex flex-1 flex-col gap-3 p-4">
+              <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 ring-1 ring-amber-200/80 ring-inset">
+                <Info aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
+                {MEETING_NOTES_PRIVACY_HINT}
+              </p>
+              <label htmlFor={notesId} className="sr-only">
+                یادداشت و تصمیمات جلسه
+              </label>
+              <textarea
+                id={notesId}
+                value={notesDraft}
+                onChange={(event) => onNotesDraftChange(event.target.value)}
+                rows={8}
+                placeholder="جمع‌بندی گفتگوها، تصمیم‌ها و نکته‌هایی که باید در صورت‌جلسه بماند."
+                className={`${TEXTAREA} flex-1`}
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={!isNotesDirty || isSavingNotes}
+                  onClick={onSaveNotes}
+                  className={buttonClass('primary', 'sm')}
+                >
+                  ذخیره یادداشت جلسه
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="px-4 py-4 text-sm leading-7 whitespace-pre-line text-slate-700">
+              {savedNotes.trim() || 'یادداشتی برای این جلسه ثبت نشده است.'}
+            </p>
+          )}
+        </div>
+
+        <div className={CARD}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+            <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <ListChecks aria-hidden className="size-4 text-indigo-600" />
+              مصوبات و کارهای جلسه
+            </h4>
+            {visibleTasks.length > 0 && (
+              <StatusPill tone="slate">
+                {toPersianDigits(`${visibleTasks.filter((task) => task.isDone).length} از ${visibleTasks.length} انجام شده`)}
+              </StatusPill>
+            )}
+          </div>
+
+          {canManage && <NewMeetingTaskForm date={date} change={change} />}
+
+          {visibleTasks.length > 0 ? (
+            <ul className="divide-y divide-slate-100">
+              {visibleTasks.map((task) => {
+                const canToggle = canToggleMeetingTask(task)
+                const badge = task.isDone
+                  ? { label: `انجام: ${formatJalali(task.completedAt ?? task.updatedAt ?? task.dueDate, 'short')}`, tone: 'emerald' as const }
+                  : formatMeetingDateBadge(task.dueDate, today, meetingDateISO, !isCurrent)
+                return (
+                  <li key={task.id} className="flex items-start gap-2 px-4 py-2.5">
+                    <TaskCheckbox
+                      shape="circle"
+                      isChecked={task.isDone}
+                      label={task.isDone ? `برگرداندن «${task.title}» به انجام نشده` : `علامت انجام برای «${task.title}»`}
+                      isLocked={!canToggle}
+                      ownerId={task.assigneeId}
+                      onToggle={() => void toggleTaskWithUndo(task)}
+                      className="-ms-1.5 size-9"
+                    />
+                    <div className="min-w-0 flex-1 pt-1.5">
+                      <p
+                        className={`text-sm break-words ${task.isDone ? 'text-slate-400 line-through' : 'font-medium text-slate-800'}`}
+                      >
+                        {task.title}
+                      </p>
+                      {task.description && <TaskDescription text={task.description} />}
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {task.area === 'website' && (
+                          <StatusPill tone="sky">تگ سایت</StatusPill>
+                        )}
+                        {badge && <StatusPill tone={badge.tone}>{badge.label}</StatusPill>}
+                      </div>
+                    </div>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <MemberEmblem userId={task.assigneeId} />
+                      {canManage && (
+                        <ItemActions title={task.title} onEdit={() => setEditing(task)} onDelete={() => void deleteTask(task)} />
+                      )}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="px-4 py-5 text-sm text-slate-500">
+              {isCurrent ? 'هنوز مصوبه‌ای برای این جلسه ثبت نشده است.' : 'مصوبه‌ای در این جلسه ثبت نشده است.'}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {editing && canManage && (
+        <GeneralTaskModal state={{ task: editing }} hideAreaPicker onClose={() => setEditing(null)} />
+      )}
+    </section>
+  )
+}
+
+function NewMeetingTaskForm({ date, change }: { date: ISODate; change: ChangeSession }) {
+  const { create, softDelete } = useApp()
+  const { ensureCanEditMeetingMinutes } = usePermissions()
+  const currentUser = useCurrentUser()
+  const toast = useToast()
+  const id = useId()
+  const [title, setTitle] = useState('')
+  const [assigneeId, setAssigneeId] = useState<UserId>(currentUser.id)
+  const [dueDate, setDueDate] = useState<ISODate | null>(addDaysISO(date, 7))
+  const [error, setError] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (isSaving) return
+    if (!ensureCanEditMeetingMinutes()) return
+    const trimmed = title.trim()
+    if (!trimmed) return setError('عنوان مصوبه را وارد کنید.')
+    if (!dueDate) return setError('مهلت انجام را انتخاب کنید.')
+    setError(null)
+    setIsSaving(true)
+    try {
+      const task = await create(
+        'tasks',
+        newTask({ title: trimmed, area: 'general', assigneeId, dueDate, weight: 1 }),
+      )
+      try {
+        await change((current) => withTask(current, task.id), `کار «${trimmed}» به مصوبات اضافه شد`)
+      } catch {
+        await softDelete('tasks', task.id).catch(() => undefined)
+        throw new Error('session')
+      }
+      toast.success(`«${trimmed}» برای ${getUserName(assigneeId)} تا ${formatJalali(dueDate, 'short')} ثبت شد.`)
+      setTitle('')
+    } catch {
+      toast.error('ثبت مصوبه انجام نشد. دوباره تلاش کنید.')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className="grid grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:grid-cols-2"
+    >
+      <div className="sm:col-span-2">
+        <label htmlFor={`${id}-title`} className="mb-1.5 block text-sm font-medium text-slate-700">
+          عنوان کار
+        </label>
+        <input
+          id={`${id}-title`}
+          value={title}
+          onChange={(event) => {
+            setTitle(event.target.value)
+            setError(null)
+          }}
+          autoComplete="off"
+          aria-invalid={Boolean(error)}
+          className={INPUT}
+        />
+      </div>
+
+      <MemberPicker
+        label="مسئول"
+        options={TEAM_IDS}
+        value={assigneeId}
+        onChange={(value) => value && setAssigneeId(value)}
+      />
+      <JalaliDatePicker
+        label="مهلت انجام"
+        value={dueDate}
+        onChange={(value) => {
+          setDueDate(value)
+          setError(null)
+        }}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+        {error ? (
+          <p role="alert" className="text-xs text-rose-700">
+            {error}
+          </p>
+        ) : (
+          <p className="text-xs text-slate-500">فوری در داشبورد مسئول و تقویم ددلاین‌ها دیده می‌شود.</p>
+        )}
+        <button type="submit" disabled={isSaving} className={buttonClass('primary', 'sm')}>
+          <Plus aria-hidden className="size-3.5" />
+          ثبت مصوبه
+        </button>
+      </div>
+    </form>
+  )
+}

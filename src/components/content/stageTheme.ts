@@ -15,7 +15,7 @@ import { getTrackStages } from '../../utils/contentWorkflow'
 
 /**
  * How each column of بورد تولید looks: its own colour, icon and step number, so neighbouring stages never blur
- * together. `نیاز به اصلاح` is a side branch (a card only enters it from `تایید سرتیم` and goes back there), so it
+ * together. `نیاز به اصلاح` is a side branch (a card only enters it from `تایید بیک‌محمدلو` and goes back there), so it
  * has no step number and no forward arrow out of it. Static class names only: Tailwind must see them whole.
  */
 

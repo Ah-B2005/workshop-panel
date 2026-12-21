@@ -118,10 +118,6 @@ export function collectWorkItems(data: Database): WorkItem[] {
     push(task.assigneeId, task.area, taskWeight(task.weight), task.dueDate)
   }
 
-  for (const item of data.phaseZero) {
-    if (isActive(item) && !item.isDone) push(item.assigneeId, 'general', WORKLOAD_WEIGHTS.general, item.dueDate)
-  }
-
   return items
 }
 
@@ -171,13 +167,12 @@ export function buildWorkload(data: Database, scope: WorkloadScope, today: ISODa
 
 export const STUCK_AFTER_HOURS = 48
 
-export type RadarModule = 'content' | 'sales' | 'website' | 'phase0' | 'task'
+export type RadarModule = 'content' | 'sales' | 'website' | 'task'
 
 export type RadarLink =
   | { kind: 'content'; contentId: string }
   | { kind: 'lead'; leadId: string }
   | { kind: 'website'; tab: WebsiteTab; ticketId: string }
-  | { kind: 'phase0' }
   | { kind: 'task' }
 
 export interface RadarItem {
@@ -320,24 +315,7 @@ function checklistRadar(data: Database, today: ISODate): RadarItem[] {
         ]
       : []
   })
-  const phaseZero = data.phaseZero.flatMap((item): RadarItem[] => {
-    if (!isActive(item) || item.isDone) return []
-    const overdueDays = daysLate(item.dueDate, today)
-    return overdueDays > 0
-      ? [
-          {
-            key: `phase0-${item.id}`,
-            title: item.title,
-            module: 'phase0',
-            assigneeId: item.assigneeId,
-            overdueDays,
-            stuckHours: 0,
-            link: { kind: 'phase0' },
-          },
-        ]
-      : []
-  })
-  return [...tasks, ...phaseZero]
+  return tasks
 }
 
 /** In-flight work that is late, or that has not moved for 48 hours. Most late first, then longest stuck. */

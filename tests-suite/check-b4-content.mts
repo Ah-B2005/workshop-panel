@@ -548,7 +548,7 @@ check('light track: four stages, ready-to-publish on both tracks', () => {
   assert.deepEqual([...W.TEXT_STAGES], ['idea', 'team_review', 'ready_to_upload', 'published'])
   assert.equal(W.getStageLabel('text', 'ready_to_upload'), W.getStageLabel('reels', 'ready_to_upload'))
   assert.match(W.getStageLabel('text', 'ready_to_upload'), /آماده انتشار/)
-  assert.deepEqual(W.getQuickActions(post()).map((action: any) => action.label), ['ارسال به تایید سرتیم', 'حذف'])
+  assert.deepEqual(W.getQuickActions(post()).map((action: any) => action.label), ['ارسال به تایید بیک‌محمدلو', 'حذف'])
   assert.deepEqual(
     W.getQuickActions(post({ stage: 'team_review' })).map((action: any) => action.label),
     ['تایید ← آماده انتشار', 'بازگشت به ایده و متن'],

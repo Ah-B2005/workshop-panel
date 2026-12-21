@@ -36,3 +36,27 @@ export const PASSWORD_GUARD_ERROR =
 export function containsPasswordLikeText(...texts: readonly (string | null | undefined)[]): boolean {
   return texts.some((text) => Boolean(text) && PASSWORD_LIKE_PATTERNS.some((pattern) => pattern.test(text ?? '')))
 }
+
+/**
+ * Smart non-blocking Wiki warning detector. Uses explicit Persian letter boundaries (`\u0621-\u06FF\u200C`)
+ * and strips the safe phrase `بدون رمز`, so ordinary words like `قرمز` (red filament), `ترمز`, `compass`,
+ * `bypass`, or `بدون رمز` never false-positive.
+ */
+const WIKI_FA_START = '(?<![\\u0621-\\u06FF\\u200C])'
+const WIKI_FA_END = '(?![\\u0621-\\u06FF\\u200C])'
+const CREDENTIAL_WARNING_PATTERNS: readonly RegExp[] = [
+  new RegExp(
+    `${WIKI_FA_START}(?:رمز(?:${GAP}+عبور)?|پسورد|پسوورد|کلمه${GAP}*(?:ی${GAP}*)?عبور|گذرواژه|توکن)${WIKI_FA_END}`,
+  ),
+  /\b(?:password|passwd|api[\s_-]?key|access[\s_-]?token|secret[\s_-]?key|otp)\b/i,
+  /\bpass\s*[:=]/i,
+  /\/\/[^\s/@:]+:[^\s/@]+@/,
+]
+
+export function containsCredentialWarning(...texts: readonly (string | null | undefined)[]): boolean {
+  return texts.some((raw) => {
+    if (!raw) return false
+    const cleaned = raw.replace(/بدون[\s\u200C]+رمز/g, ' ')
+    return CREDENTIAL_WARNING_PATTERNS.some((pattern) => pattern.test(cleaned))
+  })
+}

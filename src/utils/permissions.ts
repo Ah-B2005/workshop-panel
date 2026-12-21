@@ -9,6 +9,7 @@ import {
   UPLOAD_OWNER,
 } from '../constants/team'
 import type {
+  ContentItem,
   ExpenseEntry,
   ExpensePayer,
   Lead,
@@ -17,6 +18,7 @@ import type {
   SalesTab,
   SiteRequestSource,
   SiteTicketStage,
+  TaskArea,
   User,
   UserId,
 } from '../types'
@@ -545,6 +547,83 @@ export function canReopenSiteTicket(user: User | null | undefined, ticket: SiteT
 
 export function canEditSiteHealth(user: User | null | undefined): boolean {
   return canAccessSiteSupport(user)
+}
+
+// ---------------------------------------------------------------------------
+// Wednesday meeting runbook & cross-guards (Batch 5C)
+// ---------------------------------------------------------------------------
+
+/** Rescheduling meeting date, time, or location: بیک‌محمدلو only. */
+export function canEditMeetingSchedule(user: User | null | undefined): boolean {
+  return isPmMember(user)
+}
+
+/** Editing meeting notes, adding/editing/deleting action items, and managing the weekly checklist: بیک‌محمدلو only. */
+export function canEditMeetingMinutes(user: User | null | undefined): boolean {
+  return isPmMember(user)
+}
+
+/** Ticking an action item done: بیک‌محمدلو on any; داوری and جهانگیری on their own tasks only. */
+export function canToggleMeetingTask(
+  user: User | null | undefined,
+  task: { assigneeId: UserId },
+): boolean {
+  return canMutateAssignedItem(user, task.assigneeId)
+}
+
+/** Step 4 (social stats & published post metrics) is visible to بیک‌محمدلو and جهانگیری only. */
+export function canAccessWednesdaySocial(user: User | null | undefined): boolean {
+  return canLogChannelGrowth(user)
+}
+
+/** Hard cross-guard: a `سایت`-tagged task may NEVER be assigned to داوری (or anyone outside پشتیبانی سایت). */
+export function canAssignTask(area: TaskArea, assigneeId: UserId): boolean {
+  if (area !== 'website') return TEAM_IDS.includes(assigneeId)
+  const target = TEAM.find((member) => member.id === assigneeId)
+  return canAccessSiteSupport(target)
+}
+
+export const TASK_WEBSITE_DAVARI_ERROR = 'کار با حوزه «سایت» فقط به بیک‌محمدلو یا جهانگیری قابل واگذاری است.'
+
+export function validateTaskAssignment(area: TaskArea, assigneeId: UserId): string | null {
+  return canAssignTask(area, assigneeId) ? null : TASK_WEBSITE_DAVARI_ERROR
+}
+
+/** Logging/updating per-post analytics metrics on a published post: بیک‌محمدلو and جهانگیری only. */
+export function canLogPostMetrics(
+  user: User | null | undefined,
+  item: Pick<ContentItem, 'stage'>,
+): boolean {
+  return item.stage === 'published' && canLogChannelGrowth(user)
+}
+
+/** True iff every key in `patch` is `postMetrics` (no title, link, stage, or ownership change). */
+export function isPostMetricsOnlyPatch(patch: Readonly<Record<string, unknown>>): boolean {
+  const keys = Object.keys(patch)
+  return keys.length > 0 && keys.every((key) => key === 'postMetrics')
+}
+
+/**
+ * Allows content edits by the card owner / بیک‌محمدلو, OR metrics-only updates on a published post by
+ * جهانگیری. Strictly refuses edits to title/links/stage of another member's published post.
+ */
+export function canApplyContentPatch(
+  user: User | null | undefined,
+  storedItem: Pick<ContentItem, 'assigneeId' | 'stage'>,
+  patch: Readonly<Record<string, unknown>>,
+): boolean {
+  if (canMutateAssignedItem(user, storedItem.assigneeId)) return true
+  return canLogPostMetrics(user, storedItem) && isPostMetricsOnlyPatch(patch)
+}
+
+/** Toast when a non-admin attempts to edit meeting schedule or minutes. */
+export function meetingAdminOnlyText(): string {
+  return `تغییر زمان، مکان و صورت‌جلسه با «${getUserName(EMPLOYER_LIAISON)}» است`
+}
+
+/** Toast when a non-authorized member tries to log post metrics. */
+export function postMetricsAccessText(): string {
+  return `ثبت آمار پست با ${namesAllowedBy(canLogChannelGrowth)} است`
 }
 
 /**

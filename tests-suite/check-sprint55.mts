@@ -286,7 +286,7 @@ check('radar: a missed publish date counts as late; a follow-up booked for today
   assert.equal(late[0].overdueDays, 1)
 })
 
-check('urgent feed: open Phase 0 items due today appear and open the Phase 0 tab; the inbox does not', () => {
+check('urgent feed: Phase 0 items and the inbox do not appear in the urgent feed', () => {
   const weekEnd = addDaysISO(startOfPersianWeekISO(today), 6)
   const open = phase0({ title: 'نور کارگاه', dueDate: today })
   const done = phase0({ dueDate: today, isDone: true })
@@ -294,10 +294,7 @@ check('urgent feed: open Phase 0 items due today appear and open the Phase 0 tab
   const trashed = { ...phase0({ dueDate: today }), deletedAt: hoursAgo(1) }
   const inbox = lead({ stage: 'wednesday_review', followUpDate: today })
   const feed = buildUrgentFeed(withData({ phaseZero: [open, done, later, trashed], leads: [inbox] }), today)
-  const phase = feed.filter((item: any) => item.target.kind === 'phase0')
-  assert.equal(phase.length, 1)
-  assert.ok(phase[0].title.includes('نور کارگاه'))
-  assert.equal(phase[0].category, 'general')
+  assert.equal(feed.filter((item: any) => item.target.kind === 'phase0').length, 0)
   assert.ok(!feed.some((item: any) => item.target.kind === 'lead'))
 })
 

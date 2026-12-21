@@ -182,12 +182,12 @@ The product blueprint is in `SPEC.md`. Read it before starting any sprint, and b
 | Reserve bank | `ذخیره‌ها` (`محتوای ذخیره`, released by `ارسال به صف انتشار`) | |
 | Ready to publish / upload day | `آماده انتشار`, `تاریخ نهایی بارگذاری`, `تحویل دستی` | |
 | Batch 4 exports | `دانلود جدول انتشار` (everyone), `خروجی پکیج جامع ماهانه کارفرما` (full sales access) | |
-| Meetings & Wiki | `چهارشنبه‌ها و دانش` | in `بیشتر` |
+| Meetings & Wiki | `چهارشنبه‌ها و دانش` (2 tabs: `جلسه چهارشنبه صبح`, `پایگاه دانش`) | in `بیشتر` |
 | Lead | `سرنخ / مشتری` (NEVER "سرب") | |
 | Kanban | `بورد تولید` | |
 | Reels | `ریلز` | |
 | Shooting Day | `روز آفیش کارگاه` | |
-| QA / Review | `تایید سرتیم` | |
+| QA / Review | `تایید بیک‌محمدلو` | |
 | Out of contract | `خارج از قرارداد` | |
 | Trash | `سطل زباله` | |
 | Unsuccessful archive | `بایگانی ناموفق` (never the trash) | |

@@ -63,7 +63,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     route: 'wednesdays',
     label: 'چهارشنبه‌ها و دانش',
-    subtitle: 'جلسه هفتگی، چک‌لیست فاز صفر و پایگاه دانش تیم',
+    subtitle: 'جلسه هفتگی و پایگاه دانش تیم',
     icon: BookOpen,
   },
 ]

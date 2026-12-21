@@ -45,7 +45,7 @@ export const GLOSSARY = {
   kanban: 'بورد تولید',
   reels: 'ریلز',
   shootingDay: 'روز آفیش کارگاه',
-  teamReview: 'تایید سرتیم',
+  teamReview: 'تایید بیک‌محمدلو',
   outOfContract: 'خارج از قرارداد',
   trash: 'سطل زباله',
   resetDemoData: 'ریست داده‌های آزمایشی',
@@ -420,12 +420,21 @@ export const CALENDAR_CATEGORY_LABELS: Record<TaskArea, string> = {
   general: 'جلسات و عمومی',
 }
 
-/** The weekly team meeting, shown on every Wednesday of the calendar. */
+/** The weekly team meeting, shown on its effective scheduled day in the calendar. */
 export const WEDNESDAY_MEETING_TITLE = 'جلسه چهارشنبه صبح'
+export const DEFAULT_MEETING_TIME = '08:00'
+export const DEFAULT_MEETING_LOCATION = 'دانشگاه'
+export const MEETING_RESCHEDULED_BADGE = 'تغییر زمان/مکان'
+export const MEETING_ARCHIVED_BADGE = 'آرشیو جلسه گذشته'
+export const MEETING_EDIT_SCHEDULE_LABEL = 'تغییر زمان یا مکان جلسه'
+export const MEETING_RESET_SCHEDULE_LABEL = 'بازگشت به پیش‌فرض (چهارشنبه ۰۸:۰۰ — دانشگاه)'
+export const MEETING_COPY_SAFE_MINUTES_LABEL = 'کپی صورت‌جلسه امن برای گروه'
+export const MEETING_NOTES_PRIVACY_HINT =
+  'این یادداشت برای کل تیم قابل مشاهده و کپی است — از نوشتن مبالغ تومانی و جزئیات پشتیبانی سایت خودداری کنید.'
+export const UPCOMING_MEETING_TASKS_TITLE = 'مصوبات باز جلسه'
 
 export const WEDNESDAYS_TAB_LABELS: Record<WednesdaysTab, string> = {
   meeting: WEDNESDAY_MEETING_TITLE,
-  phase0: 'چک‌لیست فاز صفر',
   wiki: 'پایگاه دانش',
 }
 
@@ -493,15 +502,26 @@ export const PHASE_ZERO_GROUPS = Object.keys(PHASE_ZERO_GROUP_LABELS) as PhaseZe
 export const WIKI_CATEGORY_LABELS: Record<WikiCategory, string> = {
   faq: 'پرسش‌های فنی پرینت سه‌بعدی',
   call_script: 'اسکریپت تماس با شرکت‌ها',
+  brand_guide: 'راهنمای برند و فرمت محتوا',
   links: 'لینک‌های مهم و آرشیو',
+  site_docs: 'مستندات و لینک‌های سایت',
   contract: 'خلاصه تعهدات قرارداد',
 }
 
 export const WIKI_CATEGORIES = Object.keys(WIKI_CATEGORY_LABELS) as WikiCategory[]
 
-/** Shown above every list and form of پایگاه دانش. */
+export const WIKI_VISIBILITY_LABELS = {
+  all: 'همه تیم',
+  sales_team: 'فروش',
+  site_social_team: 'سوشال و سایت',
+  beik_only: 'فقط بیک‌محمدلو',
+} as const
+
+/** Shown above every list and form of پایگاه دانش (role-safe variants live in `wikiSecurityNoticeFor`). */
 export const WIKI_SECURITY_NOTICE =
   'پایگاه دانش بدون رمز: هیچ رمز عبور پیج، هاست یا دامنه‌ای را اینجا ذخیره نکنید.'
+export const WIKI_SECURITY_NOTICE_DAVARI =
+  'پایگاه دانش بدون رمز: هیچ رمز عبور یا اطلاعات ورود پیج و کانال‌ها را اینجا ذخیره نکنید.'
 
 export const TASK_AREA_LABELS: Record<TaskArea, string> = {
   content: 'محتوا',

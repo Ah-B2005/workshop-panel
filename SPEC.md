@@ -54,7 +54,7 @@ and the list, so the three always agree.
   - `جلسه چهارشنبه بعدی`.
 - `کارهای فوری و امروز`: one list across general and meeting tasks, content, sales follow-ups, website items and open
   Phase 0 items. An item is in when it is overdue, due today, or a content card in `نهایی‌سازی سناریو`,
-  `تایید سرتیم` or `نیاز به اصلاح` whatever its date. Each record appears once, in its highest tier, sorted overdue
+  `تایید بیک‌محمدلو` or `نیاز به اصلاح` whatever its date. Each record appears once, in its highest tier, sorted overdue
   (oldest first), then waiting, then today. Toggle `کارهای من` (default) / `همه تیم`. General tasks tick off in place
   (with undo) and show their description; every other row opens its record. `مشاهده کل هفته در تقویم` opens the calendar
   in its weekly view (`#/calendar?view=week`).
@@ -98,24 +98,24 @@ and the list, so the three always agree.
 
 ### 3.3 مرکز محتوا (Content Hub — Instagram, Bale, Telegram)
 **Dual-track Kanban (`بورد تولید`)**
-- Full Reels track: `ایده و سناریو` → `نهایی‌سازی سناریو` → `آماده آفیش` → `در حال تدوین` → `تایید سرتیم` →
+- Full Reels track: `ایده و سناریو` → `نهایی‌سازی سناریو` → `آماده آفیش` → `در حال تدوین` → `تایید بیک‌محمدلو` →
   `نیاز به اصلاح` → `آماده انتشار` → `منتشر شده`. The stage id stays `script_approval`; its buttons read
   `ارسال به نهایی‌سازی سناریو` and `نهایی شد ← آماده آفیش`.
 - Lightweight track `مسیر سبک (بله، تلگرام و استوری)`, for Bale/Telegram posts and planned Instagram stories:
-  `ایده و متن` → `تایید سرتیم` → `آماده انتشار` → `منتشر شده` (Batch 4: four stages).
+  `ایده و متن` → `تایید بیک‌محمدلو` → `آماده انتشار` → `منتشر شده` (Batch 4: four stages).
 
 **Relay (Batch 4, `contentWorkflow.ts`)**
 - Creating is decluttered: no `مسئول فعلی`, `تدوینگر`, revision note or date; a new idea has no deadline and no
   publish day, so it is never overdue. A stage-1 card has `حذف` (its creator or بیک‌محمدلو, with undo).
 - Every move, forward or backward, hands the card to the next stage's owner in the same write (`getStageOwnership`):
   ideas → بیک‌محمدلو; `آماده آفیش` → `مسئول روز آفیش` with `deadline = shootDate`; `در حال تدوین` → `تدوینگر`
-  (داوری / جهانگیری) with `deadline = editDeadline`; `تایید سرتیم` → بیک‌محمدلو; `نیاز به اصلاح` → the editor;
+  (داوری / جهانگیری) with `deadline = editDeadline`; `تایید بیک‌محمدلو` → بیک‌محمدلو; `نیاز به اصلاح` → the editor;
   `آماده انتشار` → جهانگیری with the target day. One undo restores all of it, drawer edits included.
 - Production gate (`نهایی‌سازی سناریو → آماده آفیش`, on the board, the drawer and its stage dropdown): shoot owner,
   editor, `shootDate` (the next shooting day still ahead, else today), `editDeadline`, and a target day or
   `محتوای ذخیره`; `shootDate <= editDeadline <= publishDate`.
 - `لینک فایل خام` or `تحویل دستی` (`rawFileHandedOffManually`) at `در حال تدوین`; unticking asks for the link again.
-- `محتوای ذخیره`: approved in `تایید سرتیم`, it parks in `ذخیره‌ها` (both tracks) without a date, outside the quota,
+- `محتوای ذخیره`: approved in `تایید بیک‌محمدلو`, it parks in `ذخیره‌ها` (both tracks) without a date, outside the quota,
   the feed and the calendar. Only بیک‌محمدلو releases it (`ارسال به صف انتشار`), to جهانگیری, with undo.
 - `تاریخ نهایی بارگذاری` (`publishedAt`) is editable on a published card (local today by default, never ahead); it
   decides the month in `آرشیو` and in `جدول انتشار`.
@@ -134,7 +134,7 @@ and the list, so the three always agree.
 - Links only, no video uploads (`src/utils/url.ts`: http(s) only, no login inside, a real domain; `https://` is
   added to a bare address). Every link has a safe `باز کردن` button, which still works on a read-only card.
   - `لینک نمونه / مرجع` (`referenceLink`): optional, always shown, also in `+ ثبت سریع`.
-  - `لینک فایل خام` and `لینک خروجی نهایی` (Reels): shown from `در حال تدوین` and `تایید سرتیم` on, or once filled.
+  - `لینک فایل خام` and `لینک خروجی نهایی` (Reels): shown from `در حال تدوین` and `تایید بیک‌محمدلو` on, or once filled.
   - `لینک انتشار [پلتفرم]` (`publishLinks`): one per ticked platform once published. Unticking a platform drops its
     link; a story's link is optional.
   - Clearing a link stores nothing (the field is removed).
@@ -148,7 +148,7 @@ and the list, so the three always agree.
 - A forward move asks for the links it needs, in one dialog (`StageGateModal`), and is saved in one write with them;
   the undo restores the stage and every link and date. The dialog is skipped when the links are already there.
   - Reels → `در حال تدوین`: the raw file link.
-  - Reels → `تایید سرتیم` or later: the final export link (and the raw one).
+  - Reels → `تایید بیک‌محمدلو` or later: the final export link (and the raw one).
   - → `منتشر شده`: one publish link per platform (a story's is optional); `publishedAt` = today.
 - Moving back, and sending a card to `نیاز به اصلاح`, never asks. Every way forward is gated: card buttons, the drawer,
   and `انتقال به تدوین` in `روز آفیش کارگاه`. In the drawer a link the current stage needs cannot be cleared, and a
@@ -309,25 +309,31 @@ Subtitle `درخواست‌های کارفرما، اصلاحات و نگهدا�
   parity with `financeSelectors.ts`), `جدول انتشار ماه` and `روند رشد و آمار ماه` (the month's first row is
   measured against the reading before it, across months).
 
-### 3.6 چهارشنبه‌ها و دانش (Wednesdays, Phase 0 & Wiki)
-- Ready-made "جلسه چهارشنبه صبح" agenda view: new B2B companies + Davari's sales report + content pulse +
-  پشتیبانی سایت stage counts (only for the members who see it, Batch 4) + channel growth + action items.
-- Phase-0 launch checklist.
-- Password-free Wiki: 3D printing FAQ, cold-call script, catalog/drive links, contract scope summary.
+### 3.6 چهارشنبه‌ها و دانش (Wednesdays & Wiki — 2 tabs)
+- Ready-made "جلسه چهارشنبه صبح" live 2-hour role-scoped runbook (6 steps, admin-only schedule override).
+- Role-scoped, ownership-governed `پایگاه دانش` (Wiki) with 6 categories, visibility hard-floors, safe links, and credential warnings.
+- Legacy `چک‌لیست فاز صفر` UI tab and cross-module feeds removed in Batch 5C (Dexie store & backup validation kept for legacy JSON backups).
 
-**Data and rules (Sprint 5, v6)**
-- One `WednesdayMeeting` per Wednesday (`date` is the meeting day; `notes` the summary). The tab shows this week's
-  session (today when it is Wednesday, otherwise the next one) and the saved earlier ones. The record is created the
-  first time something is saved in it.
-- `شرکت‌های در انتظار تصمیم این هفته` reads صندوق شرکت‌ها live (count, name, industry, proposer emblem, note).
-  `تایید ← میز فروش` and `رد کردن` (the same reason dialog, to `بایگانی ناموفق`) appear for full sales access only;
-  the others see `در انتظار تصمیم جلسه`. A decision changes the lead and records `{ leadId, companyName, reason? }` in
-  `approvedCompanies` / `rejectedCompanies`, once per lead; the toast's undo reverts both. The pulse and the copied
-  minutes leave out finance on the referral desk.
-- Action items are real general tasks (`area: 'general'`), linked by id in `createdTaskIds` and always read live,
-  so they also show on the dashboard and in the calendar. v6 turned the old embedded action items into such tasks.
-- `کپی صورت‌جلسه چهارشنبه` (`src/utils/meetingTemplates.ts`) copies the companies, this week's live pulse (current
-  session only), the notes and the action items. The pulse figures come from `src/utils/meetingPulse.ts`.
+**Data and rules (Sprint 5, v6 + Batch 5C live 2-hour runbook)**
+- One `WednesdayMeeting` per Wednesday (`date` is the canonical week-anchor day; `notes` the summary). Optional
+  Batch 5C fields (`DB_VERSION = 6` unchanged): `scheduledDate`, `scheduledTime` (default `08:00`), `location`
+  (default `دانشگاه`), `agendaChecks`, `customAgendaItems`. Effective schedule resolves via
+  `getEffectiveMeetingSchedule()` in `src/utils/wednesdayMeeting.ts`; only بیک‌محمدلو may edit/reset it, and
+  rescheduled meetings propagate to all 3 members' header, Calendar (no ghost on old Wednesday), Dashboard KPI, and
+  safe copied minutes.
+- Six role-scoped live runbook steps (120 minutes total, with an admin-only weekly PM checklist):
+  1. `گزارش ۵ دقیقه‌ای کارها`: tasks-only (`WeeklyTask`), `انجام‌شده این هفته` (emerald completion date, never overdue) vs `انجام‌نشده و عقب‌افتاده` (active carry-over vs archived session scope), direct done toggle + Undo, zero `سایت` tasks for داوری.
+  2. `سناریوها و برنامه آفیش`: pre-production & review/revision items only (strictly excludes `آماده انتشار` & `منتشر شده`), grouped by creator with compact `ریلز`/`استوری`/`پست` + stage + date pills and shoot planning strip.
+  3. `گزارش شرکت‌ها و فروش` (بیک‌محمدلو and داوری only; hidden & `null` for جهانگیری): reuses `ApproveCompanyModal`
+     and `LostReasonModal` (`useCompanyTriage`), active Stages 1/3 follow-ups, and Stage 2 workshop leads, all with `formatMeetingDateBadge`.
+  4. `آمار سوشال و تحلیل پست‌ها` (بیک‌محمدلو and جهانگیری only; hidden & `null` for داوری): clean read-only published posts reference list (type pill, publish date, safe `http(s)` platform link buttons) above `ChannelGrowthCard` (manual per-post metrics modal removed; optional `postMetrics` kept for backup compatibility).
+  5. `مرور سریع پشتیبانی سایت` (بیک‌محمدلو and جهانگیری only; invisible to داوری, zero Toman): open/overdue tickets with `formatMeetingDateBadge`, awaiting client review, and renewal/backup health alerts.
+  6. `صورت‌جلسه و مصوبات جلسه`: admin-only notes/create/edit/delete; category-free new action items (`عنوان کار + مسئول + مهلت انجام`, saved as `area: 'general'`; legacy `سایت` tasks show a read-only `تگ سایت` badge and block داوری). داوری and جهانگیری read-only with own-task done toggle + Undo.
+- Unified Dashboard card: open upcoming meeting tasks render INSIDE `کارهای فوری و امروز` (`کارهای آینده و مصوبات`, above the calendar footer link, even when urgent/today is empty), supporting `کارهای من` and `همه تیم` scopes with zero duplicates and zero `سایت` tasks for داوری. Top KPI `کارهای فوری من` remains strictly bound to `urgentFeed`.
+- Wiki (`پایگاه دانش`, `src/utils/wikiAccess.ts`): 6 categories (`faq`, `call_script`, `brand_guide`, `links`, `site_docs`, `contract`), optional `visibility` (`all` | `sales_team` | `site_social_team` | `beik_only`) with hard category floors (`contract` → `beik_only`, `call_script` → `sales_team|beik_only`, `site_docs` → `site_social_team|beik_only`), legacy missing `createdBy` → `'beik'`, ownership governance (non-admins edit/delete/restore own non-pinned notes only; pin/unpin/purge admin-only), role-safe banners/warnings (zero `هاست`/`دامنه` for داوری), `containsCredentialWarning` (no false positive on `قرمز`/`بدون رمز`/`compass`), and `isSafeHttpUrl`.
+- `کپی صورت‌جلسه امن برای گروه` (`buildSafeWednesdayMinutes` in `src/utils/wednesdayMeeting.ts`) includes effective
+  weekday/date/time/location, notes, and non-`سایت` action items grouped by assignee — ZERO Toman figures, ZERO sales
+  commission pulse, and ZERO `سایت` tasks or site support details.
 - Phase 0 has four areas (`آماده‌سازی کارگاه`, `محتوا و هویت بصری`, `فروش و کاتالوگ`, `سایت و زیرساخت`), an
   optional due date and a note, and a `سطل زباله`.
 - The Wiki refuses any text that looks like a password or a login (`src/utils/passwordGuard.ts`, shared with پشتیبانی

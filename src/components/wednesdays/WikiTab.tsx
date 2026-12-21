@@ -1,17 +1,46 @@
-import { BookOpen, ClipboardCopy, Pin, Plus, Search, ShieldAlert } from 'lucide-react'
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCopy,
+  ExternalLink,
+  Link2,
+  Pin,
+  PinOff,
+  Plus,
+  Search,
+  ShieldAlert,
+  Trash2,
+} from 'lucide-react'
 import { useId, useState } from 'react'
-import { WIKI_CATEGORIES, WIKI_CATEGORY_LABELS, WIKI_SECURITY_NOTICE } from '../../constants/labels'
-import { useApp } from '../../context/useApp'
+import { WIKI_CATEGORY_LABELS, WIKI_VISIBILITY_LABELS } from '../../constants/labels'
+import { getUserName } from '../../constants/team'
+import { useApp, useCurrentUser } from '../../context/useApp'
 import { useToast } from '../../hooks/useToast'
 import type { WikiArticle, WikiCategory } from '../../types'
 import { copyText } from '../../utils/clipboard'
 import { isActive } from '../../utils/entities'
 import { normalizeSearchText } from '../../utils/format'
 import { formatJalali } from '../../utils/jalali'
-import { buildWikiCopyText, parseWikiBody, usableWikiLinks } from '../../utils/wikiText'
+import { EXTERNAL_LINK_PROPS, isSafeHttpUrl, normalizeExternalUrl } from '../../utils/url'
+import {
+  canCreateWikiNote,
+  canDeleteWikiNote,
+  canEditWikiNote,
+  canPinWikiNote,
+  canPurgeWikiNote,
+  canRestoreWikiNote,
+  canViewWikiNote,
+  getAllowedWikiVisibilities,
+  getVisibleWikiCategories,
+  resolveWikiCreator,
+  resolveWikiVisibility,
+  wikiSecurityNoticeFor,
+} from '../../utils/wikiAccess'
+import { buildWikiCopyText, parseWikiBody } from '../../utils/wikiText'
 import { StatusPill } from '../StatusPill'
 import { buttonClass, CARD, ChipToggle, EmptyState, INPUT } from '../ui'
-import { ExternalLinkChip, ItemActions, NoMatch, SCROLL_STRIP, TrashList, TrashToggle } from '../website/WebsiteParts'
+import { ItemActions, NoMatch, SCROLL_STRIP, TrashList, TrashToggle } from '../website/WebsiteParts'
 import { WikiArticleModal, type WikiModalState } from './WikiArticleModal'
 
 type CategoryFilter = WikiCategory | 'all'
@@ -25,22 +54,41 @@ function compareArticles(a: WikiArticle, b: WikiArticle): number {
   return Number(b.isPinned) - Number(a.isPinned) || b.updatedAt.localeCompare(a.updatedAt)
 }
 
-/** `پایگاه دانش`: FAQs, call scripts, important links and the contract summary. Never any password. */
+function isLongWikiBody(body: string): boolean {
+  return body.length > 240 || body.split(/\r?\n/).length > 4
+}
+
+/** `پایگاه دانش`: role-scoped knowledge base with strict visibility, ownership governance, and safe links. */
 export function WikiTab() {
-  const { data, softDelete, restore } = useApp()
+  const { data, update, softDelete, restore, getSignedInUser } = useApp()
+  const currentUser = useCurrentUser()
   const toast = useToast()
   const searchId = useId()
-  const [category, setCategory] = useState<CategoryFilter>('all')
+  const [requestedCategory, setCategory] = useState<CategoryFilter>('all')
   const [query, setQuery] = useState('')
   const [isTrashOpen, setIsTrashOpen] = useState(false)
   const [modal, setModal] = useState<WikiModalState | null>(null)
 
-  const live = data.wiki.filter(isActive)
-  const trashed = data.wiki
-    .filter((article) => !isActive(article))
+  const allowedCategories = getVisibleWikiCategories(currentUser)
+  // Auto-reset disallowed filter during render on member switch (zero effects).
+  const category: CategoryFilter =
+    requestedCategory === 'all' || allowedCategories.includes(requestedCategory) ? requestedCategory : 'all'
+
+  // Auto-close unauthorized modal during render on member switch.
+  if (modal) {
+    const allowed = modal.article
+      ? canEditWikiNote(currentUser, modal.article)
+      : allowedCategories.includes(modal.category)
+    if (!allowed) setModal(null)
+  }
+
+  const visibleLive = data.wiki.filter((article) => isActive(article) && canViewWikiNote(currentUser, article))
+  const visibleTrashed = data.wiki
+    .filter((article) => !isActive(article) && canViewWikiNote(currentUser, article))
     .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''))
+
   const normalizedQuery = normalizeSearchText(query)
-  const shown = live
+  const shown = visibleLive
     .filter(
       (article) =>
         (category === 'all' || article.category === category) &&
@@ -48,7 +96,16 @@ export function WikiTab() {
     )
     .sort(compareArticles)
 
+  const canPin = canPinWikiNote(currentUser)
+  const canPurge = canPurgeWikiNote(currentUser)
+  const notice = wikiSecurityNoticeFor(currentUser)
+
   const restoreArticle = async (article: WikiArticle) => {
+    const actor = getSignedInUser()
+    if (!canRestoreWikiNote(actor, article)) {
+      toast.error('فقط یادداشت‌های غیرسنجاق‌شده خودتان قابل بازیابی هستند.')
+      return
+    }
     try {
       await restore('wiki', article.id)
       toast.success(`«${article.title}» بازیابی شد.`)
@@ -58,27 +115,61 @@ export function WikiTab() {
   }
 
   const remove = async (article: WikiArticle) => {
+    const actor = getSignedInUser()
+    if (!canDeleteWikiNote(actor, article)) {
+      toast.error('فقط یادداشت‌های غیرسنجاق‌شده خودتان قابل حذف هستند.')
+      return
+    }
     try {
       await softDelete('wiki', article.id)
       toast.success(`«${article.title}» به سطل زباله رفت.`, {
         label: 'بازگردانی',
-        onClick: () => restoreArticle(article),
+        onClick: () => void restoreArticle(article),
       })
     } catch {
       toast.error('انتقال به سطل زباله انجام نشد.')
     }
   }
 
-  const addButton = (
+  const togglePin = async (article: WikiArticle) => {
+    const actor = getSignedInUser()
+    if (!canPinWikiNote(actor)) {
+      toast.error('سنجاق کردن یادداشت فقط با بیک‌محمدلو است.')
+      return
+    }
+    const nextPinned = !article.isPinned
+    try {
+      await update('wiki', article.id, { isPinned: nextPinned }, nextPinned ? 'سنجاق شد' : 'سنجاق برداشته شد')
+      toast.success(nextPinned ? `«${article.title}» سنجاق شد.` : `سنجاق «${article.title}» برداشته شد.`, {
+        label: 'بازگردانی',
+        onClick: async () => {
+          if (!canPinWikiNote(getSignedInUser())) return
+          try {
+            await update('wiki', article.id, { isPinned: !nextPinned }, 'تغییر سنجاق برگردانده شد')
+          } catch {
+            toast.error('بازگردانی انجام نشد.')
+          }
+        },
+      })
+    } catch {
+      toast.error('تغییر سنجاق انجام نشد.')
+    }
+  }
+
+  const defaultCreateCategory = category !== 'all' ? category : (allowedCategories[0] ?? 'faq')
+  const defaultVis = getAllowedWikiVisibilities(currentUser, defaultCreateCategory)[0] ?? 'all'
+  const canCreateHere = canCreateWikiNote(currentUser, defaultCreateCategory, defaultVis)
+
+  const addButton = canCreateHere ? (
     <button
       type="button"
-      onClick={() => setModal({ article: null, category: category === 'all' ? 'faq' : category })}
+      onClick={() => setModal({ article: null, category: defaultCreateCategory })}
       className={buttonClass('primary', 'sm')}
     >
       <Plus aria-hidden className="size-3.5" />
       یادداشت جدید
     </button>
-  )
+  ) : null
 
   return (
     <div className="space-y-4">
@@ -87,7 +178,7 @@ export function WikiTab() {
         className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 font-medium text-amber-900"
       >
         <ShieldAlert aria-hidden className="mt-0.5 size-4.5 shrink-0 text-amber-600" />
-        {WIKI_SECURITY_NOTICE}
+        {notice}
       </p>
 
       <div className={`${CARD} flex flex-col gap-3 p-3`}>
@@ -95,7 +186,7 @@ export function WikiTab() {
           <ChipToggle isSelected={category === 'all'} onClick={() => setCategory('all')}>
             همه
           </ChipToggle>
-          {WIKI_CATEGORIES.map((option) => (
+          {allowedCategories.map((option) => (
             <ChipToggle
               key={option}
               isSelected={category === option}
@@ -124,20 +215,37 @@ export function WikiTab() {
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <TrashToggle count={trashed.length} isOpen={isTrashOpen} onToggle={() => setIsTrashOpen((open) => !open)} />
+            <TrashToggle
+              count={visibleTrashed.length}
+              isOpen={isTrashOpen}
+              onToggle={() => setIsTrashOpen((open) => !open)}
+            />
             {addButton}
           </div>
         </div>
       </div>
 
       {isTrashOpen ? (
-        <TrashList items={trashed} isReadOnly={false} onRestore={restoreArticle} />
-      ) : live.length === 0 ? (
+        <div className="space-y-2">
+          <TrashList
+            items={visibleTrashed}
+            isReadOnly={false}
+            canRestore={(article) => canRestoreWikiNote(currentUser, article)}
+            onRestore={(article) => void restoreArticle(article)}
+          />
+          {canPurge && visibleTrashed.length > 0 && (
+            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <Trash2 aria-hidden className="size-3.5" />
+              موارد سطل زباله تا زمانی که بازیابی شوند نگهداری می‌شوند.
+            </p>
+          )}
+        </div>
+      ) : visibleLive.length === 0 ? (
         <div className={CARD}>
           <EmptyState
             icon={BookOpen}
             title="پایگاه دانش خالی است"
-            description="پرسش‌های فنی، اسکریپت‌های تماس و لینک‌های مهم تیم را اینجا جمع کنید."
+            description="پرسش‌های فنی، راهنماها و لینک‌های مهم تیم را اینجا جمع کنید."
             action={addButton}
           />
         </div>
@@ -147,7 +255,14 @@ export function WikiTab() {
         <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {shown.map((article) => (
             <li key={article.id}>
-              <ArticleCard article={article} onEdit={() => setModal({ article })} onDelete={() => remove(article)} />
+              <ArticleCard
+                article={article}
+                canEdit={canEditWikiNote(currentUser, article)}
+                canPin={canPin}
+                onEdit={() => setModal({ article })}
+                onDelete={() => void remove(article)}
+                onTogglePin={() => void togglePin(article)}
+              />
             </li>
           ))}
         </ul>
@@ -160,21 +275,49 @@ export function WikiTab() {
 
 function ArticleCard({
   article,
+  canEdit,
+  canPin,
   onEdit,
   onDelete,
+  onTogglePin,
 }: {
   article: WikiArticle
+  canEdit: boolean
+  canPin: boolean
   onEdit: () => void
   onDelete: () => void
+  onTogglePin: () => void
 }) {
   const toast = useToast()
+  const [expanded, setExpanded] = useState(false)
   const blocks = parseWikiBody(article.body)
-  const links = usableWikiLinks(article)
+  const visibility = resolveWikiVisibility(article)
+  const creatorName = getUserName(resolveWikiCreator(article))
+  const isLong = isLongWikiBody(article.body)
+  const safeLinks = article.links.flatMap((link) => {
+    if (!isSafeHttpUrl(link.url)) return []
+    const href = normalizeExternalUrl(link.url)
+    return href ? [{ id: link.id, label: link.label.trim() || href, href }] : []
+  })
 
-  const copy = async () => {
+  const copyBody = async () => {
     if (await copyText(buildWikiCopyText(article))) toast.success(`متن «${article.title}» کپی شد.`)
     else toast.error('کپی انجام نشد. دوباره تلاش کنید.')
   }
+
+  const copyLink = async (href: string, label: string) => {
+    if (await copyText(href)) toast.success(`لینک «${label}» کپی شد.`)
+    else toast.error('کپی لینک انجام نشد.')
+  }
+
+  const visibilityTone =
+    visibility === 'beik_only'
+      ? 'rose'
+      : visibility === 'sales_team'
+        ? 'emerald'
+        : visibility === 'site_social_team'
+          ? 'sky'
+          : 'slate'
 
   return (
     <article className={`${CARD} flex h-full flex-col p-4`}>
@@ -182,6 +325,7 @@ function ArticleCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusPill tone="indigo">{WIKI_CATEGORY_LABELS[article.category]}</StatusPill>
+            <StatusPill tone={visibilityTone}>{WIKI_VISIBILITY_LABELS[visibility]}</StatusPill>
             {article.isPinned && (
               <StatusPill tone="amber">
                 <Pin aria-hidden className="size-3" />
@@ -191,10 +335,26 @@ function ArticleCard({
           </div>
           <h3 className="mt-2 text-sm leading-6 font-semibold break-words text-slate-900">{article.title}</h3>
         </div>
-        <ItemActions title={article.title} onEdit={onEdit} onDelete={onDelete} />
+        <div className="flex shrink-0 items-center gap-0.5">
+          {canPin && (
+            <button
+              type="button"
+              onClick={onTogglePin}
+              aria-label={article.isPinned ? `برداشتن سنجاق ${article.title}` : `سنجاق کردن ${article.title}`}
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-amber-50 hover:text-amber-700"
+            >
+              {article.isPinned ? <PinOff aria-hidden className="size-4" /> : <Pin aria-hidden className="size-4" />}
+            </button>
+          )}
+          {canEdit && <ItemActions title={article.title} onEdit={onEdit} onDelete={onDelete} />}
+        </div>
       </div>
 
-      <div className="mt-2 flex-1 space-y-2 text-sm leading-7 break-words text-slate-700">
+      <div
+        className={`mt-2 flex-1 space-y-2 text-sm leading-7 break-words text-slate-700 ${
+          isLong && !expanded ? 'line-clamp-4' : ''
+        }`}
+      >
         {blocks.map((block, index) =>
           block.kind === 'list' ? (
             <ul key={index} className="list-disc space-y-1 ps-5 marker:text-slate-400">
@@ -208,17 +368,59 @@ function ArticleCard({
         )}
       </div>
 
-      {links.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-2">
-          {links.map((link) => (
-            <ExternalLinkChip key={link.id} url={link.href} label={link.label} />
+      {isLong && (
+        <button
+          type="button"
+          onClick={() => setExpanded((current) => !current)}
+          className="mt-1.5 inline-flex w-fit items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-900"
+        >
+          {expanded ? (
+            <>
+              <ChevronUp aria-hidden className="size-3.5" />
+              بستن
+            </>
+          ) : (
+            <>
+              <ChevronDown aria-hidden className="size-3.5" />
+              نمایش کامل
+            </>
+          )}
+        </button>
+      )}
+
+      {safeLinks.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5">
+          {safeLinks.map((link) => (
+            <span
+              key={link.id}
+              className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2 py-1 text-xs ring-1 ring-slate-200 ring-inset"
+            >
+              <a
+                href={link.href}
+                {...EXTERNAL_LINK_PROPS}
+                className="inline-flex items-center gap-1 font-medium text-indigo-700 hover:text-indigo-900 hover:underline"
+              >
+                <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+                {link.label}
+              </a>
+              <button
+                type="button"
+                onClick={() => void copyLink(link.href, link.label)}
+                aria-label={`کپی لینک ${link.label}`}
+                className="flex size-6 items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+              >
+                <Link2 aria-hidden className="size-3" />
+              </button>
+            </span>
           ))}
         </div>
       )}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-        <span className="text-xs text-slate-400">{`به‌روزرسانی: ${formatJalali(article.updatedAt, 'short')}`}</span>
-        <button type="button" onClick={copy} className={buttonClass('secondary', 'sm')}>
+        <span className="text-xs text-slate-500">
+          {`${creatorName} · به‌روزرسانی: ${formatJalali(article.updatedAt, 'short')}`}
+        </span>
+        <button type="button" onClick={() => void copyBody()} className={buttonClass('secondary', 'sm')}>
           <ClipboardCopy aria-hidden className="size-3.5" />
           کپی متن
         </button>

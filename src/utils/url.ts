@@ -78,6 +78,22 @@ export function normalizeAndValidateUrl(raw: string | null | undefined): UrlChec
   return { ok: true, url: url.href }
 }
 
+/**
+ * Strict URL check for rendering & backup validation: accepts only safe `http://` or `https://` URLs
+ * (rejects `javascript:`, `data:`, `vbscript:`, etc.). Supports bare hostnames (`example.com/x`) normalized to
+ * `https://` while blocking any non-http(s) scheme.
+ */
+export function isSafeHttpUrl(raw: string | null | undefined): boolean {
+  const cleaned = (raw ?? '').trim().replace(INVISIBLE_CHARACTERS, '').trim()
+  if (!cleaned) return false
+  const schemeMatch = SCHEME_PATTERN.exec(cleaned)
+  if (schemeMatch && !ALLOWED_PROTOCOLS.has(`${schemeMatch[1].toLowerCase()}:`)) {
+    // Allow `host:port` (e.g. `example.com:8080/...`) if digits follow the colon; otherwise refuse the scheme.
+    if (!/^[a-z][a-z0-9+.-]*:\d/i.test(cleaned)) return false
+  }
+  return normalizeExternalUrl(cleaned) !== null
+}
+
 /** The address to link to, or `null` when a stored value is not a safe link (it is then shown as text only). */
 export function safeHref(value: string | null | undefined): string | null {
   const check = normalizeAndValidateUrl(value)

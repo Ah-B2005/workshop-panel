@@ -125,7 +125,7 @@ check('urgent: one row per record, in its highest tier; sorted overdue (oldest) 
   )
 })
 
-check('urgent: sales follow-ups and Phase 0 join; inbox, closed and trashed do not; legacy site pages never (Batch 4)', () => {
+check('urgent: sales follow-ups join; Phase 0, inbox, closed, trashed and legacy site pages do not', () => {
   const followUp = lead({ followUpDate: day(-2) })
   const inbox = lead({ stage: 'wednesday_review', followUpDate: today })
   const won = lead({ stage: 'won', followUpDate: day(-1) })
@@ -136,10 +136,10 @@ check('urgent: sales follow-ups and Phase 0 join; inbox, closed and trashed do n
   const closed = phase0({ dueDate: day(-1), isDone: true, completedAt: hoursAgo(3) })
   const active = site({ pages: [due, trashedPage, donePage] })
   const data = withData({ tasks: [], content: [], leads: [followUp, inbox, won], phaseZero: [open, closed], websiteProjects: [active] })
-  // پشتیبانی سایت lists tickets, and only for a member who sees it: the old pages and milestones are gone.
+  // Batch 5C: Phase 0 UI/feeds removed (store kept for backup compatibility); legacy site pages are gone.
   for (const includeSite of [false, true]) {
     const keys = urgent.buildUrgentFeed(data, today, { includeSite }).map((item: any) => item.key)
-    assert.deepEqual(new Set(keys), new Set([`lead-${followUp.id}`, `phase0-${open.id}`]))
+    assert.deepEqual(new Set(keys), new Set([`lead-${followUp.id}`]))
   }
 })
 
@@ -159,7 +159,7 @@ check('urgent: banner, KPI #1 and the «کارهای من» list share one count
   assert.ok(feed.length > 0, 'the seed should look alive')
 })
 
-check('urgent: «امروز انجام شده» counts only this member’s tasks and Phase 0 items ticked today', () => {
+check('urgent: «امروز انجام شده» counts only this member’s tasks ticked today (Phase 0 excluded)', () => {
   const midnight = new Date(now)
   midnight.setHours(0, 5, 0, 0)
   const yesterday = new Date(midnight.getTime() - 24 * 3_600_000)
@@ -173,7 +173,7 @@ check('urgent: «امروز انجام شده» counts only this member’s task
     phaseZero: [phase0({ assigneeId: 'davari', isDone: true, completedAt: midnight.toISOString() })],
   })
   assert.equal(toISODate(midnight), today)
-  assert.equal(urgent.countDoneToday(data, 'davari', today), 2)
+  assert.equal(urgent.countDoneToday(data, 'davari', today), 1)
   assert.equal(urgent.countDoneToday(data, 'jahangiri', today), 0)
 })
 

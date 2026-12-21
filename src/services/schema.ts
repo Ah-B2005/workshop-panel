@@ -131,6 +131,17 @@ export function hasValidContentFields(record: UnknownRecord): boolean {
   if (!isSafeOptionalLink(record.referenceLink)) return false
   const publishedAt = record.publishedAt
   if (publishedAt !== undefined && !(typeof publishedAt === 'string' && isISODate(publishedAt))) return false
+  const metrics = record.postMetrics
+  if (metrics !== undefined && metrics !== null) {
+    if (!isRecord(metrics)) return false
+    const numsOk = (['views', 'likes', 'saves', 'shares'] as const).every(
+      (key) => typeof metrics[key] === 'number' && Number.isFinite(metrics[key]) && metrics[key] >= 0,
+    )
+    const metaOk =
+      (metrics.updatedAt === undefined || typeof metrics.updatedAt === 'string') &&
+      (metrics.updatedBy === undefined || typeof metrics.updatedBy === 'string')
+    if (!numsOk || !metaOk) return false
+  }
   const links = record.publishLinks
   if (links === undefined) return true
   return (
@@ -139,6 +150,35 @@ export function hasValidContentFields(record: UnknownRecord): boolean {
       ([platform, link]) => CONTENT_PLATFORM_IDS.has(platform) && typeof link === 'string' && isSafeOptionalLink(link),
     )
   )
+}
+
+/**
+ * Batch 5C optional fields on `WednesdayMeeting`, by type only so stored data is never dropped. Strict value
+ * checks live in `utils/backup.ts`.
+ */
+export function hasValidMeetingFieldTypes(record: UnknownRecord): boolean {
+  const textsOk = (['scheduledDate', 'scheduledTime', 'location'] as const).every(
+    (key) => record[key] === undefined || record[key] === null || typeof record[key] === 'string',
+  )
+  const checks = record.agendaChecks
+  const checksOk =
+    checks === undefined ||
+    checks === null ||
+    (isRecord(checks) && Object.values(checks).every((value) => typeof value === 'boolean'))
+  const custom = record.customAgendaItems
+  const customOk =
+    custom === undefined ||
+    custom === null ||
+    (Array.isArray(custom) &&
+      custom.every(
+        (item) =>
+          isRecord(item) &&
+          typeof item.id === 'string' &&
+          item.id !== '' &&
+          typeof item.text === 'string' &&
+          typeof item.done === 'boolean',
+      ))
+  return textsOk && checksOk && customOk
 }
 
 /**
@@ -182,6 +222,27 @@ export function hasValidLeadFieldTypes(record: UnknownRecord): boolean {
 }
 
 /**
+ * Optional fields on `WikiArticle` (Batch 5C), by type only so stored data is never dropped. Strict value checks
+ * (valid category, visibility, and safe http/https URLs) run in `utils/backup.ts`.
+ */
+export function hasValidWikiFieldTypes(record: UnknownRecord): boolean {
+  const visOk =
+    record.visibility === undefined || record.visibility === null || typeof record.visibility === 'string'
+  const createdByOk =
+    record.createdBy === undefined || record.createdBy === null || typeof record.createdBy === 'string'
+  const linksOk =
+    Array.isArray(record.links) &&
+    record.links.every(
+      (link) =>
+        isRecord(link) &&
+        typeof link.id === 'string' &&
+        typeof link.label === 'string' &&
+        typeof link.url === 'string',
+    )
+  return visOk && createdByOk && linksOk
+}
+
+/**
  * The stored data is at `DB_VERSION` and has the shape every view relies on: valid settings, every collection
  * a list of records with an id and an activity log, and the nested lists above. Used for the stored data,
  * other tabs' writes, restored backups and the clean start alike. `settings.retainerSchedule` (Batch 3) is
@@ -205,7 +266,9 @@ export function isCurrentDatabase(value: UnknownRecord | null): boolean {
         (!lists || hasNestedLists(record, lists)) &&
         (!texts || hasOptionalText(record, texts)) &&
         (name !== 'content' || hasValidContentFields(record)) &&
-        (name !== 'leads' || hasValidLeadFieldTypes(record)),
+        (name !== 'leads' || hasValidLeadFieldTypes(record)) &&
+        (name !== 'meetings' || hasValidMeetingFieldTypes(record)) &&
+        (name !== 'wiki' || hasValidWikiFieldTypes(record)),
     )
   })
 }

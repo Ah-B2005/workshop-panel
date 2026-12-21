@@ -49,7 +49,7 @@ export const REELS_STAGES: readonly ReelsStage[] = [
   'published',
 ]
 
-/** The light track: `۱. ایده و متن`, `۲. تایید سرتیم`, `۳. آماده انتشار`, `۴. منتشر شده` (no revision branch). */
+/** The light track: `۱. ایده و متن`, `۲. تایید بیک‌محمدلو`, `۳. آماده انتشار`, `۴. منتشر شده` (no revision branch). */
 export const TEXT_STAGES: readonly TextStage[] = ['idea', 'team_review', 'ready_to_upload', 'published']
 
 export function getTrackStages(track: ContentTrack): readonly ContentStage[] {
@@ -129,7 +129,7 @@ export interface StageOwnership {
  * | Stage | Owner | Deadline |
  * | --- | --- | --- |
  * | ۱. ایده | the creator | none |
- * | ۲. نهایی‌سازی سناریو / تایید سرتیم | بیک‌محمدلو | none |
+ * | ۲. نهایی‌سازی سناریو / تایید بیک‌محمدلو | بیک‌محمدلو | none |
  * | ۳. آماده آفیش | the filmer (`shootAssigneeId`) | the shoot day |
  * | ۴. در حال تدوین / نیاز به اصلاح | the editor | the edit deadline / the revision deadline |
  * | آماده انتشار | جهانگیری with the target day; a reserve: بیک‌محمدلو, none | the target day |
@@ -217,7 +217,7 @@ export function getQuickActions(item: ContentItem): QuickAction[] {
     switch (item.stage) {
       case 'idea':
         return [
-          { kind: 'move', label: 'ارسال به تایید سرتیم', target: 'team_review' },
+          { kind: 'move', label: 'ارسال به تایید بیک‌محمدلو', target: 'team_review' },
           { kind: 'delete', label: DELETE_IDEA_LABEL },
         ]
       case 'team_review':
@@ -243,7 +243,7 @@ export function getQuickActions(item: ContentItem): QuickAction[] {
     case 'ready_to_shoot':
       return [{ kind: 'move', label: 'انتقال به تدوین', target: 'editing' }]
     case 'editing':
-      return [{ kind: 'move', label: 'ارسال به تایید سرتیم', target: 'team_review' }]
+      return [{ kind: 'move', label: 'ارسال به تایید بیک‌محمدلو', target: 'team_review' }]
     case 'team_review':
       return [
         { kind: 'move', label: 'تایید ← آماده انتشار', target: 'ready_to_upload' },
@@ -370,7 +370,7 @@ export function publishLinkLabel(platform: ContentPlatform): string {
 
 /**
  * How far along the production line a stage is. `needs_revision` shares review's rank: it is a side branch
- * of `تایید سرتیم`, not a step past it.
+ * of `تایید بیک‌محمدلو`, not a step past it.
  */
 const STAGE_RANKS: Record<ContentStage, number> = {
   idea: 0,
@@ -396,7 +396,7 @@ export function requiresRawLink(track: ContentTrack, stage: ContentStage): boole
   return track === 'reels' && STAGE_RANKS[stage] >= STAGE_RANKS.editing
 }
 
-/** Reels from `تایید سرتیم` on are judged on the final cut. */
+/** Reels from `تایید بیک‌محمدلو` on are judged on the final cut. */
 export function requiresFinalLink(track: ContentTrack, stage: ContentStage): boolean {
   return track === 'reels' && STAGE_RANKS[stage] >= STAGE_RANKS.team_review
 }

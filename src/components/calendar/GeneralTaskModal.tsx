@@ -13,7 +13,15 @@ export type GeneralTaskModalState = { task: WeeklyTask } | { task: null; date: I
  * Someone else's task opens read-only for a member (`utils/permissions.ts`); the check reads the stored task,
  * so it follows a switch of member or a hand-off made in another tab while the form is open.
  */
-export function GeneralTaskModal({ state, onClose }: { state: GeneralTaskModalState; onClose: () => void }) {
+export function GeneralTaskModal({
+  state,
+  hideAreaPicker = false,
+  onClose,
+}: {
+  state: GeneralTaskModalState
+  hideAreaPicker?: boolean
+  onClose: () => void
+}) {
   const { data } = useApp()
   const { canMutate } = usePermissions()
   const titleId = useId()
@@ -33,6 +41,7 @@ export function GeneralTaskModal({ state, onClose }: { state: GeneralTaskModalSt
         task={stored}
         defaultDate={task ? null : state.date}
         isReadOnly={isReadOnly}
+        hideAreaPicker={hideAreaPicker}
         onDone={onClose}
       />
     </Modal>

@@ -117,14 +117,14 @@ const workloadDb = withData({
   phaseZero: [phase0({ assigneeId: 'beik', dueDate: day(20) }), phase0({ assigneeId: 'beik', isDone: true })], // 1
 })
 
-check('workload: weights, statuses against the team average', () => {
+check('workload: weights, statuses against the team average (Phase 0 excluded)', () => {
   const { members, total, average } = pm.buildWorkload(workloadDb, 'all', today)
   const by = Object.fromEntries(members.map((m: { userId: string }) => [m.userId, m]))
   assert.equal(by.davari.score, 5)
   assert.equal(by.jahangiri.score, 1)
-  assert.equal(by.beik.score, 3)
-  assert.equal(total, 9)
-  assert.equal(average, 3)
+  assert.equal(by.beik.score, 2)
+  assert.equal(total, 8)
+  assert.ok(Math.abs(average - 8 / 3) < 1e-9)
   assert.equal(by.davari.status, 'high')
   assert.equal(by.jahangiri.status, 'free')
   assert.equal(by.beik.status, 'balanced')
@@ -217,7 +217,7 @@ check('radar (Batch 4): site tickets late in stages 1–2 only; stage 3, done, t
   assert.deepEqual(items.find((item: { key: string }) => item.key === 'site-r2').link, { kind: 'website', tab: 'board', ticketId: 'r2' })
 })
 
-check('radar: tasks and Phase 0 are flagged only once overdue; bad timestamps never yield NaN', () => {
+check('radar: tasks flagged once overdue; Phase 0 excluded; bad timestamps never yield NaN', () => {
   const lateTask = task({ dueDate: day(-2), updatedAt: hoursAgo(400) })
   const oldButFuture = task({ dueDate: day(4), updatedAt: hoursAgo(400) })
   const doneLate = task({ dueDate: day(-2), isDone: true })
@@ -225,11 +225,10 @@ check('radar: tasks and Phase 0 are flagged only once overdue; bad timestamps ne
   const undatedPhase = phase0({ dueDate: null, updatedAt: hoursAgo(900) })
   const broken = reels({ stageEnteredAt: 'garbage', updatedAt: 'garbage', createdAt: 'garbage', stageDeadline: 'not-a-day' })
   const items = radarKeys(withData({ tasks: [lateTask, oldButFuture, doneLate], phaseZero: [latePhase, undatedPhase], content: [broken] }))
-  assert.deepEqual(items.map((item: { key: string }) => item.key).sort(), [`phase0-${latePhase.id}`, `task-${lateTask.id}`].sort())
+  assert.deepEqual(items.map((item: { key: string }) => item.key), [`task-${lateTask.id}`])
   for (const item of items) {
     assert.ok(Number.isFinite(item.overdueDays) && Number.isFinite(item.stuckHours))
   }
-  assert.deepEqual(items.find((item: { module: string }) => item.module === 'phase0').link, { kind: 'phase0' })
 })
 
 check('B2B sourcing: B2B only, every stage, trash excluded, month vs all time', () => {
@@ -441,17 +440,13 @@ check('shooting days: an undated day sorts after every dated one', () => {
   assert.equal(events.filter((event: { kind: string }) => event.kind === 'shooting_day').length, 1)
 })
 
-check('calendar: dated Phase 0 items join جلسات و عمومی and open the Phase 0 tab', () => {
+check('calendar: Phase 0 events removed; weekly meeting link names its own session', () => {
   const dated = phase0({ title: 'نور کارگاه', dueDate: day(2) })
   const undated = phase0({ dueDate: null })
   const trashed = { ...phase0({ dueDate: day(2) }), deletedAt: hoursAgo(1) }
   const events = cal.buildCalendarEvents(withData({ phaseZero: [dated, undated, trashed] }), { start: day(-5), end: day(20) })
-  const phase = events.filter((event: { kind: string }) => event.kind === 'phase_zero')
-  assert.equal(phase.length, 1)
-  assert.equal(phase[0].category, 'general')
-  assert.deepEqual(phase[0].link, { kind: 'wednesdays', tab: 'phase0' })
+  assert.equal(events.filter((event: { kind: string }) => event.kind === 'phase_zero').length, 0)
   const meeting = cal.buildCalendarEvents(clean, { start: day(0), end: day(7) }).find((event: { kind: string }) => event.kind === 'meeting')
-  // Sprint 5.5: the link names its own session, so the meeting tab opens that Wednesday.
   assert.deepEqual(meeting.link, { kind: 'wednesdays', tab: 'meeting', date: meeting.date })
 })
 
@@ -599,8 +594,11 @@ check('password guard: blocks credentials, allows the seed and ordinary words', 
   }
 })
 
-check('wiki seed: four categories; contract summary carries the contract terms (no Toman figure since Batch 3)', () => {
-  assert.deepEqual([...new Set(seed.wiki.map((a: { category: string }) => a.category))].sort(), ['call_script', 'contract', 'faq', 'links'])
+check('wiki seed: six categories; contract summary carries the contract terms (no Toman figure since Batch 3)', () => {
+  assert.deepEqual(
+    [...new Set(seed.wiki.map((a: { category: string }) => a.category))].sort(),
+    ['brand_guide', 'call_script', 'contract', 'faq', 'links', 'site_docs'],
+  )
   for (const phrase of ['حق‌الزحمه ثابت ماهانه', 'نرخ جاری قرارداد', '۱۰٪', '۶٪', '۴ تا ۶ ریلز در ماه', 'بله', 'تلگرام', 'استوری', 'پشتیبانی و نگهداری سایت']) {
     assert.ok(CONTRACT_SUMMARY_BODY.includes(phrase), phrase)
   }

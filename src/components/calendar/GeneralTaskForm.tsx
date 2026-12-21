@@ -32,32 +32,34 @@ export function GeneralTaskForm({
   task,
   defaultDate,
   isReadOnly = false,
+  hideAreaPicker = false,
   onDone,
 }: {
   task: WeeklyTask | null
   defaultDate: ISODate | null
   isReadOnly?: boolean
+  /** When true (meeting action-item edit), omits the category picker; legacy `سایت` tasks show a read-only lock badge. */
+  hideAreaPicker?: boolean
   onDone: () => void
 }) {
   const { data, create, update } = useApp()
   const currentUser = useCurrentUser()
-  const { ensureCanMutate, canAccessSite } = usePermissions()
+  const { ensureCanMutate, canAccessSite, ensureTaskAssignment } = usePermissions()
   const toast = useToast()
   const id = useId()
 
   const [title, setTitle] = useState(task?.title ?? '')
   const [description, setDescription] = useState(task?.description ?? '')
   const [area, setArea] = useState<TaskArea>(task?.area ?? 'general')
-  // The `سایت` tag belongs to پشتیبانی سایت: offered only to the members who see it (a task already tagged
-  // keeps its tag on screen, so nothing is lost by opening it).
-  const areas = AREAS.filter((option) => option !== 'website' || canAccessSite || task?.area === 'website')
   const [assigneeId, setAssigneeId] = useState<UserId>(task?.assigneeId ?? currentUser.id)
+  // Hard cross-guard: `سایت` is hidden when داوری is selected, and داوری is hidden when `سایت` is selected.
+  const areas = AREAS.filter((option) => option !== 'website' || canAccessSite || task?.area === 'website').filter(
+    (option) => option !== 'website' || assigneeId !== 'davari',
+  )
   const [dueDate, setDueDate] = useState<ISODate | null>(task ? task.dueDate : defaultDate)
   const [weight, setWeight] = useState<TaskWeight>(task?.weight ?? 2)
   const [errors, setErrors] = useState<Errors>({})
   const [isSaving, setIsSaving] = useState(false)
-  // A `سایت` task goes only to a member who sees پشتیبانی سایت, or it would vanish from its own owner's view.
-  // Derived while rendering: picking the tag moves a member who may not hold it to the site's executor.
   const assigneeOptions = area === 'website' ? SITE_EXECUTOR_IDS : TEAM_IDS
   const effectiveAssigneeId = assigneeOptions.includes(assigneeId) ? assigneeId : SITE_SUPPORT_OWNER
 
@@ -75,6 +77,7 @@ export function GeneralTaskForm({
     }
     setErrors(nextErrors)
     if (Object.values(nextErrors).some(Boolean) || !dueDate) return
+    if (!ensureTaskAssignment(area, effectiveAssigneeId)) return
 
     const values: TaskDraftValues = { title, description, area, assigneeId: effectiveAssigneeId, dueDate, weight }
     const trimmedTitle = title.trim()
@@ -145,16 +148,25 @@ export function GeneralTaskForm({
             </p>
           )}
 
-          <div role="group" aria-label="حوزه کار">
-            <p className="mb-1.5 text-sm font-medium text-slate-700">حوزه کار</p>
-            <div className="flex flex-wrap gap-1.5">
-              {areas.map((option) => (
-                <ChipToggle key={option} isSelected={area === option} onClick={() => setArea(option)}>
-                  {TASK_AREA_LABELS[option]}
-                </ChipToggle>
-              ))}
+          {hideAreaPicker ? (
+            task?.area === 'website' ? (
+              <div className="flex items-center gap-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-sky-200 ring-inset">
+                <span className="font-semibold">تگ سایت</span>
+                <span>این کار قدیمی در حوزه سایت ثبت شده و به داوری قابل واگذاری نیست.</span>
+              </div>
+            ) : null
+          ) : (
+            <div role="group" aria-label="حوزه کار">
+              <p className="mb-1.5 text-sm font-medium text-slate-700">حوزه کار</p>
+              <div className="flex flex-wrap gap-1.5">
+                {areas.map((option) => (
+                  <ChipToggle key={option} isSelected={area === option} onClick={() => setArea(option)}>
+                    {TASK_AREA_LABELS[option]}
+                  </ChipToggle>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           <MemberPicker
             label="مسئول"

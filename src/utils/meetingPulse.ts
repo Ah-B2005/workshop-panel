@@ -35,7 +35,7 @@ export interface ContentPulse {
   inProgress: number
   quotaMin: number
   quotaMax: number
-  /** Cards waiting in `تایید سرتیم`. */
+  /** Cards waiting in `تایید بیک‌محمدلو`. */
   inReview: number
   /** Cards sent back to `نیاز به اصلاح`. */
   needsRevision: number

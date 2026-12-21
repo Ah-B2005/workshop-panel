@@ -23,11 +23,10 @@ export interface DataToolActions {
   openCleanStart: () => void
 }
 
-const COUNT_LABELS: Record<keyof BackupCounts, string> = {
+const COUNT_LABELS: Partial<Record<keyof BackupCounts, string>> = {
   content: 'محتوا',
   leads: 'سرنخ و مشتری',
   tasks: 'کار',
-  phaseZero: 'مورد فاز صفر',
   meetings: 'جلسه چهارشنبه',
   wiki: 'یادداشت پایگاه دانش',
   expenses: 'هزینه',
@@ -82,7 +81,9 @@ export function RestoreDialog({
   onConfirm: () => Promise<void>
 }) {
   const titleId = useId()
-  const counts = Object.entries(result.counts) as [keyof BackupCounts, number][]
+  const counts = (Object.entries(result.counts) as [keyof BackupCounts, number][]).filter(
+    ([key]) => key !== 'phaseZero',
+  )
 
   return (
     <Modal labelledBy={titleId} onRequestClose={onClose}>

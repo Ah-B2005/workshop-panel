@@ -3,11 +3,11 @@
 Read this, then `CLAUDE.md` (rules, invariants, glossary, full code map) and `SPEC.md` (product spec). This file only
 adds what those two do not say: the verified state, the traps, and what comes next.
 
-## 1. Verified baseline (end of Batch 5B)
-- Done: Sprints 1–5 + 5.5, Batches 1–5A + 5B. `DB_VERSION = 6`, unchanged on purpose (every Batch 2–5 field is optional).
+## 1. Verified baseline (end of Batch 5C Final Polish + Phase 0 Removal + Wiki Hardening)
+- Done: Sprints 1–5 + 5.5, Batches 1–5A + 5B + Excel polish + 5C + Final Polish (2-tab `چهارشنبه‌ها و دانش`, unified Dashboard card, hardened `پایگاه دانش`). `DB_VERSION = 6`, unchanged on purpose (every Batch 2–5 field is optional; `phaseZero` store/backup validation kept for legacy JSON backups).
 - `tsc --noEmit`: 0 errors. `oxlint`: 0 errors, 10 old warnings (never add one). `vite build`: clean, hash-only chunks.
-- NOT done yet: no real-browser run, no real-Excel open of the `.xlsx` files (see section 4).
-- Local git repository (no remote; commit `8b5d3d8` holds Batch 5A; do not push or configure remotes unless asked).
+- Local git repository (no remote; latest commits: `8b5d3d8` Batch 5A, `36a10f7` Batch 5B, `78c17d8` Excel polish; Batch 5C + Final Polish ready to review/commit).
+- Note: Zero `مدیر پروژه`, zero `سرتیم`, and zero active `چک‌لیست فاز صفر` tab strings anywhere in `src/` or `dist/`.
 
 ## 2. Non-obvious gotchas
 ### 2.1 Field names (prompt wording → code)

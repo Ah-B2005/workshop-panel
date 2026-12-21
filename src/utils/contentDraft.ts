@@ -360,7 +360,7 @@ export interface DraftLinkRules {
 
 /**
  * Progressive links of the drawer. The raw link shows from `در حال تدوین` on, the final link from
- * `تایید سرتیم` on (Reels only), either one earlier when the card already has it; publish links show per
+ * `تایید بیک‌محمدلو` on (Reels only), either one earlier when the card already has it; publish links show per
  * ticked platform while the card is published.
  *
  * Required: what the draft's stage needs when the card moves forward into it, and anything that stage needs

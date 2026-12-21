@@ -1,12 +1,10 @@
 import type { PillTone } from '../components/StatusPill'
 import {
-  PHASE_ZERO_GROUP_LABELS,
   SALES_REQUOTE_BADGE_LABEL,
   SITE_SUPPORT_TITLE,
   SITE_TICKET_PRIORITY_LABELS,
   SITE_TICKET_STAGE_LABELS,
   TASK_AREA_LABELS,
-  WEDNESDAYS_TAB_LABELS,
   WORKSHOP_FOLLOW_UP_LABEL,
 } from '../constants/labels'
 import { EMPLOYER_LIAISON } from '../constants/team'
@@ -24,10 +22,10 @@ import { liveSiteTickets, siteReviewPill, siteRevisionBadge, siteTicketStageOwne
  * three can never disagree. Gathers every open item of every module (SPEC.md, dashboard) that is
  * - overdue (its date is before today),
  * - due today, or
- * - a content card waiting on an approval or a revision (`تایید سرتیم`, `نهایی‌سازی سناریو`,
+ * - a content card waiting on an approval or a revision (`تایید بیک‌محمدلو`, `نهایی‌سازی سناریو`,
  *   `نیاز به اصلاح`), whatever its date.
  * Each record appears once, in its highest tier: overdue, then waiting, then today. The member it belongs to
- * is the stored assignee, which the workflow already hands on (a card in `تایید سرتیم` is the team lead's).
+ * is the stored assignee, which the workflow already hands on (a card in `تایید بیک‌محمدلو` is بیک‌محمدلو's).
  *
  * Content, sales, site support and Phase 0 rows open their record; their state changes belong to their own
  * module's controller. Only general tasks are simple enough to tick off from here.
@@ -42,7 +40,6 @@ export type UrgentTarget =
   | { kind: 'lead'; leadId: string }
   /** A ticket of پشتیبانی سایت: open it in place with `<SiteSupportDrawer ticketId={...} />`. */
   | { kind: 'website'; tab: WebsiteTab; ticketId: string }
-  | { kind: 'phase0' }
   | { kind: 'task'; taskId: string }
 
 export interface UrgentItem {
@@ -218,19 +215,6 @@ export function buildUrgentFeed(
     })
   }
 
-  // Open launch-checklist items. Ticked in their own tab, so the row only navigates there.
-  for (const item of data.phaseZero) {
-    if (!isActive(item) || item.isDone) continue
-    push(item.dueDate, false, {
-      key: `phase0-${item.id}`,
-      category: 'general',
-      title: `${WEDNESDAYS_TAB_LABELS.phase0}: ${item.title}`,
-      stage: { label: PHASE_ZERO_GROUP_LABELS[item.group] ?? WEDNESDAYS_TAB_LABELS.phase0, tone: 'slate' },
-      assigneeId: item.assigneeId,
-      target: { kind: 'phase0' },
-    })
-  }
-
   return items.sort(compareUrgentItems)
 }
 
@@ -269,13 +253,9 @@ function isOnDay(timestamp: string | null, today: ISODate): boolean {
   return date !== null && toISODate(date) === today
 }
 
-/** General tasks and Phase 0 items of `userId` ticked off today: what KPI #1 reports as done. */
+/** General tasks of `userId` ticked off today: what KPI #1 reports as done. */
 export function countDoneToday(data: Database, userId: UserId, today: ISODate): number {
-  const tasks = data.tasks.filter(
+  return data.tasks.filter(
     (task) => isActive(task) && task.isDone && task.assigneeId === userId && isOnDay(task.completedAt, today),
   ).length
-  const phaseZero = data.phaseZero.filter(
-    (item) => isActive(item) && item.isDone && item.assigneeId === userId && isOnDay(item.completedAt, today),
-  ).length
-  return tasks + phaseZero
 }

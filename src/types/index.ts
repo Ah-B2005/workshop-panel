@@ -135,6 +135,16 @@ export type TextStage = 'idea' | 'team_review' | 'ready_to_upload' | 'published'
 
 export type CoverStatus = 'not_needed' | 'ordered' | 'delivered'
 
+/** Batch 5C: optional per-post social metrics logged directly on a published `ContentItem`. */
+export interface PostMetrics {
+  views: number
+  likes: number
+  saves: number
+  shares: number
+  updatedAt?: ISODateTime
+  updatedBy?: UserId
+}
+
 interface ContentBase extends BaseEntity {
   title: string
   platforms: ContentPlatform[]
@@ -168,6 +178,8 @@ interface ContentBase extends BaseEntity {
    * deadline, no target day) until the project manager releases it with `ارسال به صف انتشار`.
    */
   isReserveContent?: boolean
+  /** Batch 5C: optional per-post analytics metrics (views/likes/saves/shares) on published posts. */
+  postMetrics?: PostMetrics
 }
 
 export interface ReelsContent extends ContentBase {
@@ -604,12 +616,19 @@ export interface RejectedMeetingCompany extends MeetingCompany {
   reason?: string
 }
 
+export interface CustomAgendaItem {
+  id: string
+  text: string
+  done: boolean
+}
+
 /**
  * One `جلسه چهارشنبه صبح` session.
  * - `date` is the canonical meeting day (`meetingDateISO`): a Wednesday, `YYYY-MM-DD`.
  * - `notes` holds the summary and decisions (`summaryNotes`).
  * - Action items are real general tasks since v6, linked by id in `createdTaskIds`, so they also show on the
  *   dashboard and in the calendar. Their details are always read live from `tasks`.
+ * - Batch 5C optional fields (`DB_VERSION = 6` unchanged): schedule overrides, weekly PM checklist state.
  */
 export interface WednesdayMeeting extends BaseEntity {
   date: ISODate
@@ -619,6 +638,16 @@ export interface WednesdayMeeting extends BaseEntity {
   approvedCompanies: MeetingCompany[]
   rejectedCompanies: RejectedMeetingCompany[]
   createdTaskIds: string[]
+  /** Optional local ISO date override (`YYYY-MM-DD`) when rescheduled off Wednesday. */
+  scheduledDate?: ISODate
+  /** Optional `HH:MM` time override (defaults to `'08:00'`). */
+  scheduledTime?: string
+  /** Optional location override (defaults to `'دانشگاه'`). */
+  location?: string
+  /** Weekly checked state per fixed agenda step (`step-1`..`step-6`). */
+  agendaChecks?: Record<string, boolean>
+  /** Ad-hoc weekly topics managed by بیک‌محمدلو. */
+  customAgendaItems?: CustomAgendaItem[]
 }
 
 /** v6 regrouped the launch checklist into four areas; `contract` became `workshop`, `access` became `content`. */
@@ -635,7 +664,9 @@ export interface PhaseZeroItem extends BaseEntity {
   completedAt: ISODateTime | null
 }
 
-export type WikiCategory = 'faq' | 'call_script' | 'links' | 'contract'
+export type WikiCategory = 'faq' | 'call_script' | 'links' | 'contract' | 'brand_guide' | 'site_docs'
+
+export type WikiVisibility = 'all' | 'sales_team' | 'site_social_team' | 'beik_only'
 
 /** Must never contain passwords or workshop credentials. */
 export interface WikiArticle extends BaseEntity {
@@ -644,6 +675,8 @@ export interface WikiArticle extends BaseEntity {
   body: string
   links: ExternalLink[]
   isPinned: boolean
+  /** Optional role-scoped visibility (Batch 5C); legacy missing values resolve safely by category. */
+  visibility?: WikiVisibility
 }
 
 // ---------------------------------------------------------------------------
@@ -780,5 +813,5 @@ export type ContentHubTab = 'board' | 'shooting' | 'analytics'
  */
 export type SalesTab = 'inbox' | 'pipeline' | 'ledger' | 'referrals' | 'my_expenses'
 
-/** Sub-tabs of چهارشنبه‌ها و دانش. */
-export type WednesdaysTab = 'meeting' | 'phase0' | 'wiki'
+/** Sub-tabs of چهارشنبه‌ها و دانش (Phase 0 tab removed in Batch 5C; store kept for legacy backups). */
+export type WednesdaysTab = 'meeting' | 'wiki'

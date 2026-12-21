@@ -1,5 +1,4 @@
 import {
-  PHASE_ZERO_GROUP_LABELS,
   SALES_WORKSHOP_DEADLINE_LABEL,
   SITE_SUPPORT_TITLE,
   SITE_TICKET_STAGE_LABELS,
@@ -42,6 +41,7 @@ import {
   siteReviewPill,
   siteTicketStageOwnerId,
 } from '../../utils/siteSupport'
+import { getEffectiveMeetingSchedule } from '../../utils/wednesdayMeeting'
 import type { PillTone } from '../StatusPill'
 
 /**
@@ -77,7 +77,6 @@ export type CalendarEventKind =
   | 'reorder'
   | 'site_ticket'
   | 'task'
-  | 'phase_zero'
   | 'meeting'
 
 /** Where an event opens. Each target is consumed once by the page it opens. */
@@ -313,40 +312,51 @@ export function buildCalendarEvents(
     })
   }
 
-  // Launch checklist items with a due date, so the calendar holds every deadline.
-  for (const item of data.phaseZero) {
-    if (!isActive(item) || !isInRange(item.dueDate, range)) continue
+  const activeMeetings = data.meetings.filter(isActive)
+  const storedByCanonical = new Map(activeMeetings.map((meeting) => [meeting.date, meeting]))
+  const rescheduledCanonical = new Set<ISODate>()
+
+  // Stored meetings render on their effective scheduled day with time & location (no ghost on old Wednesday).
+  for (const meeting of activeMeetings) {
+    const schedule = getEffectiveMeetingSchedule(meeting.date, meeting)
+    if (schedule.dateISO !== meeting.date) rescheduledCanonical.add(meeting.date)
+    if (!isInRange(schedule.dateISO, range)) continue
+    const title = schedule.isRescheduled
+      ? `${WEDNESDAY_MEETING_TITLE} (${toPersianDigits(schedule.time)} · ${schedule.location})`
+      : WEDNESDAY_MEETING_TITLE
     events.push({
-      key: `phase-zero-${item.id}`,
-      date: item.dueDate,
+      key: `meeting-${meeting.date}`,
+      date: schedule.dateISO,
       category: 'general',
-      kind: 'phase_zero',
-      title: `فاز صفر: ${item.title}`,
-      statusLabel: item.isDone ? 'انجام شد' : PHASE_ZERO_GROUP_LABELS[item.group],
-      statusTone: item.isDone ? 'emerald' : 'slate',
-      assigneeIds: [item.assigneeId],
-      isCompleted: item.isDone,
-      isRecurring: false,
+      kind: 'meeting',
+      title,
+      statusLabel: meeting.isHeld
+        ? 'برگزار شد'
+        : schedule.isRescheduled
+          ? 'تغییر زمان/مکان'
+          : 'جلسه هفتگی',
+      statusTone: meeting.isHeld ? 'emerald' : 'amber',
+      assigneeIds: TEAM_IDS,
+      isCompleted: meeting.isHeld,
+      isRecurring: true,
       isArchived: false,
-      link: { kind: 'wednesdays', tab: 'phase0' },
+      link: { kind: 'wednesdays', tab: 'meeting', date: meeting.date },
     })
   }
 
-  const heldDates = new Set(
-    data.meetings.filter((meeting) => isActive(meeting) && meeting.isHeld).map((meeting) => meeting.date),
-  )
   for (let day = nextWeekdayISO(range.start, WEDNESDAY_INDEX); day <= range.end; day = addDaysISO(day, 7)) {
-    const isHeld = heldDates.has(day)
+    // Already emitted from stored meetings (either on this Wednesday or on its rescheduled day).
+    if (storedByCanonical.has(day) || rescheduledCanonical.has(day)) continue
     events.push({
       key: `meeting-${day}`,
       date: day,
       category: 'general',
       kind: 'meeting',
       title: WEDNESDAY_MEETING_TITLE,
-      statusLabel: isHeld ? 'برگزار شد' : 'جلسه هفتگی',
-      statusTone: isHeld ? 'emerald' : 'amber',
+      statusLabel: 'جلسه هفتگی',
+      statusTone: 'amber',
       assigneeIds: TEAM_IDS,
-      isCompleted: isHeld,
+      isCompleted: false,
       isRecurring: true,
       isArchived: false,
       link: { kind: 'wednesdays', tab: 'meeting', date: day },

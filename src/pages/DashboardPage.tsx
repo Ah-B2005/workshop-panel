@@ -24,7 +24,11 @@ import { TaskCheckbox } from '../components/TaskCheckbox'
 import { TaskDescription } from '../components/TaskDescription'
 import { buttonClass, CARD, EmptyState, SegmentedControl } from '../components/ui'
 import { UserAvatar } from '../components/UserAvatar'
-import { REELS_STAGE_LABELS, SALES_RELAY_ACTION_LABELS } from '../constants/labels'
+import {
+  MEETING_RESCHEDULED_BADGE,
+  REELS_STAGE_LABELS,
+  SALES_RELAY_ACTION_LABELS,
+} from '../constants/labels'
 import { CALENDAR_WEEK_HASH } from '../constants/navigation'
 import { findUser } from '../constants/team'
 import { useApp, useCurrentUser } from '../context/useApp'
@@ -47,6 +51,12 @@ import {
 import { getNextShootingDay, getReadyToShoot } from '../utils/shootingDay'
 import { findLiveSiteTicket } from '../utils/siteSupport'
 import { taskDoneNote, taskDonePatch } from '../utils/tasks'
+import { findMeeting, getTargetWednesday } from '../utils/meetingSession'
+import {
+  buildUpcomingMeetingTasks,
+  formatMeetingDateBadge,
+  getEffectiveMeetingSchedule,
+} from '../utils/wednesdayMeeting'
 import {
   buildUrgentFeed,
   countDoneToday,
@@ -231,7 +241,9 @@ function ReelsQuotaKpi({ today }: { today: ISODate }) {
 
 function WednesdayKpi({ today }: { today: ISODate }) {
   const { data, openSalesTab } = useApp()
-  const meetingDate = nextWeekdayISO(today, WEDNESDAY_INDEX)
+  const canonical = nextWeekdayISO(today, WEDNESDAY_INDEX)
+  const meeting = findMeeting(data.meetings, getTargetWednesday(today))
+  const schedule = getEffectiveMeetingSchedule(canonical, meeting)
   const waiting = data.leads.filter(
     (lead) => isActive(lead) && lead.track === 'b2b' && lead.stage === 'wednesday_review',
   ).length
@@ -240,9 +252,10 @@ function WednesdayKpi({ today }: { today: ISODate }) {
     <KpiCard
       icon={Users}
       tone="amber"
-      label={meetingDate === today ? 'جلسه چهارشنبه' : 'جلسه چهارشنبه بعدی'}
-      value={formatRelativeDay(meetingDate, today)}
-      hint={formatJalali(meetingDate, 'full')}
+      label={schedule.dateISO === today ? 'جلسه هفتگی امروز' : 'جلسه هفتگی بعدی'}
+      value={formatRelativeDay(schedule.dateISO, today)}
+      badge={schedule.isRescheduled ? <StatusPill tone="amber">{MEETING_RESCHEDULED_BADGE}</StatusPill> : undefined}
+      hint={`${formatJalali(schedule.dateISO, 'full')} · ساعت ${toPersianDigits(schedule.time)} — ${schedule.location}`}
     >
       {/* Opens صندوق شرکت‌ها, where these companies wait for the meeting. */}
       <button
@@ -300,8 +313,9 @@ function isOpenRecordLive(
 }
 
 function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; user: User; today: ISODate }) {
-  const { data } = useApp()
-  const { hasSalesAccess, canAccessSite } = usePermissions()
+  const { data, update, openWednesdaysTab } = useApp()
+  const { hasSalesAccess, canAccessSite, canToggleMeetingTask, ensureCanToggleMeetingTask } = usePermissions()
+  const toast = useToast()
   const titleId = useId()
   const [scope, setScope] = useState<FeedScope>('mine')
   const [openRecord, setOpenRecord] = useState<OpenRecord | null>(null)
@@ -313,6 +327,38 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
   }
   const items = scope === 'mine' ? urgentItemsFor(feed, user.id) : feed
   const { total, overdue } = summarizeUrgent(items)
+  const meetingDateISO = getEffectiveMeetingSchedule(
+    getTargetWednesday(today),
+    findMeeting(data.meetings, getTargetWednesday(today)),
+  ).dateISO
+  const upcomingTasks = buildUpcomingMeetingTasks(data, user, today, feed, scope)
+
+  const toggleUpcomingTask = async (task: import('../types').WeeklyTask) => {
+    const live = data.tasks.find((candidate) => candidate.id === task.id) ?? task
+    if (!ensureCanToggleMeetingTask(live)) return
+    try {
+      await update('tasks', live.id, taskDonePatch(live), taskDoneNote(live))
+      toast.success(`«${live.title}» انجام شد.`, {
+        label: 'بازگردانی',
+        onClick: async () => {
+          const latest = data.tasks.find((candidate) => candidate.id === live.id) ?? live
+          if (!ensureCanToggleMeetingTask(latest)) return
+          try {
+            await update(
+              'tasks',
+              live.id,
+              { isDone: false, completedAt: null },
+              taskDoneNote({ ...live, isDone: true }),
+            )
+          } catch {
+            toast.error('بازگردانی انجام نشد. دوباره تلاش کنید.')
+          }
+        },
+      })
+    } catch {
+      toast.error('ذخیره انجام نشد. دوباره تلاش کنید.')
+    }
+  }
 
   // Deleted meanwhile (another tab, an undo) or no longer the member's to see: the drawer closes for good, so
   // a later restore never pops it open again. Reset while rendering, never in an effect.
@@ -365,6 +411,57 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
           title={scope === 'mine' ? 'کار فوری یا امروزی به نام شما نیست' : 'کار فوری یا امروزی برای تیم نیست'}
           description="کارهای گذشته از ددلاین، کارهای امروز و کارت‌های منتظر تایید یا اصلاح از همه بخش‌ها اینجا جمع می‌شوند."
         />
+      )}
+
+      {upcomingTasks.length > 0 && (
+        <div className="border-t border-slate-200 bg-slate-50/40">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <h3 className="text-xs font-semibold text-slate-800">کارهای آینده و مصوبات</h3>
+              <StatusPill tone="indigo">{toPersianDigits(upcomingTasks.length)}</StatusPill>
+            </div>
+            <button
+              type="button"
+              onClick={() => openWednesdaysTab('meeting')}
+              className={buttonClass('ghost', 'sm')}
+            >
+              باز کردن جلسه
+              <ChevronLeft aria-hidden className="size-3.5" />
+            </button>
+          </div>
+          <ul className="divide-y divide-slate-100 border-t border-slate-100">
+            {upcomingTasks.map((task) => {
+              const badge = formatMeetingDateBadge(task.dueDate, today, meetingDateISO, false)
+              const assignee = findUser(task.assigneeId)
+              return (
+                <li key={`up-${task.id}`} className="flex items-start gap-3 px-4 py-2.5">
+                  <TaskCheckbox
+                    isChecked={false}
+                    label={task.title}
+                    isLocked={!canToggleMeetingTask(task)}
+                    ownerId={task.assigneeId}
+                    onToggle={() => void toggleUpcomingTask(task)}
+                    className="-m-2.5 size-11"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm leading-6 font-medium break-words text-slate-900">{task.title}</p>
+                    {task.description && <TaskDescription text={task.description} />}
+                    {badge && (
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <StatusPill tone={badge.tone}>{badge.label}</StatusPill>
+                      </span>
+                    )}
+                  </div>
+                  {scope === 'team' && assignee && (
+                    <div className="flex shrink-0 items-center gap-1.5 pt-1">
+                      <UserAvatar user={assignee} size="sm" />
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       )}
 
       <div className="border-t border-slate-100 px-4 py-2.5">
@@ -482,7 +579,7 @@ function UrgentRow({
   controllers: RowControllers
   onOpen: (record: OpenRecord) => void
 }) {
-  const { data, update, openWednesdaysTab } = useApp()
+  const { data, update } = useApp()
   const { canMutate, ensureCanMutate } = usePermissions()
   const toast = useToast()
   const action = useRowAction(item, controllers, onOpen)
@@ -495,7 +592,6 @@ function UrgentRow({
     const open = () => {
       if (target.kind === 'content') onOpen({ type: 'content', id: target.contentId })
       else if (target.kind === 'lead') onOpen({ type: 'lead', id: target.leadId })
-      else if (target.kind === 'phase0') openWednesdaysTab('phase0')
       else onOpen({ type: 'site', id: target.ticketId })
     }
     return (

@@ -18,7 +18,7 @@ import { hasValidGrowthSettings } from './channelGrowth'
 import { isLeadStage, isLostReason } from './salesWorkflow'
 import { buildStandardChecklist } from './shootingDay'
 import { hasValidSiteSupportData } from './siteSupport'
-import { normalizeAndValidateUrl } from './url'
+import { isSafeHttpUrl, normalizeAndValidateUrl } from './url'
 
 /**
  * JSON backups, restore and the clean start. Pure: nothing here reads or writes storage, so a failed check
@@ -133,8 +133,20 @@ function reconcileTaskText(record: UnknownRecord): UnknownRecord {
  * platforms dropped, and blank or `null` optional fields removed. A wrong type, an unknown platform or an
  * unsafe link is left as it is, so the shape check refuses the file instead of guessing.
  */
+function reconcileMeetingFields(record: UnknownRecord): UnknownRecord {
+  const next: UnknownRecord = { ...record }
+  for (const key of ['scheduledDate', 'scheduledTime', 'location'] as const) {
+    if (isBlankValue(next[key])) delete next[key]
+    else if (typeof next[key] === 'string') next[key] = (next[key] as string).trim()
+  }
+  if (next.agendaChecks === null) delete next.agendaChecks
+  if (next.customAgendaItems === null) delete next.customAgendaItems
+  return next
+}
+
 function reconcileContentFields(record: UnknownRecord): UnknownRecord {
   const next: UnknownRecord = { ...record }
+  if (next.postMetrics === null) delete next.postMetrics
   if (Array.isArray(next.platforms)) next.platforms = [...new Set(next.platforms)]
   const isBlank = (value: unknown) => value === null || (typeof value === 'string' && !value.trim())
   const normalizeLink = (value: unknown): unknown => {
@@ -296,9 +308,102 @@ export function hasValidLeadBatch5Fields(lead: UnknownRecord): boolean {
   )
 }
 
+const MEETING_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/
+
+/** Batch 5C: strict validation of optional `postMetrics` on a content card. */
+export function hasValidContentPostMetrics(item: UnknownRecord): boolean {
+  const metrics = item.postMetrics
+  if (metrics === undefined || metrics === null) return true
+  if (!isRecord(metrics)) return false
+  const countsOk = (['views', 'likes', 'saves', 'shares'] as const).every((key) => {
+    const value = metrics[key]
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0
+  })
+  const updatedAtOk =
+    metrics.updatedAt === undefined ||
+    (typeof metrics.updatedAt === 'string' && !Number.isNaN(Date.parse(metrics.updatedAt)))
+  const updatedByOk = metrics.updatedBy === undefined || isTeamId(metrics.updatedBy)
+  return countsOk && updatedAtOk && updatedByOk
+}
+
+/** Batch 5C: strict validation of optional schedule override and weekly checklist fields on `WednesdayMeeting`. */
+export function hasValidMeetingBatch5CFields(meeting: UnknownRecord): boolean {
+  const isOptionalDay = (value: unknown) =>
+    value === undefined || value === null || (typeof value === 'string' && isISODate(value))
+  const isOptionalTime = (value: unknown) =>
+    value === undefined || value === null || (typeof value === 'string' && MEETING_TIME_PATTERN.test(value))
+  const isOptionalText = (value: unknown) => value === undefined || value === null || typeof value === 'string'
+  const checks = meeting.agendaChecks
+  const checksOk =
+    checks === undefined ||
+    checks === null ||
+    (isRecord(checks) && Object.values(checks).every((value) => typeof value === 'boolean'))
+  const custom = meeting.customAgendaItems
+  const customOk =
+    custom === undefined ||
+    custom === null ||
+    (Array.isArray(custom) &&
+      custom.every(
+        (item) =>
+          isRecord(item) &&
+          typeof item.id === 'string' &&
+          item.id.trim() !== '' &&
+          typeof item.text === 'string' &&
+          typeof item.done === 'boolean',
+      ))
+  return (
+    isOptionalDay(meeting.scheduledDate) &&
+    isOptionalTime(meeting.scheduledTime) &&
+    isOptionalText(meeting.location) &&
+    checksOk &&
+    customOk
+  )
+}
+
+const WIKI_CATEGORY_IDS: ReadonlySet<string> = new Set([
+  'faq',
+  'call_script',
+  'links',
+  'contract',
+  'brand_guide',
+  'site_docs',
+])
+const WIKI_VISIBILITY_IDS: ReadonlySet<string> = new Set([
+  'all',
+  'sales_team',
+  'site_social_team',
+  'beik_only',
+])
+
+/** Batch 5C: strict validation of optional `WikiArticle` fields & link URLs. */
+export function hasValidWikiBatch5CFields(article: UnknownRecord): boolean {
+  const categoryOk = typeof article.category === 'string' && WIKI_CATEGORY_IDS.has(article.category)
+  const visOk =
+    article.visibility === undefined ||
+    article.visibility === null ||
+    (typeof article.visibility === 'string' && WIKI_VISIBILITY_IDS.has(article.visibility))
+  const linksOk =
+    article.links === undefined ||
+    (Array.isArray(article.links) &&
+      article.links.every((link) => {
+        if (!isRecord(link) || typeof link.url !== 'string') return false
+        const trimmed = link.url.trim()
+        return trimmed === '' || isSafeHttpUrl(trimmed)
+      }))
+  return categoryOk && visOk && linksOk
+}
+
 export function hasValidBatch5Fields(database: UnknownRecord): boolean {
   const leads = Array.isArray(database.leads) ? database.leads.filter(isRecord) : []
-  return leads.every(hasValidLeadBatch5Fields)
+  const meetings = Array.isArray(database.meetings) ? database.meetings.filter(isRecord) : []
+  const content = Array.isArray(database.content) ? database.content.filter(isRecord) : []
+  const wiki = Array.isArray(database.wiki) ? database.wiki.filter(isRecord) : []
+  return (
+    leads.every(hasValidLeadBatch5Fields) &&
+    meetings.every(hasValidMeetingBatch5CFields) &&
+    content.every(hasValidContentPostMetrics) &&
+    wiki.every(hasValidWikiBatch5CFields)
+  )
 }
 
 /** Blank Batch 3/5 lead fields are dropped and days trimmed, exactly as the app saves them. */
@@ -338,7 +443,9 @@ function reconcileDatabase(database: UnknownRecord): UnknownRecord {
           ? reconciled.map(reconcileContentFields)
           : name === 'leads'
             ? reconciled.map(reconcileLeadFields)
-            : reconciled
+            : name === 'meetings'
+              ? reconciled.map(reconcileMeetingFields)
+              : reconciled
   }
   return next
 }

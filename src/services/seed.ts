@@ -235,10 +235,10 @@ export function createSeedDatabase(version: number): Database {
     ReelsContent,
     'title' | 'stage' | 'assigneeId' | 'stageDeadline' | 'publishDate'
   > &
-    Partial<Omit<ReelsContent, keyof BaseEntity | 'track'>>
+    Partial<Omit<ReelsContent, keyof BaseEntity | 'track'> & { createdBy: UserId }>
 
   const reels = (id: string, stuckHours: number, fields: ReelsSeed): ReelsContent => ({
-    ...base(id, 'beik', stuckHours + 72, stuckHours),
+    ...base(id, fields.createdBy ?? 'beik', stuckHours + 72, stuckHours),
     track: 'reels',
     platforms: ['instagram'],
     stageEnteredAt: hoursAgo(stuckHours),
@@ -278,15 +278,17 @@ export function createSeedDatabase(version: number): Database {
 
   const content: ContentItem[] = [
     reels('reels-1', 20, {
+      createdBy: 'davari',
       title: 'تایم‌لپس پرینت گلدان پارامتریک',
       stage: 'idea',
-      assigneeId: 'beik',
+      assigneeId: 'davari',
       stageDeadline: null,
       publishDate: null,
       note: 'ترند صدای آرامش‌بخش، بدون گفتار',
       referenceLink: 'https://example.com/trends/parametric-vase',
     }),
     reels('reels-2', 74, {
+      createdBy: 'davari',
       title: 'قبل و بعد: بازسازی چرخ‌دنده شکسته',
       stage: 'script_approval',
       assigneeId: 'beik',
@@ -402,6 +404,14 @@ export function createSeedDatabase(version: number): Database {
       rawFileUrl: 'https://example.com/raw/resin',
       finalFileUrl: 'https://example.com/final/resin',
       publishLinks: { instagram: 'https://example.com/instagram/resin-printer' },
+      postMetrics: {
+        views: 12_400,
+        likes: 680,
+        saves: 245,
+        shares: 92,
+        updatedAt: hoursAgo(24),
+        updatedBy: 'jahangiri',
+      },
       coverStatus: 'delivered',
       revisionCount: 1,
       editorId: 'davari',
@@ -450,8 +460,8 @@ export function createSeedDatabase(version: number): Database {
       stage: 'published',
       assigneeId: 'jahangiri',
       stageDeadline: null,
-      publishDate: dayThisMonth(-2),
-      publishedAt: dayThisMonth(-2),
+      publishDate: today,
+      publishedAt: today,
       body: 'سه متریال اصلی کارگاه و کاربرد هر کدام در یک نگاه.',
       publishLinks: {
         telegram: 'https://example.com/telegram/materials',
@@ -1055,12 +1065,14 @@ export function createSeedDatabase(version: number): Database {
     id: string,
     createdBy: UserId,
     createdHoursAgo: number,
-    fields: Pick<WikiArticle, 'category' | 'title' | 'body'> & Partial<Pick<WikiArticle, 'links' | 'isPinned'>>,
+    fields: Pick<WikiArticle, 'category' | 'title' | 'body'> &
+      Partial<Pick<WikiArticle, 'links' | 'isPinned' | 'visibility'>>,
   ): WikiArticle => ({ ...base(id, createdBy, createdHoursAgo), links: [], isPinned: false, ...fields })
 
   const wiki: WikiArticle[] = [
     article('wiki-1', 'beik', 520, {
       category: 'faq',
+      visibility: 'all',
       title: 'FDM، رزین یا فلز؛ کدام روش پرینت؟',
       isPinned: true,
       body: [
@@ -1073,19 +1085,21 @@ export function createSeedDatabase(version: number): Database {
         'قاعده سرانگشتی: اگر ظاهر مهم است رزین، اگر قیمت و استحکام مهم است FDM، و اگر قطعه زیر بار یا حرارت کار می‌کند فلز.',
       ].join('\n'),
     }),
-    article('wiki-2', 'davari', 500, {
+    article('wiki-2', 'beik', 500, {
       category: 'faq',
-      title: 'فایل، دقت ابعاد و عوامل قیمت',
+      visibility: 'all',
+      title: 'فایل، دقت ابعاد و پاسخ آماده مشتریان',
       body: [
         '- فرمت فایل: STL یا OBJ برای پرینت، و STEP برای قطعه‌های صنعتی که باید اصلاح یا اندازه‌گیری شوند. عکس یا نقشه دستی هم قبول است، اما مدل‌سازی هزینه جدا دارد.',
         '- دقت ابعاد (تلرانس): در FDM حدود ۰٫۲ تا ۰٫۳ میلی‌متر و در رزین حدود ۰٫۱ میلی‌متر. برای قطعه‌های جفت‌شونده لقی را در طراحی در نظر بگیرید.',
         '- کمترین ضخامت دیواره: حدود ۱ میلی‌متر در FDM و ۰٫۶ میلی‌متر در رزین.',
-        '- عوامل قیمت: حجم و وزن متریال، زمان پرینت، نوع متریال، پرداخت سطح و رنگ، و فوریت سفارش.',
-        '- قیمت قطعی فقط بعد از دیدن فایل اعلام می‌شود؛ پیش از آن فقط بازه تقریبی بدهید.',
+        '- رنگ‌های پرکاربرد: فیلامنت PLA سفید، مشکی، خاکستری و قرمز در انبار موجود است.',
+        '- پاسخ آماده دایرکت: «برای برآورد دقیق، لطفاً فایل STL یا عکس قطعه با خط‌کش کنارش را بفرستید.»',
       ].join('\n'),
     }),
-    article('wiki-3', 'davari', 480, {
+    article('wiki-3', 'beik', 480, {
       category: 'call_script',
+      visibility: 'sales_team',
       title: 'اسکریپت تماس اول با شرکت‌ها',
       isPinned: true,
       body: [
@@ -1099,8 +1113,9 @@ export function createSeedDatabase(version: number): Database {
         '- قدم بعد: تاریخ تماس پیگیری را همان لحظه هماهنگ کنید و در «فروش و مالی» ثبت کنید.',
       ].join('\n'),
     }),
-    article('wiki-4', 'davari', 470, {
+    article('wiki-4', 'beik', 470, {
       category: 'call_script',
+      visibility: 'sales_team',
       title: 'پیگیری بعد از ارسال کاتالوگ',
       body: [
         'سلام دوباره، [نام شما] هستم از کارگاه پرینت سه‌بعدی. کاتالوگ را [روز ارسال] خدمتتان فرستادم؛ فرصت شد نگاهی بیندازید؟',
@@ -1111,10 +1126,11 @@ export function createSeedDatabase(version: number): Database {
         '- بعد از هر تماس، مرحله سرنخ را در «فروش و مالی» به‌روز کنید.',
       ].join('\n'),
     }),
-    article('wiki-5', 'jahangiri', 460, {
+    article('wiki-5', 'beik', 460, {
       category: 'links',
+      visibility: 'all',
       title: 'کاتالوگ، درایو و آرشیو محتوا',
-      body: 'لینک‌ها نمونه‌اند و باید با نشانی واقعی پوشه‌های مشترک جایگزین شوند. فقط لینک بگذارید؛ اطلاعات ورود حساب‌ها اینجا ثبت نمی‌شود.',
+      body: 'لینک‌ها نمونه‌اند و باید با نشانی واقعی پوشه‌های مشترک جایگزین شوند. فقط لینک ثبت شود و از درج اطلاعات ورود خودداری کنید.',
       links: [
         { id: 'wiki-5-link-1', label: 'کاتالوگ محصولات', url: 'https://example.com/catalog' },
         { id: 'wiki-5-link-2', label: 'پوشه ویدیوهای خام', url: 'https://example.com/drive/raw-videos' },
@@ -1124,9 +1140,34 @@ export function createSeedDatabase(version: number): Database {
     }),
     article('wiki-6', 'beik', 450, {
       category: 'contract',
+      visibility: 'beik_only',
       title: CONTRACT_SUMMARY_TITLE,
       body: CONTRACT_SUMMARY_BODY,
       isPinned: true,
+    }),
+    article('wiki-7', 'beik', 430, {
+      category: 'brand_guide',
+      visibility: 'all',
+      title: 'راهنمای برند، لحن و فرمت محتوا',
+      body: [
+        '- نسبت تصویر ریلز و استوری: ۹:۱۶ (۱۰۸۰×۱۹۲۰) با حاشیه امن بالا و پایین برای کپشن.',
+        '- لحن پیام‌ها: تخصصی، ساده و صمیمی؛ بدون بزرگ‌نمایی فنی.',
+        '- رنگ‌های اصلی برند: سرمه‌ای تیره، سفید و نارنجی صنعتی برای تاکید روی CTA.',
+        '- پایان هر ریلز: دعوت کوتاه به ارسال عکس یا فایل قطعه برای بررسی.',
+      ].join('\n'),
+    }),
+    article('wiki-8', 'beik', 410, {
+      category: 'site_docs',
+      visibility: 'site_social_team',
+      title: 'مستندات فنی و لینک‌های پشتیبانی سایت',
+      body: [
+        '- این بخش فقط برای مستندات، مسیرهای بررسی و لینک‌های مفید تیم فنی است.',
+        '- پیش از تحویل هر تغییر، نسخه موبایل و دسکتاپ بررسی شود.',
+        '- یادآوری: از ثبت اطلاعات ورود یا کلید دسترسی در این بخش خودداری کنید.',
+      ].join('\n'),
+      links: [
+        { id: 'wiki-8-link-1', label: 'پیش‌نمایش صفحه اصلی سایت', url: 'https://example.com/site-preview' },
+      ],
     }),
   ]
 

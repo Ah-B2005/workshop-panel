@@ -1,59 +1,99 @@
 import { Pin, Plus, ShieldAlert, Trash2 } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
-import { WIKI_CATEGORIES, WIKI_CATEGORY_LABELS, WIKI_SECURITY_NOTICE } from '../../constants/labels'
-import { useApp } from '../../context/useApp'
+import { WIKI_CATEGORY_LABELS, WIKI_VISIBILITY_LABELS } from '../../constants/labels'
+import { useApp, useCurrentUser } from '../../context/useApp'
 import { useToast } from '../../hooks/useToast'
-import type { ExternalLink, WikiArticle, WikiCategory } from '../../types'
+import type { ExternalLink, WikiArticle, WikiCategory, WikiVisibility } from '../../types'
 import { createId } from '../../utils/id'
-import { containsPasswordLikeText, PASSWORD_GUARD_ERROR } from '../../utils/passwordGuard'
-import { normalizeExternalUrl } from '../../utils/url'
+import { containsCredentialWarning } from '../../utils/passwordGuard'
+import { isSafeHttpUrl, normalizeExternalUrl } from '../../utils/url'
+import {
+  canPinWikiNote,
+  coerceWikiVisibility,
+  getAllowedWikiVisibilities,
+  getVisibleWikiCategories,
+  resolveWikiVisibility,
+  validateWikiNoteInput,
+  wikiCredentialWarningFor,
+  wikiSecurityNoticeFor,
+} from '../../utils/wikiAccess'
 import { DialogHeader, Modal } from '../Dialog'
 import { buttonClass, ChipToggle, Field, INPUT, TEXTAREA } from '../ui'
 
 export type WikiModalState = { article: WikiArticle } | { article: null; category: WikiCategory }
 
-type Errors = Partial<Record<'title' | 'body' | 'links' | 'guard', string>>
+type Errors = Partial<Record<'title' | 'body' | 'links' | 'permission', string>>
 
 /**
- * Adds or edits a پایگاه دانش article. Text that looks like a password or a login is refused (`passwordGuard`):
- * the knowledge base holds no secrets, only how-tos and links.
+ * Adds or edits a `پایگاه دانش` note with strict 3-role category & visibility governance,
+ * safe http(s) link checks, and a smart non-blocking credential keyword warning.
  */
 export function WikiArticleModal({ state, onClose }: { state: WikiModalState; onClose: () => void }) {
-  const { create, update } = useApp()
+  const { create, update, getSignedInUser } = useApp()
+  const currentUser = useCurrentUser()
   const toast = useToast()
   const id = useId()
   const titleId = `${id}-heading`
   const article = state.article
 
+  const allowedCategories = getVisibleWikiCategories(currentUser)
+  const initialCategory = article
+    ? article.category
+    : allowedCategories.includes(state.category)
+      ? state.category
+      : (allowedCategories[0] ?? 'faq')
   const [title, setTitle] = useState(article?.title ?? '')
-  const [category, setCategory] = useState<WikiCategory>(article ? article.category : state.category)
+  const [category, setCategory] = useState<WikiCategory>(initialCategory)
+  const [visibility, setVisibility] = useState<WikiVisibility>(() =>
+    article
+      ? resolveWikiVisibility(article)
+      : (getAllowedWikiVisibilities(currentUser, initialCategory)[0] ?? 'all'),
+  )
   const [body, setBody] = useState(article?.body ?? '')
   const [isPinned, setIsPinned] = useState(article?.isPinned ?? false)
   const [links, setLinks] = useState<ExternalLink[]>(article?.links ?? [])
   const [errors, setErrors] = useState<Errors>({})
   const [isSaving, setIsSaving] = useState(false)
 
+  const allowedVisibilities = getAllowedWikiVisibilities(currentUser, category)
+  const effectiveVisibility = coerceWikiVisibility(currentUser, category, visibility)
+  const canPin = canPinWikiNote(currentUser)
+  const showCredentialWarning = containsCredentialWarning(
+    title,
+    body,
+    ...links.flatMap((link) => [link.label, link.url]),
+  )
+
+  const changeCategory = (nextCategory: WikiCategory) => {
+    setCategory(nextCategory)
+    setVisibility((current) => coerceWikiVisibility(currentUser, nextCategory, current))
+    setErrors((current) => ({ ...current, permission: undefined }))
+  }
+
   const changeLink = (linkId: string, patch: Partial<ExternalLink>) => {
     setLinks((current) => current.map((link) => (link.id === linkId ? { ...link, ...patch } : link)))
-    setErrors((current) => ({ ...current, links: undefined, guard: undefined }))
+    setErrors((current) => ({ ...current, links: undefined }))
   }
 
   const validate = (filled: readonly ExternalLink[]): Errors => {
     const next: Errors = {}
     if (!title.trim()) next.title = 'عنوان یادداشت را وارد کنید.'
     if (!body.trim() && filled.length === 0) next.body = 'متن یادداشت یا دست‌کم یک لینک لازم است.'
-    if (filled.some((link) => !link.label.trim() || !normalizeExternalUrl(link.url))) {
+    if (filled.some((link) => !link.label.trim() || !isSafeHttpUrl(link.url))) {
       next.links = 'هر لینک یک عنوان و یک نشانی معتبر (http یا https) لازم دارد.'
     }
-    const texts = [title, body, ...filled.flatMap((link) => [link.label, link.url])]
-    if (containsPasswordLikeText(...texts)) next.guard = PASSWORD_GUARD_ERROR
+    const permError = validateWikiNoteInput(
+      getSignedInUser(),
+      { category, visibility: effectiveVisibility },
+      article,
+    )
+    if (permError) next.permission = permError
     return next
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (isSaving) return
-    // A row left completely empty is dropped rather than reported.
     const filled = links.filter((link) => link.label.trim() || link.url.trim())
     const nextErrors = validate(filled)
     setErrors(nextErrors)
@@ -62,8 +102,9 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
     const fields = {
       title: title.trim(),
       category,
+      visibility: effectiveVisibility,
       body: body.trim(),
-      isPinned,
+      isPinned: canPin ? isPinned : Boolean(article?.isPinned),
       links: filled.map((link) => ({
         id: link.id,
         label: link.label.trim(),
@@ -93,11 +134,22 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
           <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-6 text-amber-900 ring-1 ring-amber-600/20 ring-inset">
             <ShieldAlert aria-hidden className="mt-1 size-3.5 shrink-0" />
-            {WIKI_SECURITY_NOTICE}
+            {wikiSecurityNoticeFor(currentUser)}
           </p>
-          {errors.guard && (
+
+          {showCredentialWarning && (
+            <p
+              role="status"
+              className="flex items-start gap-2 rounded-lg bg-amber-100/80 px-3 py-2 text-xs leading-5 font-medium text-amber-950 ring-1 ring-amber-400/50 ring-inset"
+            >
+              <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-700" />
+              {wikiCredentialWarningFor(currentUser)}
+            </p>
+          )}
+
+          {errors.permission && (
             <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-600/20 ring-inset">
-              {errors.guard}
+              {errors.permission}
             </p>
           )}
 
@@ -107,7 +159,7 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
               value={title}
               onChange={(event) => {
                 setTitle(event.target.value)
-                setErrors((current) => ({ ...current, title: undefined, guard: undefined }))
+                setErrors((current) => ({ ...current, title: undefined }))
               }}
               aria-invalid={Boolean(errors.title)}
               autoComplete="off"
@@ -119,9 +171,24 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
           <div role="group" aria-label="دسته">
             <p className="mb-1.5 text-sm font-medium text-slate-700">دسته</p>
             <div className="flex flex-wrap gap-1.5">
-              {WIKI_CATEGORIES.map((option) => (
-                <ChipToggle key={option} isSelected={category === option} onClick={() => setCategory(option)}>
+              {allowedCategories.map((option) => (
+                <ChipToggle key={option} isSelected={category === option} onClick={() => changeCategory(option)}>
                   {WIKI_CATEGORY_LABELS[option]}
+                </ChipToggle>
+              ))}
+            </div>
+          </div>
+
+          <div role="group" aria-label="سطح دسترسی">
+            <p className="mb-1.5 text-sm font-medium text-slate-700">قابل مشاهده برای</p>
+            <div className="flex flex-wrap gap-1.5">
+              {allowedVisibilities.map((option) => (
+                <ChipToggle
+                  key={option}
+                  isSelected={effectiveVisibility === option}
+                  onClick={() => setVisibility(option)}
+                >
+                  {WIKI_VISIBILITY_LABELS[option]}
                 </ChipToggle>
               ))}
             </div>
@@ -138,9 +205,9 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
               value={body}
               onChange={(event) => {
                 setBody(event.target.value)
-                setErrors((current) => ({ ...current, body: undefined, guard: undefined }))
+                setErrors((current) => ({ ...current, body: undefined }))
               }}
-              rows={9}
+              rows={8}
               aria-invalid={Boolean(errors.body)}
               className={TEXTAREA}
             />
@@ -169,7 +236,7 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
                     id={`${id}-url-${link.id}`}
                     value={link.url}
                     onChange={(event) => changeLink(link.id, { url: event.target.value })}
-                    placeholder="آدرس"
+                    placeholder="https://..."
                     dir="ltr"
                     inputMode="url"
                     autoComplete="off"
@@ -201,10 +268,12 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
             </button>
           </fieldset>
 
-          <ChipToggle isSelected={isPinned} onClick={() => setIsPinned((current) => !current)}>
-            <Pin aria-hidden className="size-3.5" />
-            سنجاق بالای فهرست
-          </ChipToggle>
+          {canPin && (
+            <ChipToggle isSelected={isPinned} onClick={() => setIsPinned((current) => !current)}>
+              <Pin aria-hidden className="size-3.5" />
+              سنجاق بالای فهرست
+            </ChipToggle>
+          )}
         </div>
 
         <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">

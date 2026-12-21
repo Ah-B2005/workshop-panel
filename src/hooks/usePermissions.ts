@@ -1,9 +1,16 @@
 import { useApp, useCurrentUser } from '../context/useApp'
 import { SCRIPT_AND_REVIEW_OWNER } from '../constants/team'
-import type { ContentItem, ExpenseEntry, Lead, SalesStage, SiteRequestSource, UserId } from '../types'
+import type { ContentItem, ExpenseEntry, Lead, SalesStage, SiteRequestSource, TaskArea, UserId } from '../types'
 import {
+  canAccessWednesdaySocial,
+  canApplyContentPatch,
+  canAssignTask,
   canDeleteContent,
+  canEditMeetingMinutes,
+  canEditMeetingSchedule,
+  canLogPostMetrics,
   canManageContentSchedule,
+  canToggleMeetingTask,
   contentDeleteOwnerId,
   canChangeContractRate,
   canDeleteLead,
@@ -24,7 +31,10 @@ import {
   leadOwnerId,
   leadPatchRefusal,
   leadRefusalText,
+  meetingAdminOnlyText,
+  postMetricsAccessText,
   readOnlyErrorText,
+  TASK_WEBSITE_DAVARI_ERROR,
   canDeleteGrowthSnapshot,
   canLogChannelGrowth,
   canSetGrowthBaseline,
@@ -177,5 +187,31 @@ export function usePermissions() {
       canReopenSiteTicket(getSignedInUser(), ticket) || refuse(siteTicketRefusalText(ticket)),
     canEditSiteHealth: canEditSiteHealth(currentUser),
     ensureCanEditSiteHealth: (): boolean => canEditSiteHealth(getSignedInUser()) || refuse(siteTicketRefusalText()),
+
+    // Wednesday meeting runbook & cross-guards (Batch 5C).
+    canEditMeetingSchedule: canEditMeetingSchedule(currentUser),
+    ensureCanEditMeetingSchedule: (): boolean =>
+      canEditMeetingSchedule(getSignedInUser()) || refuse(meetingAdminOnlyText()),
+    canEditMeetingMinutes: canEditMeetingMinutes(currentUser),
+    ensureCanEditMeetingMinutes: (): boolean =>
+      canEditMeetingMinutes(getSignedInUser()) || refuse(meetingAdminOnlyText()),
+    canToggleMeetingTask: (task: { assigneeId: UserId }) => canToggleMeetingTask(currentUser, task),
+    ensureCanToggleMeetingTask: (task: { assigneeId: UserId }): boolean =>
+      canToggleMeetingTask(getSignedInUser(), task) || refuse(readOnlyErrorText(task.assigneeId)),
+    canAccessWednesdaySocial: canAccessWednesdaySocial(currentUser),
+    ensureTaskAssignment: (area: TaskArea, assigneeId: UserId): boolean =>
+      canAssignTask(area, assigneeId) || refuse(TASK_WEBSITE_DAVARI_ERROR),
+    canLogPostMetrics: (item: Pick<ContentItem, 'stage'>) => canLogPostMetrics(currentUser, item),
+    ensureCanApplyContentPatch: (
+      storedItem: Pick<ContentItem, 'assigneeId' | 'stage'>,
+      patch: Readonly<Record<string, unknown>>,
+    ): boolean => {
+      const user = getSignedInUser()
+      if (canApplyContentPatch(user, storedItem, patch)) return true
+      if (storedItem.stage === 'published' && Object.keys(patch).every((k) => k === 'postMetrics')) {
+        return refuse(postMetricsAccessText())
+      }
+      return refuse(readOnlyErrorText(storedItem.assigneeId))
+    },
   }
 }
