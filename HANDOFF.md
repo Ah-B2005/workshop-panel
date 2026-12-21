@@ -3,10 +3,10 @@
 Read this, then `CLAUDE.md` (rules, invariants, glossary, full code map) and `SPEC.md` (product spec). This file only
 adds what those two do not say: the verified state, the traps, and what comes next.
 
-## 1. Verified baseline (end of Batch 5C Final Polish + Phase 0 Removal + Wiki Hardening)
-- Done: Sprints 1–5 + 5.5, Batches 1–5A + 5B + Excel polish + 5C + Final Polish (2-tab `چهارشنبه‌ها و دانش`, unified Dashboard card, hardened `پایگاه دانش`). `DB_VERSION = 6`, unchanged on purpose (every Batch 2–5 field is optional; `phaseZero` store/backup validation kept for legacy JSON backups).
+## 1. Verified baseline (Pre-Launch Final Polish & DataTools Security Lock)
+- Done: Sprints 1–5 + 5.5, Batches 1–5A + 5B + Excel polish + 5C + Final Polish + Deep Audit (`check-audit.mts`) + Pre-Launch Lock (`بیک‌محمدلو`-only DataTools, clarified settlement UI & atomic batch settle with Undo, forward-rescheduled `WednesdayKpi`). `DB_VERSION = 6`, unchanged on purpose (every Batch 2–5 field is optional; `phaseZero` store/backup validation kept for legacy JSON backups).
 - `tsc --noEmit`: 0 errors. `oxlint`: 0 errors, 10 old warnings (never add one). `vite build`: clean, hash-only chunks.
-- Local git repository (no remote; latest commits: `8b5d3d8` Batch 5A, `36a10f7` Batch 5B, `78c17d8` Excel polish; Batch 5C + Final Polish ready to review/commit).
+- Local git repository (no remote; latest commits: `8b5d3d8` Batch 5A, `36a10f7` Batch 5B, `78c17d8` Excel polish, `09554f7` Batch 5C, `163f81b` Deep audit; Pre-Launch Polish ready to review/commit).
 - Note: Zero `مدیر پروژه`, zero `سرتیم`, and zero active `چک‌لیست فاز صفر` tab strings anywhere in `src/` or `dist/`.
 
 ## 2. Non-obvious gotchas
@@ -125,7 +125,7 @@ Read-only audit after Batch 4. No `src/` file was changed by it.
 | 1 | `src/components/sales/LeadDrawer.tsx:234`, `src/utils/leadDraft.ts:230` | RESOLVED (was Medium; 3 checks in `check-sales.mts`) | Same stale-draft overwrite as the one fixed in the content and site drawers: `draftToLeadPatch` writes every field from the drawer's copy, including `paymentStatus`, `paidAmount`, `confirmedAt` and `clientSettled` on an order. A follow-up date, note or payment changed in another tab after opening is reverted by a save here. | Same fix as `ContentDrawer`: build the patch from `savedDraft` too (the drawer already keeps it and updates it after a move, line 115) and drop every key that is equal in both. Close without a write when the patch is empty. Add a test. |
 | 2 | `src/constants/contractSummary.ts:24` | RESOLVED (was Low; checked in `check-sprint5.mts`) | The wiki contract text still says `پروژه سایت` with `خارج از قرارداد` costs (open item 1). | New wording from the user; seeded wiki data needs the same text. |
 | 3 | `src/types/index.ts:555`, `src/utils/passwordGuard.ts:3`, `src/constants/labels.ts:49` | Info | The other `پروژه سایت` / `خارج از قرارداد` hits are code comments and the label the wiki text uses. | None. |
-| 4 | `src/components/useDataTools.tsx:52-55, 119, 154`; `DataTools.tsx:213, 229` | Pass | Backup, restore and clean start check `canUseFullBackup` again with the member signed in now. Restore and clean start go through `withSiteGuard` → `keepSiteData`. The rows are hidden without the right. | None. |
+| 4 | `src/components/useDataTools.tsx`, `src/components/DataTools.tsx`, `src/utils/permissions.ts` | Locked (`بیک‌محمدلو`-only) | Backup, restore, clean start, and demo reset are ALL strictly restricted to `بیک‌محمدلو` (`canUseFullBackup` + `canResetDemoData`), closing the raw JSON `siteTickets` leak and accidental demo-reset risk. Live post-`await` guards, fresh `db.load()` inside `withSiteGuard`, and auto-close on member switch. Entire section + divider hidden for `داوری` and `جهانگیری`. | None. |
 | 5 | `src/utils/xlsxExport.ts:120, 218` | Pass | Cells are formula-neutralized and stripped of invalid XML characters; sheet names are sanitized. `contentWorkflow.ts` was not read again (35 checks cover it). | None. |
 
 - Grep counts over `src/`: 0 `مدیر پروژه`, 0 `console.log`, 0 `.slice(0, 10)`, 0 real `TODO`/`FIXME`. The 15 hits

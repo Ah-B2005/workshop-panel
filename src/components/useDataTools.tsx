@@ -17,7 +17,7 @@ import {
   type BackupParseResult,
 } from '../utils/backup'
 import { downloadTextFile } from '../utils/csvExport'
-import { canAccessSiteSupport, canUseFullBackup } from '../utils/permissions'
+import { canAccessSiteSupport, canResetDemoData, canUseFullBackup } from '../utils/permissions'
 import { SITE_SUPPORT_TITLE } from '../constants/labels'
 import { ReplaceDialog, RestoreDialog, type DataToolActions } from './DataTools'
 
@@ -48,9 +48,15 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
   const [replaceKind, setReplaceKind] = useState<ReplaceKind | null>(null)
 
   const canBackup = canUseFullBackup(currentUser)
+  const canResetDemo = canResetDemoData(currentUser)
   const canAccessSite = canAccessSiteSupport(currentUser)
+  // Auto-close any open DataTools confirmation modal immediately on member switch (zero effects).
+  if (pendingRestore && !canBackup) setPendingRestore(null)
+  if (replaceKind === 'clean' && !canBackup) setReplaceKind(null)
+  if (replaceKind === 'demo' && !canResetDemo) setReplaceKind(null)
   /** Checked again at the moment of the action, with the member signed in then (after a switch of member). */
   const mayUseBackup = () => canUseFullBackup(getSignedInUser())
+  const mayResetDemo = () => canResetDemoData(getSignedInUser())
   /** A member who does not see پشتیبانی سایت replaces everything but the site (checked live from storage). */
   const withSiteGuard = async (next: Database): Promise<Database> => {
     if (canAccessSiteSupport(getSignedInUser())) return next
@@ -117,6 +123,7 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
 
   const confirmReplace = async (kind: ReplaceKind) => {
     if (kind === 'clean' && !mayUseBackup()) return
+    if (kind === 'demo' && !mayResetDemo()) return
     const actorId = getSignedInUser()?.id ?? currentUser.id
     const isDone =
       kind === 'demo'
@@ -130,11 +137,14 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
 
   const actions: DataToolActions = {
     canUseFullBackup: canBackup,
+    canResetDemoData: canResetDemo,
     exportBackup: () => void exportBackup(),
     chooseBackupFile: () => {
       if (mayUseBackup()) inputRef.current?.click()
     },
-    openDemoReset: () => setReplaceKind('demo'),
+    openDemoReset: () => {
+      if (mayResetDemo()) setReplaceKind('demo')
+    },
     openCleanStart: () => {
       if (mayUseBackup()) setReplaceKind('clean')
     },
@@ -162,7 +172,7 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
           }}
         />
       )}
-      {replaceKind === 'demo' && (
+      {replaceKind === 'demo' && canResetDemo && (
         <ReplaceDialog
           title="ریست داده‌های آزمایشی"
           confirmLabel="بارگذاری داده‌های نمونه"

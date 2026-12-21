@@ -399,6 +399,22 @@ export function monthlyLedgerOf(context: LedgerContext, month: JalaliMonthKey): 
   }
 }
 
+/**
+ * Eligible orders for one-click batch settlement of a month's commissions:
+ * live Stage-4 confirmed orders where customer payment to the workshop is complete (`settled`)
+ * AND employer commission settlement to the team is still pending (`!isSettled`).
+ * Strictly excludes `pending`, `deposit`, already-settled, and soft-deleted orders.
+ */
+export function getBatchSettleEligibleOrders(lines: readonly LedgerOrderLine[]): LedgerOrderLine[] {
+  return lines.filter(
+    (line) =>
+      isLedgerOrder(line.lead) &&
+      line.lead.paymentStatus === 'settled' &&
+      !line.isSettled &&
+      line.lead.clientSettled !== true,
+  )
+}
+
 /** One month's statement: the KPI cards, the copied text and the single-month Excel file. */
 export function buildMonthlyLedger(data: Database, month: JalaliMonthKey, currentMonth: JalaliMonthKey): MonthlyLedger {
   return monthlyLedgerOf(buildLedgerContext(data, currentMonth), month)

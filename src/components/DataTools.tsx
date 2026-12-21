@@ -13,10 +13,12 @@ import { buttonClass } from './ui'
 
 export interface DataToolActions {
   /**
-   * The full JSON backup, its restore and the clean start carry or erase every figure: only for a member with
-   * full sales access (`canUseFullBackup`). The demo reset stays for everyone: it is the safe way back.
+   * The full JSON backup, its restore and the clean start carry or erase every figure and site record:
+   * `بیک‌محمدلو` only (`canUseFullBackup`).
    */
   canUseFullBackup: boolean
+  /** Resetting the entire workspace back to demo seed data: `بیک‌محمدلو` only (`canResetDemoData`). */
+  canResetDemoData: boolean
   exportBackup: () => void
   chooseBackupFile: () => void
   openDemoReset: () => void
@@ -208,6 +210,8 @@ export function DataToolsMenu({
     action()
   }
 
+  if (!actions.canUseFullBackup && !actions.canResetDemoData) return null
+
   return (
     <div role="group" aria-label="داده‌ها">
       <p className="px-2 pb-1 text-xs text-slate-500">داده‌ها</p>
@@ -223,10 +227,12 @@ export function DataToolsMenu({
           </button>
         </>
       )}
-      <button type="button" onClick={pick(actions.openDemoReset)} className={danger}>
-        <RotateCcw aria-hidden className={icon} />
-        ریست داده‌های آزمایشی
-      </button>
+      {actions.canResetDemoData && (
+        <button type="button" onClick={pick(actions.openDemoReset)} className={danger}>
+          <RotateCcw aria-hidden className={icon} />
+          ریست داده‌های آزمایشی
+        </button>
+      )}
       {actions.canUseFullBackup && (
         <button type="button" onClick={pick(actions.openCleanStart)} className={danger}>
           <Eraser aria-hidden className={icon} />

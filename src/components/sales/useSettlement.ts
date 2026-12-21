@@ -5,7 +5,8 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useToast } from '../../hooks/useToast'
 import type { FixedRetainer, JalaliMonthKey, Lead } from '../../types'
 import { getLeadName } from '../../utils/finance'
-import { findRetainer, resolveRetainerAmount } from '../../utils/financeSelectors'
+import { findRetainer, getBatchSettleEligibleOrders, resolveRetainerAmount, type LedgerOrderLine } from '../../utils/financeSelectors'
+import { toPersianDigits } from '../../utils/format'
 import { formatJalaliMonthKey, nowISO } from '../../utils/jalali'
 
 /**
@@ -15,7 +16,7 @@ import { formatJalaliMonthKey, nowISO } from '../../utils/jalali'
  * its month (`resolveRetainerAmount`), never a typed one. A second click while one saves does nothing.
  */
 export function useSettlement() {
-  const { data, create, update, softDelete } = useApp()
+  const { data, create, update, updateMany, softDelete } = useApp()
   const { ensureCanSettle, ensureLeadPatch } = usePermissions()
   const toast = useToast()
   const busy = useRef(new Set<string>())
@@ -137,5 +138,52 @@ export function useSettlement() {
       return true
     })
 
-  return { setRetainerSettled, saveRetainerNote, setOrderSettled }
+  const settleReadyOrders = (lines: readonly LedgerOrderLine[]) =>
+    run('batch-settle', async () => {
+      if (!ensureCanSettle()) return false
+      const liveLines = getBatchSettleEligibleOrders(lines).flatMap((line) => {
+        const stored = latest.current.leads.find((candidate) => candidate.id === line.lead.id)
+        return stored && !stored.deletedAt && stored.stage === 'won' && stored.paymentStatus === 'settled' && stored.clientSettled !== true
+          ? [stored]
+          : []
+      })
+      if (liveLines.length === 0) return false
+      for (const lead of liveLines) {
+        if (!ensureLeadPatch(lead, { clientSettled: true })) return false
+      }
+      const previousStates = liveLines.map((lead) => ({ id: lead.id, before: lead.clientSettled }))
+      try {
+        await updateMany(
+          'leads',
+          liveLines.map((lead) => ({ id: lead.id, patch: { clientSettled: true } })),
+          'تسویه گروهی پورسانت‌های آماده ماه',
+        )
+      } catch {
+        toast.error('ثبت تسویه گروهی انجام نشد. دوباره تلاش کنید.')
+        return false
+      }
+      toast.success(toPersianDigits(`پورسانت ${liveLines.length} سفارش آماده تسویه‌شده ثبت شد.`), {
+        label: 'بازگشت',
+        onClick: async () => {
+          if (!ensureCanSettle()) return
+          const undoUpdates = previousStates.flatMap(({ id, before }) => {
+            const current = latest.current.leads.find((candidate) => candidate.id === id)
+            if (!current) return []
+            return ensureLeadPatch(current, { clientSettled: before })
+              ? [{ id, patch: { clientSettled: before } }]
+              : []
+          })
+          if (undoUpdates.length === 0) return
+          try {
+            await updateMany('leads', undoUpdates, 'بازگردانی تسویه گروهی پورسانت')
+            toast.success('تسویه گروهی برگردانده شد.')
+          } catch {
+            toast.error('بازگردانی انجام نشد. دوباره تلاش کنید.')
+          }
+        },
+      })
+      return true
+    })
+
+  return { setRetainerSettled, saveRetainerNote, setOrderSettled, settleReadyOrders }
 }

@@ -31,7 +31,7 @@ import {
   persianWeekdayIndex,
   toISODate,
 } from './jalali'
-import { listPastMeetings, resolveMeetingTasks } from './meetingSession'
+import { findMeeting, getTargetWednesday, listPastMeetings, resolveMeetingTasks } from './meetingSession'
 import {
   canAccessSiteSupport,
   canAccessWednesdaySocial,
@@ -112,6 +112,25 @@ export function getEffectiveMeetingSchedule(
     weekdayLabel: PERSIAN_WEEKDAYS[persianWeekdayIndex(dateISO)],
     isRescheduled,
   }
+}
+
+/**
+ * Resolves the upcoming (or today's) weekly meeting for `DashboardPage`'s `WednesdayKpi` using one canonical lookup.
+ * If the just-passed canonical Wednesday was explicitly rescheduled forward to `>= todayISO` (e.g., moved to
+ * Thursday or Friday and today is Thursday), returns that rescheduled session instead of skipping to next week.
+ */
+export function resolveUpcomingMeetingSchedule(
+  meetings: readonly WednesdayMeeting[],
+  today: ISODate,
+): EffectiveMeetingSchedule {
+  const nextCanonical = getTargetWednesday(today)
+  const prevCanonical = addDaysISO(nextCanonical, -7)
+  const prevMeeting = findMeeting(meetings, prevCanonical)
+  if (prevMeeting) {
+    const prevSchedule = getEffectiveMeetingSchedule(prevCanonical, prevMeeting)
+    if (prevSchedule.dateISO >= today) return prevSchedule
+  }
+  return getEffectiveMeetingSchedule(nextCanonical, findMeeting(meetings, nextCanonical))
 }
 
 /** Formats effective date/time using the real Persian weekday (never hardcodes `چهارشنبه`). */

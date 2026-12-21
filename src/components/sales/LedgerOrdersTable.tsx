@@ -1,10 +1,10 @@
-import { PackageCheck } from 'lucide-react'
+import { CheckCheck, PackageCheck } from 'lucide-react'
 import { usePermissions } from '../../hooks/usePermissions'
 import type { Lead } from '../../types'
-import type { LedgerOrderLine } from '../../utils/financeSelectors'
+import { getBatchSettleEligibleOrders, type LedgerOrderLine } from '../../utils/financeSelectors'
 import { formatToman, toPersianDigits } from '../../utils/format'
 import { formatJalali } from '../../utils/jalali'
-import { EmptyState } from '../ui'
+import { buttonClass, EmptyState } from '../ui'
 import { PaymentPill, PrintCategoryPill, SettlementLabel, SettlementPill, SourcePill } from './SalesPills'
 import { useSettlement } from './useSettlement'
 
@@ -22,7 +22,7 @@ export function LedgerOrdersTable({
   onOpenLead: (lead: Lead) => void
 }) {
   const { canSettle } = usePermissions()
-  const { setOrderSettled } = useSettlement()
+  const { setOrderSettled, settleReadyOrders } = useSettlement()
 
   if (lines.length === 0) {
     return (
@@ -34,6 +34,7 @@ export function LedgerOrdersTable({
     )
   }
 
+  const eligibleOrders = getBatchSettleEligibleOrders(lines)
   const valueTotal = totals ? totals.orderValue : lines.reduce((sum, line) => sum + line.amount, 0)
   const commissionTotal = totals ? totals.commission : lines.reduce((sum, line) => sum + line.commission, 0)
   const settledTotal = totals
@@ -41,7 +42,26 @@ export function LedgerOrdersTable({
     : lines.filter((line) => line.isSettled).reduce((sum, line) => sum + line.commission, 0)
 
   return (
-    <table className="w-full table-fixed text-sm">
+    <div>
+      {canSettle && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2.5">
+          <p className="text-xs text-slate-500">
+            {eligibleOrders.length > 0
+              ? toPersianDigits(`${eligibleOrders.length} سفارش با تسویه کامل مشتری آماده ثبت واریز پورسانت است.`)
+              : 'سفارش آماده‌ای (با تسویه کامل مشتری و واریز نشده به تیم) باقی نمانده است.'}
+          </p>
+          <button
+            type="button"
+            disabled={eligibleOrders.length === 0}
+            onClick={() => void settleReadyOrders(lines)}
+            className={buttonClass('secondary', 'sm')}
+          >
+            <CheckCheck aria-hidden className="size-3.5" />
+            {toPersianDigits(`تسویه همه پورسانت‌های آماده ماه (${eligibleOrders.length})`)}
+          </button>
+        </div>
+      )}
+      <table className="w-full table-fixed text-sm">
       <thead className="border-y border-slate-100 bg-slate-50/60 text-xs font-medium text-slate-500">
         <tr>
           <th scope="col" className="w-auto px-3 py-2 text-start font-medium">
@@ -59,11 +79,11 @@ export function LedgerOrdersTable({
           <th scope="col" className="w-36 px-3 py-2 text-start font-medium">
             سهم پورسانت تیم
           </th>
-          <th scope="col" className="hidden w-32 px-3 py-2 text-start font-medium xl:table-cell">
-            پرداخت مشتری
+          <th scope="col" className="hidden w-36 px-3 py-2 text-start font-medium xl:table-cell">
+            پرداخت مشتری به کارگاه
           </th>
-          <th scope="col" className="w-36 px-3 py-2 text-start font-medium">
-            تسویه کارفرما
+          <th scope="col" className="w-40 px-3 py-2 text-start font-medium">
+            واریز پورسانت به تیم
           </th>
         </tr>
       </thead>
@@ -133,5 +153,6 @@ export function LedgerOrdersTable({
         </tr>
       </tfoot>
     </table>
+    </div>
   )
 }

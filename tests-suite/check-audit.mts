@@ -6,6 +6,7 @@ const schema = await import(`${src}services/schema.ts`)
 const backup = await import(`${src}utils/backup.ts`)
 const { findUser } = await import(`${src}constants/team.ts`)
 const J = await import(`${src}utils/jalali.ts`)
+const perms = await import(`${src}utils/permissions.ts`)
 const urgent = await import(`${src}utils/urgentFeed.ts`)
 const cal = await import(`${src}components/calendar/calendarEvents.ts`)
 const fs = await import(`${src}utils/financeSelectors.ts`)
@@ -292,6 +293,61 @@ check('soft-delete & dangling IDs: deleted records and ghost meeting.createdTask
     ],
   })
   assert.ok(!mins.includes('هاست خصوصی'))
+})
+
+// 7. DataTools strictly locked to بیک‌محمدلو
+check('DataTools security: canUseFullBackup and canResetDemoData are بیک‌محمدلو-only', () => {
+  assert.deepEqual([beik, davari, jahangiri, null].map(perms.canUseFullBackup), [true, false, false, false])
+  assert.deepEqual([beik, davari, jahangiri, null].map(perms.canResetDemoData), [true, false, false, false])
+})
+
+// 8. Batch commission settlement selector: only selected-month Stage-4 live orders with paymentStatus === 'settled' & pending clientSettled
+check('batch settle: selects only live Stage-4 orders with customer settled & team commission pending', () => {
+  const baseOrder = { ...seed.leads.find((l: any) => l.stage === 'won')!, deletedAt: null, confirmedAt: today }
+  const eligible = { ...baseOrder, id: 'bs-ok', paymentStatus: 'settled' as const, clientSettled: false }
+  const deposit = { ...baseOrder, id: 'bs-dep', paymentStatus: 'deposit' as const, clientSettled: false }
+  const pendingPay = { ...baseOrder, id: 'bs-pend', paymentStatus: 'pending' as const, clientSettled: false }
+  const alreadySettled = { ...baseOrder, id: 'bs-done', paymentStatus: 'settled' as const, clientSettled: true }
+  const deleted = { ...baseOrder, id: 'bs-del', paymentStatus: 'settled' as const, clientSettled: false, deletedAt: now.toISOString() }
+  const otherStage = { ...baseOrder, id: 'bs-st3', stage: 'pricing' as const, paymentStatus: 'settled' as const, clientSettled: false }
+  const otherMonthDay = J.jalaliMonthStartISO(J.addJalaliMonths(J.jalaliMonthOf(today)!, -1))
+  const otherMonth = { ...baseOrder, id: 'bs-prev', confirmedAt: otherMonthDay, paymentStatus: 'settled' as const, clientSettled: false }
+
+  const db = {
+    ...seed,
+    leads: [eligible, deposit, pendingPay, alreadySettled, deleted, otherStage, otherMonth],
+  }
+  const ledger = fs.buildMonthlyLedger(db, monthKey, monthKey)
+  const picked = fs.getBatchSettleEligibleOrders(ledger.orders)
+  assert.deepEqual(picked.map((line: any) => line.lead.id), ['bs-ok'])
+  // Settlement permission remains بیک‌محمدلو-only (never جهانگیری or داوری).
+  assert.deepEqual([beik, davari, jahangiri, null].map(perms.canManageEmployerSettlement), [true, false, false, false])
+})
+
+// 9. WednesdayKpi upcoming meeting lookup: canonical, rescheduled earlier, and rescheduled forward past Wednesday
+check('WednesdayKpi: resolveUpcomingMeetingSchedule handles canonical, earlier, and forward-rescheduled sessions', () => {
+  // 2026-12-23 is Wednesday (چهارشنبه), 2026-12-24 is Thursday (پنجشنبه)
+  const wed = '2026-12-23'
+  const thu = '2026-12-24'
+  const fri = '2026-12-25'
+  const nextWed = '2026-12-30'
+
+  // Canonical week (no overrides)
+  assert.equal(W.resolveUpcomingMeetingSchedule([], wed).dateISO, wed)
+  assert.equal(W.resolveUpcomingMeetingSchedule([], thu).dateISO, nextWed)
+
+  // Rescheduled earlier (this Wednesday moved to Tuesday) — still shown on Monday, skipped on Thursday
+  const earlierMeeting = { ...seed.meetings[0], id: 'm-early', deletedAt: null, date: wed, scheduledDate: '2026-12-22' }
+  assert.equal(W.resolveUpcomingMeetingSchedule([earlierMeeting], '2026-12-21').dateISO, '2026-12-22')
+  assert.equal(W.resolveUpcomingMeetingSchedule([earlierMeeting], thu).dateISO, nextWed)
+
+  // Rescheduled forward (Wednesday moved to Friday) — viewed on Thursday still surfaces Friday!
+  const forwardMeeting = { ...seed.meetings[0], id: 'm-fwd', deletedAt: null, date: wed, scheduledDate: fri, scheduledTime: '11:00', location: 'کارگاه' }
+  const resolved = W.resolveUpcomingMeetingSchedule([forwardMeeting], thu)
+  assert.equal(resolved.dateISO, fri)
+  assert.equal(resolved.time, '11:00')
+  assert.equal(resolved.location, 'کارگاه')
+  assert.equal(resolved.isRescheduled, true)
 })
 
 for (const line of results) console.log(line)

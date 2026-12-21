@@ -110,7 +110,8 @@ check('roles: settlement and the contract rate are beik\'s; triage is beik\'s an
   assert.deepEqual([beik, davari, jahangiri, null].map(perms.canManageEmployerSettlement), [true, false, false, false])
   assert.deepEqual([beik, davari, jahangiri, null].map(perms.canChangeContractRate), [true, false, false, false])
   assert.deepEqual([beik, davari, jahangiri, null].map(perms.canTriageCompany), [true, true, false, false])
-  assert.deepEqual([beik, davari, jahangiri, null].map(perms.canUseFullBackup), [true, true, false, false])
+  assert.deepEqual([beik, davari, jahangiri, null].map(perms.canUseFullBackup), [true, false, false, false])
+  assert.deepEqual([beik, davari, jahangiri, null].map(perms.canResetDemoData), [true, false, false, false])
 })
 
 check('roles: a pending company belongs to its proposer; past the inbox, the assignee with full access', () => {

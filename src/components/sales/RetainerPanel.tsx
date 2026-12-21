@@ -63,10 +63,10 @@ export function RetainerPanel({ line, currentMonth }: { line: RetainerLine; curr
       {line.isBillable && (
         <div className="flex flex-wrap items-start gap-3">
           <div>
-            <p className="mb-1.5 text-xs font-medium text-slate-600">وضعیت تسویه</p>
+            <p className="mb-1.5 text-xs font-medium text-slate-600">واریز حق‌الزحمه ثابت توسط کارفرما</p>
             {canSettle ? (
               <SegmentedControl
-                label="وضعیت تسویه حق‌الزحمه"
+                label="واریز حق‌الزحمه ثابت توسط کارفرما"
                 value={line.isSettled ? 'settled' : 'pending'}
                 onChange={(value) => void setRetainerSettled(line.month, value === 'settled')}
                 options={[
@@ -79,17 +79,18 @@ export function RetainerPanel({ line, currentMonth }: { line: RetainerLine; curr
             )}
           </div>
           {canSettle ? (
-            <form onSubmit={handleNote} className="min-w-0 flex-1">
+            <form onSubmit={handleNote} className="min-w-56 flex-1 sm:max-w-md">
               <label htmlFor={`${id}-note`} className="mb-1.5 block text-xs font-medium text-slate-600">
-                یادداشت
+                یادداشت (اختیاری)
               </label>
               <div className="flex gap-2">
                 <input
                   id={`${id}-note`}
                   value={note}
                   onChange={(event) => setNoteDraft({ base: line.note, value: event.target.value })}
+                  placeholder="اختیاری: تاریخ واریز، شماره پیگیری یا توضیح..."
                   autoComplete="off"
-                  className={`block min-h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 ${FIELD_FOCUS}`}
+                  className={`block min-h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 ${FIELD_FOCUS}`}
                 />
                 <button type="submit" disabled={note.trim() === line.note.trim()} className={buttonClass('secondary', 'sm')}>
                   ذخیره

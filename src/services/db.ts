@@ -245,6 +245,50 @@ export const db = {
     })
   },
 
+  /** Updates several records of one collection in a single atomic read-modify-write and notification. */
+  async updateMany<K extends CollectionName>(
+    collection: K,
+    updates: readonly { id: string; patch: EntityPatch<K> }[],
+    actorId: UserId,
+    note?: string,
+  ): Promise<CollectionMap[K][]> {
+    if (updates.length === 0) return []
+    const database = readDatabase()
+    const records = database[collection] as unknown as StoredRecord[]
+    const timestamp = nowISO()
+    const patchById = new Map<string, UnknownRecord>()
+    for (const entry of updates) patchById.set(entry.id, entry.patch as unknown as UnknownRecord)
+
+    const updatedRecords: StoredRecord[] = []
+    const nextCollection = records.map((record) => {
+      const fields = patchById.get(record.id)
+      if (!fields) return record
+      const isStageChange = typeof fields.stage === 'string' && fields.stage !== record.stage
+      const updated: StoredRecord = {
+        ...record,
+        ...fields,
+        ...(isStageChange ? { stageEnteredAt: timestamp } : {}),
+        updatedAt: timestamp,
+        activityLog: [
+          ...record.activityLog,
+          logEntry(
+            actorId,
+            isStageChange ? 'stage_changed' : 'updated',
+            timestamp,
+            isStageChange ? String(fields.stage) : note,
+            isStageChange ? note : undefined,
+          ),
+        ].slice(-MAX_ACTIVITY_ENTRIES),
+      }
+      updatedRecords.push(updated)
+      return updated
+    })
+
+    if (updatedRecords.length === 0) return []
+    commit({ ...database, [collection]: nextCollection })
+    return updatedRecords as unknown as CollectionMap[K][]
+  },
+
   async softDelete<K extends CollectionName>(
     collection: K,
     id: string,

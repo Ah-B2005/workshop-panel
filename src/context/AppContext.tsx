@@ -214,6 +214,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         db.create(collection, input, requireActor(), { presetId: options?.id, extraLog: options?.extraLog }),
       update: async (collection, id, patch, note) =>
         db.update(collection, id, patch, requireActor(), note),
+      updateMany: async (collection, updates, note) =>
+        db.updateMany(collection, updates, requireActor(), note),
       softDelete: async (collection, id) => db.softDelete(collection, id, requireActor()),
       restore: async (collection, id) => db.restore(collection, id, requireActor()),
       purge: async (collection, id) => {

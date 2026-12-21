@@ -309,8 +309,12 @@ function MoreDrawer({
 
         <div className="my-3 border-t border-slate-800" />
         <UserSwitcher onSwitch={onClose} />
-        <div className="my-3 border-t border-slate-800" />
-        <DataToolsMenu actions={dataTools} onPicked={onClose} size="drawer" />
+        {(dataTools.canUseFullBackup || dataTools.canResetDemoData) && (
+          <>
+            <div className="my-3 border-t border-slate-800" />
+            <DataToolsMenu actions={dataTools} onPicked={onClose} size="drawer" />
+          </>
+        )}
         <div className="my-3 border-t border-slate-800" />
 
         <button

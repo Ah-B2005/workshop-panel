@@ -165,7 +165,7 @@ function WorkloadSection() {
               `سرنخ باز در میز پیگیری (نه صندوق چهارشنبه، نه قطعی، نه رد شده): ${WORKLOAD_WEIGHTS.lead} امتیاز`,
             )}
           </li>
-          <li>{toPersianDigits(`صفحه، مرحله یا اصلاح باز سایت: ${WORKLOAD_WEIGHTS.website} امتیاز (جز پروژه بایگانی‌شده)`)}</li>
+          <li>{toPersianDigits(`درخواست‌های باز پشتیبانی سایت: ${WORKLOAD_WEIGHTS.website} امتیاز (جز پروژه بایگانی‌شده)`)}</li>
           <li>
             {toPersianDigits(`کار عمومی: ${TASK_WEIGHT_RANGE.min} تا ${TASK_WEIGHT_RANGE.max} امتیاز (بر اساس حجم کار)`)}
           </li>

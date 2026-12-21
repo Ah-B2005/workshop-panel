@@ -182,10 +182,11 @@ and the list, so the three always agree.
 | Approve / reject a company | yes | yes | no (sees `در انتظار تصمیم جلسه`) |
 | Edit / delete a pending company | any | his own proposals | his own proposals |
 | Pipeline leads | all | his own; beik's read-only with the banner | never opens |
-| `تسویه کارفرما`, `ثبت تسویه`, `تغییر نرخ قرارداد` | yes | read-only pill | — |
+| `تسویه کارفرما`, `ثبت تسویه`, `تسویه همه پورسانت‌های آماده ماه`, `تغییر نرخ قرارداد` | yes | read-only pill | — |
 | A settled order's amount, print type, date, stage, deletion | yes | locked (`تسویه‌شده با کارفرما`) | — |
 | Expenses | all; any payer | creates (himself or `صندوق تیم`); edits his own | creates (himself only); sees and edits his own |
-| Range report, `.xlsx`, full JSON backup | yes | yes | no |
+| Range report, `.xlsx` | yes | yes | no |
+| Full JSON backup, restore, clean start, demo reset (`DataTools`) | yes | no (hidden & refused) | no (hidden & refused) |
 
 Every write and every undo is checked again with the member signed in at that moment. Refusals name the record's
 owner (or `بیک‌محمدلو` for settlement); nothing ever says "no access". No Toman figure of an order, a commission, the
@@ -340,14 +341,15 @@ Subtitle `درخواست‌های کارفرما، اصلاحات و نگهدا�
   سایت and the content links). The contract summary is built from `src/constants/contract.ts` when the data is created: the commission
   rates and the content terms, but no Toman figure (the whole team reads it, and the fee follows `تغییر نرخ قرارداد`
   in فروش و مالی).
-- Data tools (profile menu and `بیشتر` drawer): a JSON backup, a validated restore (older backups are migrated, newer
-  ones refused) and `پاکسازی برای شروع واقعی`, which keeps the three members, the contract terms and the contract
-  summary. These three carry every figure, so they are for full sales access only (hidden and refused otherwise);
-  `ریست داده‌های آزمایشی` stays for everyone. A restore checks the Batch 3 fields strictly: archive reason, days,
-  team members, non-negative amounts and a valid contract schedule (one step per month, no unknown keys). Batch 4
-  adds the content relay fields, the growth readings and the site tickets and health bar (unknown stages, unsafe
-  links and broken revision rounds refuse the file). A restore or clean start by a member without پشتیبانی سایت
-  keeps the current site data (`keepSiteData`).
+- Data tools (profile menu and `بیشتر` drawer): JSON backup, validated restore (older backups are migrated, newer
+  ones refused), `پاکسازی برای شروع واقعی` (keeps the three members, the contract terms and the `beik_only` contract
+  summary), and `ریست داده‌های آزمایشی`. All four carry or overwrite every record (including financial figures and site
+  tickets), so ALL four are strictly locked to `بیک‌محمدلو` (`canUseFullBackup` and `canResetDemoData`; the entire
+  menu section and its dividers are hidden for `داوری` and `جهانگیری`, and every handler/post-`await` re-checks the
+  live signed-in member). A restore checks the Batch 3–5C fields strictly: prototype-pollution keys, archive reason,
+  days, team members, non-negative amounts, `commissionPercent` (`0..100`), valid contract schedule, content relay
+  fields, growth readings, site tickets/health bar, meeting schedule/checklist, wiki category visibility hard-floors,
+  and safe `http(s)` URLs. `keepSiteData` remains as defense-in-depth inside `withSiteGuard`.
   A shooting day may have no date (`date: null`) until one is chosen.
 
 ### 3.7 Stealth PM Monitor (`role === 'pm'` ONLY)

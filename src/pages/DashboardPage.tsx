@@ -45,8 +45,6 @@ import {
   formatJalali,
   formatRelativeDay,
   jalaliMonthOf,
-  nextWeekdayISO,
-  WEDNESDAY_INDEX,
 } from '../utils/jalali'
 import { getNextShootingDay, getReadyToShoot } from '../utils/shootingDay'
 import { findLiveSiteTicket } from '../utils/siteSupport'
@@ -56,6 +54,7 @@ import {
   buildUpcomingMeetingTasks,
   formatMeetingDateBadge,
   getEffectiveMeetingSchedule,
+  resolveUpcomingMeetingSchedule,
 } from '../utils/wednesdayMeeting'
 import {
   buildUrgentFeed,
@@ -241,9 +240,7 @@ function ReelsQuotaKpi({ today }: { today: ISODate }) {
 
 function WednesdayKpi({ today }: { today: ISODate }) {
   const { data, openSalesTab } = useApp()
-  const canonical = nextWeekdayISO(today, WEDNESDAY_INDEX)
-  const meeting = findMeeting(data.meetings, getTargetWednesday(today))
-  const schedule = getEffectiveMeetingSchedule(canonical, meeting)
+  const schedule = resolveUpcomingMeetingSchedule(data.meetings, today)
   const waiting = data.leads.filter(
     (lead) => isActive(lead) && lead.track === 'b2b' && lead.stage === 'wednesday_review',
   ).length

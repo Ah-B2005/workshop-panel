@@ -68,8 +68,12 @@ function ProfilePanel({
       className="absolute inset-x-0 bottom-full z-30 mb-2 rounded-xl border border-slate-700 bg-slate-800 p-2 shadow-xl motion-safe:animate-pop-in"
     >
       <UserSwitcher onSwitch={onClose} />
-      <div className="my-2 border-t border-slate-700" />
-      <DataToolsMenu actions={dataTools} onPicked={onClose} size="popover" />
+      {(dataTools.canUseFullBackup || dataTools.canResetDemoData) && (
+        <>
+          <div className="my-2 border-t border-slate-700" />
+          <DataToolsMenu actions={dataTools} onPicked={onClose} size="popover" />
+        </>
+      )}
       <div className="my-2 border-t border-slate-700" />
       <button
         type="button"

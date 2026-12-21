@@ -352,9 +352,14 @@ export function expensePayerOptions(user: User): readonly ExpensePayer[] {
   return [user.id]
 }
 
-/** The full JSON backup and restore carry every figure: full sales access only. */
+/** The full JSON backup, restore and clean start carry or erase every figure and site record: بیک‌محمدلو only. */
 export function canUseFullBackup(user: User | null | undefined): boolean {
-  return hasFullSalesAccess(user)
+  return isPmMember(user)
+}
+
+/** Resetting live data back to demo seed records: بیک‌محمدلو only. */
+export function canResetDemoData(user: User | null | undefined): boolean {
+  return isPmMember(user)
 }
 
 // The texts below only name the item's owner. They never mention a role: every screen reads the same for all

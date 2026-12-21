@@ -113,6 +113,12 @@ export interface AppContextValue {
     patch: EntityPatch<K>,
     note?: string,
   ) => Promise<CollectionMap[K]>
+  /** Updates multiple records in one atomic write and notification. */
+  updateMany: <K extends CollectionName>(
+    collection: K,
+    updates: readonly { id: string; patch: EntityPatch<K> }[],
+    note?: string,
+  ) => Promise<CollectionMap[K][]>
   softDelete: <K extends CollectionName>(collection: K, id: string) => Promise<CollectionMap[K]>
   restore: <K extends CollectionName>(collection: K, id: string) => Promise<CollectionMap[K]>
   /** `حذف دائمی`: only for a record already in the trash. Callers check the permission first. */
