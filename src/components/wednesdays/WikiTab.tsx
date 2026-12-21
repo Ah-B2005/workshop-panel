@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { WIKI_CATEGORY_LABELS, WIKI_VISIBILITY_LABELS } from '../../constants/labels'
-import { getUserName } from '../../constants/team'
+import { findUser, getUserName } from '../../constants/team'
 import { useApp, useCurrentUser } from '../../context/useApp'
 import { useToast } from '../../hooks/useToast'
 import type { WikiArticle, WikiCategory } from '../../types'
@@ -40,6 +40,7 @@ import {
 import { buildWikiCopyText, parseWikiBody } from '../../utils/wikiText'
 import { StatusPill } from '../StatusPill'
 import { buttonClass, CARD, ChipToggle, EmptyState, INPUT } from '../ui'
+import { UserAvatar } from '../UserAvatar'
 import { ItemActions, NoMatch, SCROLL_STRIP, TrashList, TrashToggle } from '../website/WebsiteParts'
 import { WikiArticleModal, type WikiModalState } from './WikiArticleModal'
 
@@ -178,13 +179,14 @@ export function WikiTab() {
     <div className="space-y-4">
       <p
         role="note"
-        className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 font-medium text-amber-900"
+        className="relative flex items-start gap-2.5 overflow-hidden rounded-xl border border-edge bg-surface px-4 py-2.5 text-xs leading-6 font-medium text-ink-secondary shadow-card sm:text-sm"
       >
-        <ShieldAlert aria-hidden className="mt-0.5 size-4.5 shrink-0 text-amber-600" />
+        <span aria-hidden className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-tone-amber-dot" />
+        <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-tone-amber-dot" />
         {notice}
       </p>
 
-      <div className={`${CARD} flex flex-col gap-3 p-3`}>
+      <div className="flex flex-col gap-3">
         <div className={SCROLL_STRIP} role="group" aria-label="فیلتر دسته">
           <ChipToggle isSelected={category === 'all'} onClick={() => setCategory('all')}>
             همه
@@ -206,7 +208,7 @@ export function WikiTab() {
             </label>
             <Search
               aria-hidden
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
             />
             <input
               id={searchId}
@@ -237,7 +239,7 @@ export function WikiTab() {
             onRestore={(article) => void restoreArticle(article)}
           />
           {canPurge && visibleTrashed.length > 0 && (
-            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+            <p className="flex items-center gap-1.5 text-xs text-ink-muted">
               <Trash2 aria-hidden className="size-3.5" />
               موارد سطل زباله تا زمانی که بازیابی شوند نگهداری می‌شوند.
             </p>
@@ -256,8 +258,12 @@ export function WikiTab() {
         <NoMatch />
       ) : (
         <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {shown.map((article) => (
-            <li key={article.id}>
+          {shown.map((article, index) => (
+            <li
+              key={article.id}
+              style={index < 6 ? { animationDelay: `${index * 50}ms` } : undefined}
+              className="motion-safe:animate-card-in"
+            >
               <ArticleCard
                 article={article}
                 canEdit={canEditWikiNote(currentUser, article)}
@@ -295,7 +301,9 @@ function ArticleCard({
   const [expanded, setExpanded] = useState(false)
   const blocks = parseWikiBody(article.body)
   const visibility = resolveWikiVisibility(article)
-  const creatorName = getUserName(resolveWikiCreator(article))
+  const creatorId = resolveWikiCreator(article)
+  const creator = findUser(creatorId)
+  const creatorName = getUserName(creatorId)
   const isLong = isLongWikiBody(article.body)
   const safeLinks = article.links.flatMap((link) => {
     if (!isSafeHttpUrl(link.url)) return []
@@ -323,44 +331,47 @@ function ArticleCard({
           : 'slate'
 
   return (
-    <article className={`${CARD} flex h-full flex-col p-4`}>
+    <article className="studio-card-hover flex h-full flex-col rounded-xl border border-edge bg-surface p-4 shadow-card">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <StatusPill tone="indigo">{WIKI_CATEGORY_LABELS[article.category]}</StatusPill>
+            <StatusPill tone="slate" variant="ghost">{WIKI_CATEGORY_LABELS[article.category]}</StatusPill>
             <StatusPill tone={visibilityTone}>{WIKI_VISIBILITY_LABELS[visibility]}</StatusPill>
-            {article.isPinned && (
-              <StatusPill tone="amber">
-                <Pin aria-hidden className="size-3" />
-                سنجاق‌شده
-              </StatusPill>
-            )}
+            {article.isPinned && <span className="sr-only">سنجاق‌شده</span>}
           </div>
-          <h3 className="mt-2 text-sm leading-6 font-semibold break-words text-slate-900">{article.title}</h3>
+          <h3 className="mt-2 text-sm leading-6 font-semibold break-words text-ink">{article.title}</h3>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          {canPin && (
+          {canPin ? (
             <button
               type="button"
               onClick={onTogglePin}
               aria-label={article.isPinned ? `برداشتن سنجاق ${article.title}` : `سنجاق کردن ${article.title}`}
-              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-amber-50 hover:text-amber-700"
+              className={`flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-tone-amber-bg hover:text-tone-amber-text ${
+                article.isPinned ? 'text-tone-amber-dot' : 'quiet-action text-ink-muted'
+              }`}
             >
               {article.isPinned ? <PinOff aria-hidden className="size-4" /> : <Pin aria-hidden className="size-4" />}
             </button>
+          ) : (
+            article.isPinned && (
+              <span aria-hidden className="flex size-9 shrink-0 items-center justify-center text-tone-amber-dot">
+                <Pin className="size-4" />
+              </span>
+            )
           )}
           {canEdit && <ItemActions title={article.title} onEdit={onEdit} onDelete={onDelete} />}
         </div>
       </div>
 
       <div
-        className={`mt-2 flex-1 space-y-2 text-sm leading-7 break-words text-slate-700 ${
-          isLong && !expanded ? 'line-clamp-4' : ''
+        className={`relative mt-2 flex-1 space-y-2 text-sm leading-7 break-words text-ink-secondary ${
+          isLong && !expanded ? 'max-h-[7.2rem] overflow-hidden' : ''
         }`}
       >
         {blocks.map((block, index) =>
           block.kind === 'list' ? (
-            <ul key={index} className="list-disc space-y-1 ps-5 marker:text-slate-400">
+            <ul key={index} className="list-disc space-y-1 ps-5 marker:text-ink-muted">
               {block.items.map((item, itemIndex) => (
                 <li key={itemIndex}>{item}</li>
               ))}
@@ -369,22 +380,28 @@ function ArticleCard({
             <p key={index}>{block.text}</p>
           ),
         )}
+        {isLong && !expanded && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-surface to-transparent"
+          />
+        )}
       </div>
 
       {isLong && (
         <button
           type="button"
           onClick={() => setExpanded((current) => !current)}
-          className="mt-1.5 inline-flex w-fit items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-900"
+          className="group mt-1.5 inline-flex w-fit items-center gap-1 text-xs font-medium text-tone-cobalt-text hover:text-tone-cobalt-text"
         >
           {expanded ? (
             <>
-              <ChevronUp aria-hidden className="size-3.5" />
+              <ChevronUp aria-hidden className="size-3.5 transition-transform duration-150 group-hover:-translate-y-0.5" />
               بستن
             </>
           ) : (
             <>
-              <ChevronDown aria-hidden className="size-3.5" />
+              <ChevronDown aria-hidden className="size-3.5 transition-transform duration-150 group-hover:translate-y-0.5" />
               نمایش کامل
             </>
           )}
@@ -392,16 +409,16 @@ function ArticleCard({
       )}
 
       {safeLinks.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-2.5">
+        <div className="mt-3 mb-1 flex flex-wrap gap-2 border-t border-edge-subtle pt-2.5">
           {safeLinks.map((link) => (
             <span
               key={link.id}
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2 py-1 text-xs ring-1 ring-slate-200 ring-inset"
+              className="inline-flex items-center gap-1 rounded-lg bg-subtle px-2 py-1 text-xs ring-1 ring-edge ring-inset"
             >
               <a
                 href={link.href}
                 {...EXTERNAL_LINK_PROPS}
-                className="inline-flex items-center gap-1 font-medium text-indigo-700 hover:text-indigo-900 hover:underline"
+                className="inline-flex items-center gap-1 font-medium text-tone-cobalt-text hover:text-tone-cobalt-text hover:underline"
               >
                 <ExternalLink aria-hidden className="size-3.5 shrink-0" />
                 {link.label}
@@ -410,7 +427,7 @@ function ArticleCard({
                 type="button"
                 onClick={() => void copyLink(link.href, link.label)}
                 aria-label={`کپی لینک ${link.label}`}
-                className="flex size-6 items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                className="flex size-6 items-center justify-center rounded text-ink-muted hover:bg-edge hover:text-ink"
               >
                 <Link2 aria-hidden className="size-3" />
               </button>
@@ -419,9 +436,10 @@ function ArticleCard({
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-        <span className="text-xs text-slate-500">
-          {`${creatorName} · به‌روزرسانی: ${formatJalali(article.updatedAt, 'short')}`}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-edge-subtle pt-3">
+        <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+          {creator && <UserAvatar user={creator} size="xs" isDecorative />}
+          <span>{`${creatorName} · به‌روزرسانی: ${formatJalali(article.updatedAt, 'short')}`}</span>
         </span>
         <button type="button" onClick={() => void copyBody()} className={buttonClass('secondary', 'sm')}>
           <ClipboardCopy aria-hidden className="size-3.5" />

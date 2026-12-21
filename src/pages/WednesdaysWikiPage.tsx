@@ -42,7 +42,13 @@ export function WednesdaysWikiPage() {
   return (
     <div className="space-y-5">
       <TabList label="بخش‌های چهارشنبه‌ها و دانش" idPrefix={ID_PREFIX} tabs={tabs} value={tab} onChange={setTab} />
-      <div role="tabpanel" id={tabPanelId(ID_PREFIX, tab)} aria-labelledby={tabId(ID_PREFIX, tab)}>
+      <div
+        key={tab}
+        role="tabpanel"
+        id={tabPanelId(ID_PREFIX, tab)}
+        aria-labelledby={tabId(ID_PREFIX, tab)}
+        className="motion-safe:animate-view-in"
+      >
         {tab === 'meeting' && <WednesdayMeetingTab />}
         {tab === 'wiki' && <WikiTab />}
       </div>

@@ -9,10 +9,9 @@ interface ToastItem extends ToastInput {
 
 const MAX_VISIBLE = 3
 const DURATION_MS = 4500
-/** Toasts with a button stay longer so there is time to use it. */
 const DURATION_WITH_ACTION_MS = 9000
 
-/** Bottom-end notifications. On phones they sit above the bottom bar. */
+/** Bottom-end notifications with GPU auto-dismiss countdown bar (paused on hover/focus). */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([])
 
@@ -47,18 +46,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => void }) {
-  // Paused while hovered or focused, so a toast never vanishes under the pointer.
   const [isPaused, setIsPaused] = useState(false)
   const expire = useEffectEvent(onDismiss)
+  const durationMs = toast.action ? DURATION_WITH_ACTION_MS : DURATION_MS
 
   useEffect(() => {
     if (isPaused) return
-    const timer = window.setTimeout(
-      () => expire(),
-      toast.action ? DURATION_WITH_ACTION_MS : DURATION_MS,
-    )
+    const timer = window.setTimeout(() => expire(), durationMs)
     return () => window.clearTimeout(timer)
-  }, [isPaused, toast.action])
+  }, [isPaused, durationMs])
 
   const isError = toast.tone === 'error'
   const Icon = isError ? CircleAlert : CircleCheck
@@ -70,14 +66,14 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
       onPointerLeave={() => setIsPaused(false)}
       onFocus={() => setIsPaused(true)}
       onBlur={() => setIsPaused(false)}
-      className="pointer-events-auto flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg motion-safe:animate-toast-in"
+      className="pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-xl border border-edge-strong bg-elevated p-3 pb-3.5 text-ink shadow-elevated motion-safe:animate-toast-in"
     >
       <Icon
         aria-hidden
-        className={`mt-0.5 size-5 shrink-0 ${isError ? 'text-rose-600' : 'text-emerald-600'}`}
+        className={`mt-0.5 size-5 shrink-0 ${isError ? 'text-tone-crimson-dot' : 'text-tone-emerald-dot'}`}
       />
       <div className="min-w-0 flex-1">
-        <p className="text-sm leading-6 text-slate-800">{toast.message}</p>
+        <p className="text-sm leading-6 text-ink">{toast.message}</p>
         {toast.action && (
           <button
             type="button"
@@ -85,7 +81,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
               onDismiss()
               void toast.action?.onClick()
             }}
-            className="mt-1.5 min-h-9 rounded-lg bg-indigo-50 px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+            className="mt-1.5 min-h-9 rounded-lg border border-accent-border bg-accent-soft px-3 text-xs font-semibold text-accent-text transition-[background-color,transform] duration-150 hover:bg-accent-soft-hover active:scale-[0.98]"
           >
             {toast.action.label}
           </button>
@@ -95,10 +91,20 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
         type="button"
         onClick={onDismiss}
         aria-label="بستن اعلان"
-        className="-m-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+        className="-m-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
       >
         <X aria-hidden className="size-4" />
       </button>
+      <span
+        aria-hidden
+        className={`toast-countdown-bar pointer-events-none absolute inset-x-0 bottom-0 h-[2px] ${
+          isError ? 'bg-tone-crimson-dot' : 'bg-accent'
+        }`}
+        style={{
+          animationDuration: `${durationMs}ms`,
+          animationPlayState: isPaused ? 'paused' : 'running',
+        }}
+      />
     </div>
   )
 }

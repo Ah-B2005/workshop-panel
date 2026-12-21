@@ -50,16 +50,16 @@ export function CalendarDayDrawer({
       <div className="flex-1 overflow-y-auto">
         {groups.length > 0 ? (
           groups.map((group) => (
-            <section key={group.category} aria-labelledby={`${titleId}-${group.category}`} className="border-b border-slate-100">
+            <section key={group.category} aria-labelledby={`${titleId}-${group.category}`} className="border-b border-edge-subtle">
               <h3
                 id={`${titleId}-${group.category}`}
-                className="flex items-center gap-2 bg-slate-50/80 px-4 py-2 text-xs font-semibold text-slate-600"
+                className="flex items-center gap-2 bg-subtle/70 px-4 py-2 text-xs font-semibold text-ink-secondary"
               >
                 <span aria-hidden className={`size-2 rounded-full ${CALENDAR_DOT_CLASSES[group.category]}`} />
                 {CALENDAR_CATEGORY_LABELS[group.category]}
-                <span className="text-slate-400 tabular-nums">{toPersianDigits(group.events.length)}</span>
+                <span className="text-ink-muted tabular-nums">{toPersianDigits(group.events.length)}</span>
               </h3>
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-edge-subtle">
                 {group.events.map((event) => (
                   <CalendarEventRow key={event.key} event={event} today={today} onEditTask={onEditTask} />
                 ))}
@@ -75,7 +75,7 @@ export function CalendarDayDrawer({
         )}
       </div>
 
-      <div className="border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <div className="border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <button type="button" onClick={() => onAddTask(date)} className={`${buttonClass('primary')} w-full sm:w-auto`}>
           <Plus aria-hidden className="size-4" />
           کار عمومی برای این روز

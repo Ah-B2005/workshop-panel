@@ -50,11 +50,11 @@ export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[
     <section aria-labelledby="expenses-title" className={CARD}>
       <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
         <div>
-          <h2 id="expenses-title" className="flex items-center gap-2 text-base font-semibold text-slate-900">
-            <ReceiptText aria-hidden className="size-4.5 text-amber-600" />
+          <h2 id="expenses-title" className="flex items-center gap-2 text-base font-semibold text-ink">
+            <ReceiptText aria-hidden className="size-4.5 text-tone-amber-dot" />
             {SIDE_EXPENSES_LABEL} (طراح، تبلیغات و...)
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">هزینه‌هایی که تیم برای کار کارگاه پرداخت کرده است.</p>
+          <p className="mt-0.5 text-xs text-ink-muted">هزینه‌هایی که تیم برای کار کارگاه پرداخت کرده است.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -77,7 +77,7 @@ export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[
         <ExpenseTrash entries={deleted} />
       ) : expenses.length > 0 ? (
         <table className="w-full table-fixed text-sm">
-          <thead className="border-y border-slate-100 bg-slate-50/60 text-xs text-slate-500">
+          <thead className="border-y border-edge-subtle bg-subtle/70 text-xs text-ink-muted">
             <tr>
               <th scope="col" className="w-auto px-3 py-2 text-start font-medium">
                 عنوان
@@ -99,26 +99,26 @@ export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-edge-subtle">
             {expenses.map((entry) => (
-              <tr key={entry.id} className="hover:bg-slate-50">
+              <tr key={entry.id} className="hover:bg-subtle">
                 <td className="px-3 py-2.5">
-                  <p className="font-medium break-words text-slate-900">{entry.title}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 md:hidden">
+                  <p className="font-medium break-words text-ink">{entry.title}</p>
+                  <p className="mt-0.5 text-[11px] text-ink-muted md:hidden">
                     {EXPENSE_CATEGORY_LABELS[entry.category]} · {formatJalali(entry.date, 'short')}
                   </p>
                   {entry.note.trim() && (
-                    <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">{entry.note.trim()}</p>
+                    <p className="mt-0.5 line-clamp-1 text-[11px] text-ink-muted">{entry.note.trim()}</p>
                   )}
                 </td>
                 <td className="hidden px-3 py-2.5 md:table-cell">
                   <StatusPill tone={CATEGORY_TONES[entry.category]}>{EXPENSE_CATEGORY_LABELS[entry.category]}</StatusPill>
                 </td>
-                <td className="hidden px-3 py-2.5 text-xs text-slate-600 sm:table-cell">
+                <td className="hidden px-3 py-2.5 text-xs text-ink-secondary sm:table-cell">
                   {formatJalali(entry.date, 'short')}
                 </td>
-                <td className="hidden px-3 py-2.5 text-xs text-slate-600 lg:table-cell">{payerName(entry.paidBy)}</td>
-                <td className="px-3 py-2.5 text-xs font-semibold text-slate-800 tabular-nums">
+                <td className="hidden px-3 py-2.5 text-xs text-ink-secondary lg:table-cell">{payerName(entry.paidBy)}</td>
+                <td className="px-3 py-2.5 text-xs font-semibold text-ink tabular-nums">
                   {formatToman(entry.amount)}
                 </td>
                 <td className="px-2 py-1.5">
@@ -128,7 +128,7 @@ export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[
                       type="button"
                       onClick={() => setModal({ entry })}
                       aria-label={`ویرایش ${entry.title}`}
-                      className="flex size-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      className="flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-hover hover:text-ink"
                     >
                       <Pencil aria-hidden className="size-4" />
                     </button>
@@ -136,7 +136,7 @@ export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[
                       type="button"
                       onClick={() => moveToTrash(entry)}
                       aria-label={`انتقال ${entry.title} به سطل زباله`}
-                      className="flex size-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                      className="flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-tone-crimson-bg hover:text-tone-crimson-text"
                     >
                       <Trash2 aria-hidden className="size-4" />
                     </button>
@@ -146,15 +146,15 @@ export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[
               </tr>
             ))}
           </tbody>
-          <tfoot className="border-t border-slate-200 bg-slate-50/60 text-xs">
+          <tfoot className="border-t border-edge bg-subtle/70 text-xs">
             <tr>
-              <th scope="row" className="px-3 py-2.5 text-start font-semibold text-slate-700">
+              <th scope="row" className="px-3 py-2.5 text-start font-semibold text-ink-secondary">
                 {toPersianDigits(`جمع ${expenses.length} هزینه`)}
               </th>
               <td className="hidden md:table-cell" />
               <td className="hidden sm:table-cell" />
               <td className="hidden lg:table-cell" />
-              <td className="px-3 py-2.5 font-semibold text-slate-800 tabular-nums">{formatToman(total)}</td>
+              <td className="px-3 py-2.5 font-semibold text-ink tabular-nums">{formatToman(total)}</td>
               <td />
             </tr>
           </tfoot>

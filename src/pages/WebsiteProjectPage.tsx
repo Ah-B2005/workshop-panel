@@ -1,4 +1,4 @@
-import { CheckCircle2, Globe, Plus, Trash2, Wrench } from 'lucide-react'
+import { CheckCircle2, ClipboardCopy, Globe, Plus, Trash2, Wrench } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { DialogHeader, Modal } from '../components/Dialog'
 import { SiteHealthBar } from '../components/siteSupport/SiteHealthBar'
@@ -13,7 +13,9 @@ import { usePermissions } from '../hooks/usePermissions'
 import { useToast } from '../hooks/useToast'
 import { useToday } from '../hooks/useToday'
 import type { WebsiteTab } from '../types'
+import { copyText } from '../utils/clipboard'
 import { allSiteTickets, archivedSiteTickets, boardSiteTickets, trashedSiteTickets } from '../utils/siteSupport'
+import { buildSiteMonthlyReport } from '../utils/websiteTemplates'
 import { getWebsiteProject } from '../utils/websiteProject'
 
 const ID_PREFIX = 'website'
@@ -34,6 +36,7 @@ export function WebsiteProjectPage() {
   const { canAccessSite } = usePermissions()
   const today = useToday()
   const actions = useSiteTicketActions()
+  const toast = useToast()
   const [tab, setTab] = useState<WebsiteTab>('board')
   const [openTicketId, setOpenTicketId] = useState<string | null>(null)
   const [isCreating, setIsCreating] = useState(false)
@@ -63,26 +66,46 @@ export function WebsiteProjectPage() {
   const tabs = [
     { value: 'board', label: WEBSITE_TAB_LABELS.board, icon: Wrench, count: board.filter((t) => t.stage !== 'done').length },
     { value: 'archive', label: WEBSITE_TAB_LABELS.archive, icon: CheckCircle2, count: archive.length },
-    { value: 'trash', label: WEBSITE_TAB_LABELS.trash, icon: Trash2 },
+    { value: 'trash', label: WEBSITE_TAB_LABELS.trash, icon: Trash2, count: trash.length },
   ] as const
+
+  const copyReport = async () => {
+    const isCopied = await copyText(buildSiteMonthlyReport(live, today))
+    if (isCopied) toast.success('گزارش پشتیبانی این ماه کپی شد.')
+    else toast.error('کپی انجام نشد. دوباره تلاش کنید.')
+  }
 
   return (
     <div className="space-y-5">
       <SiteHealthBar />
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge-subtle pb-2.5">
         <div className="min-w-0 flex-1">
           <TabList label={`بخش‌های ${SITE_SUPPORT_TITLE}`} idPrefix={ID_PREFIX} tabs={tabs} value={tab} onChange={setTab} />
         </div>
-        <button type="button" onClick={() => setIsCreating(true)} className={buttonClass('primary', 'sm')}>
-          <Plus aria-hidden className="size-3.5" />
-          درخواست جدید
-        </button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {tab === 'board' && (
+            <button type="button" onClick={copyReport} className={buttonClass('secondary', 'sm')}>
+              <ClipboardCopy aria-hidden className="size-3.5" />
+              کپی گزارش پشتیبانی این ماه
+            </button>
+          )}
+          <button type="button" onClick={() => setIsCreating(true)} className={`${buttonClass('primary', 'sm')} shrink-0`}>
+            <Plus aria-hidden className="size-3.5" />
+            درخواست جدید
+          </button>
+        </div>
       </div>
 
-      <div role="tabpanel" id={tabPanelId(ID_PREFIX, tab)} aria-labelledby={tabId(ID_PREFIX, tab)}>
+      <div
+        key={tab}
+        role="tabpanel"
+        id={tabPanelId(ID_PREFIX, tab)}
+        aria-labelledby={tabId(ID_PREFIX, tab)}
+        className="motion-safe:animate-view-in"
+      >
         {tab === 'board' && (
-          <SiteTicketBoard tickets={board} allTickets={live} today={today} actions={actions} onOpen={setOpenTicketId} />
+          <SiteTicketBoard tickets={board} today={today} actions={actions} onOpen={setOpenTicketId} />
         )}
         {tab === 'archive' && <SiteArchiveList tickets={archive} onOpen={setOpenTicketId} />}
         {tab === 'trash' && <SiteTrashList tickets={trash} actions={actions} />}

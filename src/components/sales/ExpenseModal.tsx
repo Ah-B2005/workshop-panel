@@ -136,7 +136,7 @@ export function ExpenseForm({ entry, onDone }: { entry: ExpenseEntry | null; onD
           </Field>
 
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-700">دسته‌بندی</p>
+            <p className="mb-1.5 text-sm font-medium text-ink-secondary">دسته‌بندی</p>
             <div role="group" aria-label="دسته‌بندی" className="flex flex-wrap gap-1.5">
               {categories.map((option) => (
                 <ChipToggle key={option} isSelected={category === option} onClick={() => setCategory(option)}>
@@ -179,7 +179,7 @@ export function ExpenseForm({ entry, onDone }: { entry: ExpenseEntry | null; onD
           </div>
 
           <div role="group" aria-label="پرداخت‌کننده">
-            <p className="mb-1.5 text-sm font-medium text-slate-700">پرداخت‌کننده</p>
+            <p className="mb-1.5 text-sm font-medium text-ink-secondary">پرداخت‌کننده</p>
             <div className="flex flex-wrap gap-1.5">
               {payers.map((payer) => {
                 const user = TEAM.find((member) => member.id === payer)
@@ -215,7 +215,7 @@ export function ExpenseForm({ entry, onDone }: { entry: ExpenseEntry | null; onD
           </Field>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <button type="button" onClick={onDone} className={buttonClass('ghost')}>
             انصراف
           </button>

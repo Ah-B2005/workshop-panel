@@ -22,9 +22,9 @@ export function DuplicateWarning({ name, contact, excludeId }: { name: string; c
   return (
     <div aria-live="polite">
       {matches.length > 0 && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-6 text-amber-900">
+        <div className="rounded-lg border border-tone-amber-border bg-tone-amber-bg px-3 py-2.5 text-xs leading-6 text-tone-amber-text">
           <p className="flex items-center gap-1.5 font-semibold">
-            <AlertTriangle aria-hidden className="size-3.5 text-amber-600" />
+            <AlertTriangle aria-hidden className="size-3.5 text-tone-amber-dot" />
             شاید تکراری باشد؛ اگر مشتری دوباره آمده، ثبت را ادامه دهید.
           </p>
           <ul className="mt-1 space-y-0.5">

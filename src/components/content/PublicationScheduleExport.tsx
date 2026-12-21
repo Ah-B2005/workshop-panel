@@ -8,7 +8,7 @@ import { getPublishedContentOfMonth, getPublishedMonthKey } from '../../utils/co
 import { isActive } from '../../utils/entities'
 import { formatJalaliMonthKey, jalaliMonthKeyOf, parseJalaliMonthKey } from '../../utils/jalali'
 import { ExcelExportButton } from '../sales/ExcelExportButton'
-import { INPUT } from '../ui'
+import { SELECT_AUTO } from '../ui'
 
 /**
  * `دانلود جدول انتشار` (Batch 4), for all three members: a Jalali month (the current one by default, or any month
@@ -48,7 +48,7 @@ export function PublicationScheduleExport({ className = '' }: { className?: stri
   }
 
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+    <div className={`flex shrink-0 flex-nowrap items-center gap-2 ${className}`}>
       <label htmlFor={id} className="sr-only">
         ماه جدول انتشار
       </label>
@@ -56,7 +56,7 @@ export function PublicationScheduleExport({ className = '' }: { className?: stri
         id={id}
         value={month}
         onChange={(event) => setPicked(event.target.value)}
-        className={`${INPUT} w-auto min-w-36`}
+        className={`${SELECT_AUTO} w-[148px] shrink-0 sm:min-h-9 sm:text-xs`}
       >
         {months.map((option) => (
           <option key={option} value={option}>
@@ -65,7 +65,7 @@ export function PublicationScheduleExport({ className = '' }: { className?: stri
           </option>
         ))}
       </select>
-      <ExcelExportButton label={PUBLICATION_SCHEDULE_EXPORT_LABEL} onExport={handleExport} />
+      <ExcelExportButton label={PUBLICATION_SCHEDULE_EXPORT_LABEL} onExport={handleExport} size="sm" />
     </div>
   )
 }

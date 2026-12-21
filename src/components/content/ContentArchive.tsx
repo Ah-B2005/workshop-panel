@@ -12,7 +12,7 @@ import {
 import { normalizeSearchText, toPersianDigits } from '../../utils/format'
 import { formatJalali, formatJalaliMonthKey } from '../../utils/jalali'
 import { StatusPill } from '../StatusPill'
-import { CARD, ChipToggle, EmptyState, INPUT, SegmentedControl } from '../ui'
+import { CARD, ChipToggle, EmptyState, INPUT, SegmentedControl, SELECT_AUTO } from '../ui'
 import { UserAvatar } from '../UserAvatar'
 import { PlatformBadges, PublishLinkChips } from './ContentLinks'
 
@@ -78,7 +78,7 @@ export function ContentArchive({ items, onOpen }: { items: readonly ContentItem[
     <div className="space-y-4">
       <div className={`${CARD} space-y-3 p-3`}>
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={`${id}-month`} className="text-sm text-slate-600">
+          <label htmlFor={`${id}-month`} className="text-sm text-ink-secondary">
             ماه
           </label>
           <select
@@ -88,7 +88,7 @@ export function ContentArchive({ items, onOpen }: { items: readonly ContentItem[
               const value = event.target.value
               setMonth(months.includes(value) ? value : 'all')
             }}
-            className={`${INPUT} w-auto min-w-40`}
+            className={`${SELECT_AUTO} w-44 shrink-0 sm:min-h-9 sm:text-xs`}
           >
             <option value="all">همه ماه‌ها</option>
             {months.map((key) => (
@@ -113,7 +113,7 @@ export function ContentArchive({ items, onOpen }: { items: readonly ContentItem[
             </label>
             <Search
               aria-hidden
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
             />
             <input
               id={`${id}-search`}
@@ -150,7 +150,7 @@ export function ContentArchive({ items, onOpen }: { items: readonly ContentItem[
                 isSelected={member === user.id}
                 onClick={() => setMember(member === user.id ? 'all' : user.id)}
               >
-                <UserAvatar user={user} size="sm" tone={member === user.id ? 'inverted' : 'default'} isDecorative />
+                <UserAvatar user={user} size="sm" isDecorative />
                 {user.name}
               </ChipToggle>
             ))}
@@ -161,13 +161,13 @@ export function ContentArchive({ items, onOpen }: { items: readonly ContentItem[
       {groups.length > 0 ? (
         groups.map((group) => (
           <section key={group.key} aria-labelledby={`${id}-${group.key}`} className={CARD}>
-            <header className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5">
-              <h3 id={`${id}-${group.key}`} className="text-sm font-semibold text-slate-800">
+            <header className="flex items-center gap-2 border-b border-edge-subtle px-4 py-2.5">
+              <h3 id={`${id}-${group.key}`} className="text-sm font-semibold text-ink">
                 {formatJalaliMonthKey(group.key)}
               </h3>
               <StatusPill tone="slate">{toPersianDigits(`${group.items.length} محتوا`)}</StatusPill>
             </header>
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-edge-subtle">
               {group.items.map((item) => (
                 <ArchiveRow key={item.id} item={item} onOpen={onOpen} />
               ))}
@@ -195,16 +195,16 @@ function ArchiveRow({ item, onOpen }: { item: ContentItem; onOpen: (item: Conten
   const assignee = findUser(item.assigneeId)
   const day = getPublishedDay(item)
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
+    <li className="studio-row-hover flex items-start gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
         <button
           type="button"
           onClick={() => onOpen(item)}
-          className="text-start text-sm font-semibold break-words text-slate-900 hover:text-indigo-700"
+          className="text-start text-sm font-semibold break-words text-ink hover:text-tone-cobalt-text"
         >
           {item.title}
         </button>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
           <PlatformBadges item={item} />
           {day && (
             <span>
@@ -216,7 +216,12 @@ function ArchiveRow({ item, onOpen }: { item: ContentItem; onOpen: (item: Conten
           <PublishLinkChips item={item} />
         </div>
       </div>
-      {assignee && <UserAvatar user={assignee} size="sm" />}
+      {assignee && (
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-ink-secondary">
+          <UserAvatar user={assignee} size="sm" isDecorative />
+          <span className="hidden sm:inline">{assignee.name}</span>
+        </span>
+      )}
     </li>
   )
 }

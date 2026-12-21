@@ -1,29 +1,68 @@
 import { APP_NAME, APP_TAGLINE } from '../constants/labels'
 
-/** Indigo tile: nozzle, an amber drop of filament and three printed layers. Same drawing as public/favicon.svg. */
+/**
+ * Bespoke precision 3D-printing studio emblem:
+ * Layered isometric printed cube seated beneath an extruder nozzle silhouette with a warm amber filament drop.
+ * Automatically adapts cleanly between Light (Mineral Alabaster) and Dark (Deep Warm Graphite).
+ */
 function BrandIcon() {
   return (
-    <svg viewBox="0 0 32 32" aria-hidden className="size-8 shrink-0">
-      <rect width="32" height="32" rx="8" fill="#4f46e5" />
-      <path d="M12 6h8l-1.5 4h-5z" fill="#ffffff" />
-      <circle cx="16" cy="12.6" r="1.5" fill="#fbbf24" />
-      <rect x="8" y="15.5" width="16" height="2.6" rx="1.3" fill="#ffffff" />
-      <rect x="8" y="20" width="16" height="2.6" rx="1.3" fill="#ffffff" opacity=".75" />
-      <rect x="8" y="24.5" width="16" height="2.6" rx="1.3" fill="#ffffff" opacity=".5" />
-    </svg>
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-edge-strong bg-surface shadow-card">
+      <svg viewBox="0 0 32 32" aria-hidden fill="none" className="size-6">
+        {/* Precision extruder nozzle */}
+        <path
+          d="M12.5 3.5h7l-1.3 4.2h-4.4L12.5 3.5Z"
+          fill="currentColor"
+          className="text-ink"
+        />
+        <path d="M14.2 7.7h3.6L16 10.6l-1.8-2.9Z" fill="currentColor" className="text-ink" />
+        {/* Warm molten filament bead */}
+        <circle cx="16" cy="12.6" r="1.45" fill="#f59e0b" />
+        {/* Stacked isometric printed layers */}
+        <path
+          d="M16 14.8 26 19.8 16 24.8 6 19.8l10-5Z"
+          fill="currentColor"
+          fillOpacity={0.14}
+          stroke="currentColor"
+          strokeWidth={1.6}
+          strokeLinejoin="round"
+          className="text-accent-text"
+        />
+        <path
+          d="M6 23.2 16 28.2 26 23.2"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="text-ink-secondary"
+        />
+        <path
+          d="M16 14.8v10"
+          stroke="currentColor"
+          strokeWidth={1.15}
+          strokeOpacity={0.35}
+          className="text-accent-text"
+        />
+        <path
+          d="M6 19.8l10 5 10-5"
+          stroke="currentColor"
+          strokeWidth={1.4}
+          strokeLinejoin="round"
+          className="text-accent-text"
+        />
+      </svg>
+    </span>
   )
 }
 
 export function BrandMark({ variant = 'light' }: { variant?: 'light' | 'dark' }) {
-  const isDark = variant === 'dark'
+  void variant
   return (
     <div className="flex items-center gap-2.5">
       <BrandIcon />
       <div className="min-w-0 leading-tight">
-        <p className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{APP_NAME}</p>
-        <p className={`truncate text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-          {APP_TAGLINE}
-        </p>
+        <p className="text-sm font-semibold text-ink">{APP_NAME}</p>
+        <p className="truncate text-[11px] text-ink-muted">{APP_TAGLINE}</p>
       </div>
     </div>
   )

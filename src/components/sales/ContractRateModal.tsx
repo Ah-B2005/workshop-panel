@@ -190,25 +190,25 @@ export function ContractRateModal({ currentMonth, onClose }: { currentMonth: Jal
             />
           </Field>
 
-          <section aria-labelledby={`${id}-history`} className="rounded-xl border border-slate-200">
+          <section aria-labelledby={`${id}-history`} className="rounded-xl border border-edge">
             <h3
               id={`${id}-history`}
-              className="flex items-center gap-2 border-b border-slate-100 px-3 py-2.5 text-sm font-semibold text-slate-800"
+              className="flex items-center gap-2 border-b border-edge-subtle px-3 py-2.5 text-sm font-semibold text-ink"
             >
-              <History aria-hidden className="size-4 text-slate-400" />
+              <History aria-hidden className="size-4 text-ink-muted" />
               تاریخچه نرخ قرارداد
             </h3>
-            <ol className="divide-y divide-slate-100">
+            <ol className="divide-y divide-edge-subtle">
               {[...schedule].reverse().map((entry) => {
                 const isFuture = isFutureStep(entry, currentMonth)
                 return (
                   <li key={entry.effectiveFrom} className="flex flex-wrap items-center gap-2 px-3 py-2">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm text-slate-800">
+                      <p className="text-sm text-ink">
                         {`از ${formatJalaliMonthKey(entry.effectiveFrom)} به بعد: `}
                         <span className="font-semibold tabular-nums">{formatToman(entry.amount)}</span>
                       </p>
-                      {entry.note && <p className="text-xs text-slate-500">{entry.note}</p>}
+                      {entry.note && <p className="text-xs text-ink-muted">{entry.note}</p>}
                     </div>
                     {isFuture ? (
                       <>
@@ -218,7 +218,7 @@ export function ContractRateModal({ currentMonth, onClose }: { currentMonth: Jal
                           disabled={isSaving}
                           onClick={() => handleRemove(entry)}
                           aria-label={`حذف نرخ ${formatJalaliMonthKey(entry.effectiveFrom)}`}
-                          className="flex size-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                          className="flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-tone-crimson-bg hover:text-tone-crimson-text disabled:opacity-50"
                         >
                           <Trash2 aria-hidden className="size-4" />
                         </button>
@@ -232,7 +232,7 @@ export function ContractRateModal({ currentMonth, onClose }: { currentMonth: Jal
             </ol>
           </section>
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onClose} className={buttonClass('ghost')}>
             انصراف
           </button>

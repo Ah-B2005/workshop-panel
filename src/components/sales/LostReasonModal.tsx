@@ -55,13 +55,13 @@ export function LostReasonModal({
       <DialogHeader titleId={titleId} title={title} subtitle={`«${subject}»`} onClose={onCancel} />
       <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
-          <p className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-sm leading-6 text-slate-700">
-            <Archive aria-hidden className="mt-1 size-4 shrink-0 text-slate-400" />
+          <p className="flex items-start gap-2 rounded-lg bg-subtle px-3 py-2.5 text-sm leading-6 text-ink-secondary">
+            <Archive aria-hidden className="mt-1 size-4 shrink-0 text-ink-muted" />
             {`به «${LOST_ARCHIVE_LABEL}» می‌رود، نه سطل زباله؛ هر وقت لازم شد با «بازگردانی به جریان» برمی‌گردد.`}
           </p>
           <div>
-            <p id={`${id}-reasons`} className="mb-1.5 text-sm font-medium text-slate-700">
-              دلیل<span className="ms-1 text-rose-600">*</span>
+            <p id={`${id}-reasons`} className="mb-1.5 text-sm font-medium text-ink-secondary">
+              دلیل<span className="ms-1 text-tone-crimson-text">*</span>
             </p>
             <div role="group" aria-labelledby={`${id}-reasons`} className="flex flex-wrap gap-1.5">
               {LOST_REASONS.map((option) => (
@@ -96,12 +96,12 @@ export function LostReasonModal({
             />
           </Field>
           {error && (
-            <p role="alert" className="text-xs text-rose-700">
+            <p role="alert" className="text-xs text-tone-crimson-text">
               {error}
             </p>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
             انصراف
           </button>

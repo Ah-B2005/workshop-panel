@@ -13,8 +13,15 @@ import {
 import { StatusPill } from '../StatusPill'
 import { Field, INPUT } from '../ui'
 
-/** A channel's change: green when it grew, red when it fell, grey for no change or `—` when unmeasurable. */
+/** A channel's change: green when it grew, red when it fell, or a clean quiet `—` when zero/unmeasurable. */
 export function GrowthDeltaPill({ delta }: { delta: number | null }) {
+  if (delta === null || delta === 0) {
+    return (
+      <span className="inline-flex items-center px-1.5 text-xs text-ink-muted tabular-nums">
+        —
+      </span>
+    )
+  }
   const tone = deltaTone(delta)
   return (
     <StatusPill tone={tone === 'up' ? 'emerald' : tone === 'down' ? 'rose' : 'slate'}>
@@ -66,7 +73,7 @@ export function ChannelCountFields({
                 autoComplete="off"
                 className={`${INPUT} min-w-0 text-end tabular-nums`}
               />
-              {deltas && <GrowthDeltaPill delta={deltas[platform]} />}
+              {deltas && deltas[platform] !== null && <GrowthDeltaPill delta={deltas[platform]} />}
             </div>
           </Field>
         )

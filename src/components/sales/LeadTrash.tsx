@@ -39,12 +39,12 @@ export function LeadTrash({ leads }: { leads: readonly Lead[] }) {
   return (
     <section aria-label={GLOSSARY.trash} className={CARD}>
       {rows.length > 0 ? (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-edge-subtle">
           {rows.map((lead) => (
             <li key={lead.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium break-words text-slate-800">{getLeadName(lead) || 'بدون نام'}</p>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="text-sm font-medium break-words text-ink">{getLeadName(lead) || 'بدون نام'}</p>
+                <p className="mt-0.5 text-xs text-ink-muted">
                   {LEAD_TRACK_SHORT_LABELS[lead.track]}، {salesStageLabel(lead.stage)}
                   {lead.deletedAt && ` · حذف در ${formatJalaliDateTime(lead.deletedAt, 'short')}`}
                 </p>

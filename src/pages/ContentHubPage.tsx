@@ -65,7 +65,13 @@ export function ContentHubPage() {
     <div className="space-y-5">
       <TabList label="بخش‌های مرکز محتوا" idPrefix={ID_PREFIX} tabs={TABS} value={tab} onChange={setTab} />
 
-      <div role="tabpanel" id={tabPanelId(ID_PREFIX, tab)} aria-labelledby={tabId(ID_PREFIX, tab)}>
+      <div
+        key={tab}
+        role="tabpanel"
+        id={tabPanelId(ID_PREFIX, tab)}
+        aria-labelledby={tabId(ID_PREFIX, tab)}
+        className="motion-safe:animate-view-in"
+      >
         {tab === 'board' && (
           <ProductionTab
             key={linkVisit}

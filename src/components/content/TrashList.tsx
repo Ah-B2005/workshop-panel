@@ -36,12 +36,12 @@ export function TrashList({ items }: { items: readonly ContentItem[] }) {
   return (
     <section aria-label={GLOSSARY.trash} className={CARD}>
       {rows.length > 0 ? (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-edge-subtle">
           {rows.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium break-words text-slate-800">{item.title}</p>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="text-sm font-medium break-words text-ink">{item.title}</p>
+                <p className="mt-0.5 text-xs text-ink-muted">
                   {CONTENT_TRACK_SHORT_LABELS[item.track]}، {getStageLabel(item.track, item.stage)}
                   {item.deletedAt && ` · حذف در ${formatJalaliDateTime(item.deletedAt, 'short')}`}
                 </p>

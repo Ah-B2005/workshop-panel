@@ -17,10 +17,6 @@ interface MeetingChecklistCardProps {
   onChange: (patchOf: (current: WednesdayMeeting) => EntityPatch<'meetings'>, note?: string) => Promise<WednesdayMeeting>
 }
 
-/**
- * Weekly checklist for بیک‌محمدلو only (steps 1..6 summing to 2 hours + ad-hoc weekly topics).
- * Stored on the session's `WednesdayMeeting` record so each new week starts cleanly unchecked.
- */
 export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingChecklistCardProps) {
   const inputId = useId()
   const { ensureCanEditMeetingMinutes } = usePermissions()
@@ -31,6 +27,7 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
   const totalCount = FIXED_AGENDA_STEPS.length + customItems.length
   const doneCount =
     FIXED_AGENDA_STEPS.filter((step) => checks[step.id]).length + customItems.filter((item) => item.done).length
+  const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0
 
   const runChange = (
     patchOf: (current: WednesdayMeeting) => EntityPatch<'meetings'>,
@@ -86,25 +83,41 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
     )
   }
 
+  // Highlight the first unchecked step so the host sees the active agenda block immediately on screen-share.
+  const activeStepId = FIXED_AGENDA_STEPS.find((step) => !checks[step.id])?.id ?? null
+
   return (
-    <section aria-label="چک‌لیست اجرای جلسه دو ساعته" className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <ListChecks aria-hidden className="size-4 text-indigo-600" />
+    <section aria-label="چک‌لیست اجرای جلسه دو ساعته" className={`${CARD} overflow-hidden`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge px-4 py-3 sm:px-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <ListChecks aria-hidden className="size-4 text-accent-text" />
           چک‌لیست اجرای جلسه (۲ ساعت)
         </h3>
-        <StatusPill tone={doneCount === totalCount && totalCount > 0 ? 'emerald' : 'slate'}>
+        <StatusPill tone={doneCount === totalCount && totalCount > 0 ? 'emerald' : 'indigo'}>
           {toPersianDigits(`${doneCount} از ${totalCount}`)}
         </StatusPill>
       </div>
+      <div className="meter-track-layered mx-4 my-2.5 h-2.5 overflow-hidden rounded-full sm:mx-5">
+        <div
+          className="relative h-full overflow-hidden rounded-full bg-accent transition-[width] duration-300 meter-fill-reveal meter-shimmer-sweep"
+          style={{ width: `${progressPct}%` }}
+        />
+      </div>
 
-      <div className="grid grid-cols-1 gap-1 p-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-3 sm:p-4">
         {FIXED_AGENDA_STEPS.map((step) => {
           const isChecked = Boolean(checks[step.id])
+          const isActiveStep = !isChecked && step.id === activeStepId
           return (
             <div
               key={step.id}
-              className="flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50/50 px-2.5 py-1.5"
+              className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 transition-[background-color,border-color] duration-150 ${
+                isActiveStep
+                  ? 'border-accent-border bg-accent-soft'
+                  : isChecked
+                    ? 'border-edge-subtle bg-subtle/50'
+                    : 'border-edge bg-surface'
+              }`}
             >
               <TaskCheckbox
                 shape="circle"
@@ -116,11 +129,23 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
                 className="size-8"
               />
               <span
-                className={`min-w-0 flex-1 text-xs leading-5 ${isChecked ? 'text-slate-400 line-through' : 'font-medium text-slate-800'}`}
+                className={`flex min-w-0 flex-1 items-center gap-1.5 text-xs leading-5 ${
+                  isChecked
+                    ? 'text-ink-muted line-through'
+                    : isActiveStep
+                      ? 'font-semibold text-ink'
+                      : 'font-medium text-ink-secondary'
+                }`}
               >
-                {toPersianDigits(`${step.number}. ${step.title}`)}
+                {isActiveStep && (
+                  <span aria-hidden className="relative flex size-1.5 shrink-0 items-center justify-center">
+                    <span className="absolute inset-0 rounded-full bg-accent motion-safe:animate-pulse-calm" />
+                    <span className="relative size-1.5 rounded-full bg-accent" />
+                  </span>
+                )}
+                <span className="truncate">{toPersianDigits(`${step.number}. ${step.title}`)}</span>
               </span>
-              <span className="shrink-0 text-[11px] text-slate-500 tabular-nums">
+              <span className="shrink-0 rounded-md border border-edge bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary tabular-nums">
                 {toPersianDigits(`${step.durationMinutes} دقیقه`)}
               </span>
             </div>
@@ -129,11 +154,11 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
       </div>
 
       {(customItems.length > 0 || isCurrent) && (
-        <div className="space-y-2 border-t border-slate-100 px-4 py-3">
+        <div className="space-y-2.5 border-t border-edge-subtle px-4 py-3 sm:px-5">
           {customItems.length > 0 && (
             <ul className="space-y-1.5">
               {customItems.map((item) => (
-                <li key={item.id} className="flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-1">
+                <li key={item.id} className="flex items-center gap-2 rounded-lg border border-edge-subtle bg-subtle px-2.5 py-1">
                   <TaskCheckbox
                     shape="circle"
                     isChecked={item.done}
@@ -144,7 +169,7 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
                     className="size-8"
                   />
                   <span
-                    className={`min-w-0 flex-1 text-xs break-words ${item.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}
+                    className={`min-w-0 flex-1 text-xs break-words ${item.done ? 'text-ink-muted line-through' : 'text-ink'}`}
                   >
                     {item.text}
                   </span>
@@ -153,7 +178,7 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
                       type="button"
                       onClick={() => removeCustom(item.id)}
                       aria-label={`حذف «${item.text}»`}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                      className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color] duration-150 hover:bg-tone-crimson-bg hover:text-tone-crimson-text"
                     >
                       <Trash2 aria-hidden className="size-3.5" />
                     </button>
@@ -175,7 +200,11 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
                 autoComplete="off"
                 className={INPUT}
               />
-              <button type="submit" disabled={!newTopic.trim()} className={buttonClass('secondary', 'sm')}>
+              <button
+                type="submit"
+                disabled={!newTopic.trim()}
+                className={`${buttonClass('secondary', 'sm')} border-edge-strong disabled:opacity-65`}
+              >
                 <Plus aria-hidden className="size-3.5" />
                 افزودن موضوع
               </button>

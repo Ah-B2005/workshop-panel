@@ -78,8 +78,8 @@ export function CustomerReferralForm({ onDone }: { onDone: () => void }) {
         </Field>
 
         <div>
-          <p className="mb-1.5 text-sm font-medium text-slate-700">
-            منبع<span className="ms-1 text-rose-600">*</span>
+          <p className="mb-1.5 text-sm font-medium text-ink-secondary">
+            منبع<span className="ms-1 text-tone-crimson-text">*</span>
           </p>
           <div role="group" aria-label="منبع" className="flex flex-wrap gap-1.5">
             {REFERRAL_SOURCES.map((option) => (
@@ -96,7 +96,7 @@ export function CustomerReferralForm({ onDone }: { onDone: () => void }) {
             ))}
           </div>
           {errors.source && (
-            <p role="alert" className="mt-1.5 text-xs text-rose-700">
+            <p role="alert" className="mt-1.5 text-xs text-tone-crimson-text">
               {errors.source}
             </p>
           )}
@@ -143,7 +143,7 @@ export function CustomerReferralForm({ onDone }: { onDone: () => void }) {
           />
         </Field>
       </div>
-      <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+      <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
         <button type="button" onClick={onDone} className={buttonClass('ghost')}>
           انصراف
         </button>

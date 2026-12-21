@@ -4,13 +4,10 @@ import {
   ChevronLeft,
   Clapperboard,
   Film,
-  Globe,
   ListTodo,
   Users,
-  Wallet,
-  type LucideIcon,
 } from 'lucide-react'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type CSSProperties } from 'react'
 import { ContentDrawer } from '../components/ContentDrawer'
 import { useStageMove } from '../components/content/useStageMove'
 import { DeadlinePill } from '../components/DeadlinePill'
@@ -20,6 +17,7 @@ import { LeadDrawer } from '../components/sales/LeadDrawer'
 import { useLeadMove } from '../components/sales/useLeadMove'
 import { SiteSupportDrawer } from '../components/siteSupport/SiteSupportDrawer'
 import { useSiteTicketActions } from '../components/siteSupport/useSiteTicketActions'
+import { HeroWireframeMotif } from '../components/StudioMotifs'
 import { TaskCheckbox } from '../components/TaskCheckbox'
 import { TaskDescription } from '../components/TaskDescription'
 import { buttonClass, CARD, EmptyState, SegmentedControl } from '../components/ui'
@@ -30,9 +28,10 @@ import {
   SALES_RELAY_ACTION_LABELS,
 } from '../constants/labels'
 import { CALENDAR_WEEK_HASH } from '../constants/navigation'
-import { findUser } from '../constants/team'
+import { findUser, TEAM } from '../constants/team'
 import { useApp, useCurrentUser } from '../context/useApp'
 import { usePermissions } from '../hooks/usePermissions'
+import { useSpotlight } from '../hooks/useSpotlight'
 import { useToast } from '../hooks/useToast'
 import { useToday } from '../hooks/useToday'
 import type { Database, ISODate, User } from '../types'
@@ -77,8 +76,6 @@ export function DashboardPage() {
   const today = useToday()
   const { hasSalesAccess, canAccessSite } = usePermissions()
 
-  // Without full sales access no lead is the member's to follow up, so none is listed (not even the team's).
-  // The tickets of پشتیبانی سایت are listed only for the members who see that module.
   const feed = useMemo(
     () => buildUrgentFeed(data, today, { includeSales: hasSalesAccess, includeSite: canAccessSite }),
     [data, today, hasSalesAccess, canAccessSite],
@@ -88,9 +85,9 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <WelcomeCard user={currentUser} mine={mine} today={today} />
+      <WelcomeCard user={currentUser} mine={mine} />
 
-      <section aria-label="شاخص‌های امروز" className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <section aria-label="شاخص‌های امروز" className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
         <MyUrgentKpi mine={mine} doneToday={doneToday} />
         <ReelsQuotaKpi today={today} />
         <WednesdayKpi today={today} />
@@ -98,7 +95,10 @@ export function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 lg:items-start">
         <UrgentListCard feed={feed} user={currentUser} today={today} />
-        <NextShootCard today={today} />
+        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <NextShootCard today={today} />
+          <TeamPulseCard feed={feed} />
+        </div>
       </div>
     </div>
   )
@@ -134,32 +134,42 @@ function buildFocusSummary(mine: readonly UrgentItem[]): string {
   return toPersianDigits(`تمرکز شما: ${joinPersianList(parts)}.`)
 }
 
-function WelcomeCard({ user, mine, today }: { user: User; mine: readonly UrgentItem[]; today: ISODate }) {
+function WelcomeCard({ user, mine }: { user: User; mine: readonly UrgentItem[] }) {
   const { navigate } = useApp()
-  // The clock is read once, when the dashboard opens (every visit remounts it): rendering stays pure.
+  const spotlight = useSpotlight()
   const [hour] = useState(() => new Date().getHours())
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-white sm:p-6">
-      <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm text-slate-400">
-            <span aria-hidden className="size-1.5 rounded-full bg-amber-400" />
-            {formatJalali(today, 'full')}
+    <section
+      {...spotlight}
+      className={`${CARD} hero-interactive hero-studio-wash spotlight-surface relative overflow-hidden px-5 py-3.5 animate-card-in sm:px-6 sm:py-4`}
+    >
+      <div
+        aria-hidden
+        className="build-plate-grid pointer-events-none absolute inset-0 opacity-85 [mask-image:radial-gradient(ellipse_70%_95%_at_12%_50%,black,transparent_78%)]"
+      />
+      <div className="relative z-[1] flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 text-xs font-medium text-ink-muted">
+            <span aria-hidden className="size-1.5 rounded-full bg-accent" />
+            نمای کلی عملیات کارگاه
           </p>
-          <h2 className="mt-2 text-xl font-bold sm:text-2xl">
+          <h2 className="mt-1 text-xl font-semibold text-ink sm:text-[22px]">
             {getGreeting(hour)}، {user.name}
           </h2>
-          <p className="mt-2 text-sm leading-7 text-slate-300">{buildFocusSummary(mine)}</p>
+          <p className="mt-1 max-w-[62ch] text-sm leading-6 text-ink-secondary">{buildFocusSummary(mine)}</p>
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => navigate('content')}
+              className={`group ${buttonClass('tonal', 'sm')}`}
+            >
+              ورود به مرکز محتوا
+              <ChevronLeft aria-hidden className="studio-chevron size-3.5" />
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('content')}
-          className={`${buttonClass('onDark')} shrink-0 self-start md:self-auto`}
-        >
-          ورود به مرکز محتوا
-          <ChevronLeft aria-hidden className="size-4" />
-        </button>
+        <HeroWireframeMotif />
       </div>
     </section>
   )
@@ -180,18 +190,34 @@ function MyUrgentKpi({ mine, doneToday }: { mine: readonly UrgentItem[]; doneTod
       label="کارهای فوری من"
       value={toPersianDigits(total)}
       unit="مورد باز"
-      badge={
-        overdue > 0 && (
-          <StatusPill tone="rose">{toPersianDigits(`${overdue} گذشته از ددلاین`)}</StatusPill>
-        )
+      staggerIndex={1}
+      hint={
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+          {overdue > 0 && (
+            <StatusPill tone="rose" isPulsing>
+              {toPersianDigits(`${overdue} گذشته از ددلاین`)}
+            </StatusPill>
+          )}
+          <span className="tabular-nums">
+            {total === 0 ? 'همه موارد فوری رسیدگی شده' : toPersianDigits(`${doneToday} مورد امروز انجام شده`)}
+          </span>
+        </span>
       }
-      hint={total === 0 ? 'همه موارد فوری رسیدگی شده' : toPersianDigits(`${doneToday} مورد امروز انجام شده`)}
-    />
+    >
+      <a
+        href={CALENDAR_WEEK_HASH}
+        className="group mt-auto inline-flex min-h-8 items-center gap-1.5 rounded-full border border-edge bg-subtle px-2.5 text-xs font-medium text-ink-secondary transition-[background-color,border-color,color] duration-150 hover:border-edge-strong hover:text-ink"
+      >
+        <CalendarRange aria-hidden className="size-3.5" />
+        برنامه این هفته
+        <ChevronLeft aria-hidden className="studio-chevron size-3.5" />
+      </a>
+    </KpiCard>
   )
 }
 
 function ReelsQuotaKpi({ today }: { today: ISODate }) {
-  const { data } = useApp()
+  const { data, openContentTab } = useApp()
   const month = jalaliMonthOf(today)
   if (!month) return null
 
@@ -203,6 +229,9 @@ function ReelsQuotaKpi({ today }: { today: ISODate }) {
       : published + inProgress >= min
         ? { tone: 'sky' as const, label: 'در مسیر سهمیه' }
         : { tone: 'amber' as const, label: 'کمتر از حداقل' }
+  // Show published honestly against the target scale; cap in-progress hatch softly (<=65%) so 0 published never looks 100% done.
+  const scale = Math.max(max, 1)
+  const displayInProgress = published === 0 ? Math.min(inProgress, Math.floor(scale * 0.6)) : inProgress
 
   return (
     <KpiCard
@@ -211,35 +240,57 @@ function ReelsQuotaKpi({ today }: { today: ISODate }) {
       label="سهمیه ریلز این ماه"
       value={toPersianDigits(published)}
       unit={toPersianDigits(`از ${min} تا ${max} منتشر شده`)}
+      staggerIndex={2}
       badge={<StatusPill tone={status.tone}>{status.label}</StatusPill>}
     >
-      <MeterBar
-        max={max}
-        markerAt={min}
-        label={toPersianDigits(
-          `${published} منتشرشده و ${inProgress} در جریان، از سهمیه ${min} تا ${max}`,
-        )}
-        segments={[
-          { value: published, className: 'bg-indigo-600' },
-          { value: inProgress, className: 'bg-indigo-300' },
-        ]}
-      />
-      <div aria-hidden className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-indigo-600" />
-          {toPersianDigits(`منتشر شده ${published}`)}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-indigo-300" />
-          {toPersianDigits(`در جریان ${inProgress}`)}
-        </span>
+      <div className="pt-3.5">
+        <div className="relative">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -top-4 text-[10px] font-medium text-ink-muted tabular-nums"
+            style={{ insetInlineStart: `${(min / Math.max(max, published + displayInProgress, 1)) * 100}%`, transform: 'translateX(50%)' }}
+          >
+            {toPersianDigits(`هدف: ${min}`)}
+          </span>
+          <MeterBar
+            max={max}
+            markerAt={min}
+            label={toPersianDigits(
+              `${published} منتشرشده و ${inProgress} در جریان، از سهمیه ${min} تا ${max}`,
+            )}
+            segments={[
+              { value: published, className: 'bg-accent', shimmer: true },
+              { value: displayInProgress, className: 'meter-infill-hatch opacity-55 border border-accent-border/60' },
+            ]}
+          />
+        </div>
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary tabular-nums">
+        <div aria-hidden className="flex flex-wrap gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-accent" />
+            {toPersianDigits(`منتشر ${published}`)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="meter-infill-hatch size-2 rounded-full border border-accent-border opacity-75" />
+            {toPersianDigits(`در جریان ${inProgress}`)}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => openContentTab('board')}
+          className="group inline-flex min-h-7 items-center gap-1 text-xs font-medium text-accent-text hover:opacity-85"
+        >
+          بورد تولید
+          <ChevronLeft aria-hidden className="studio-chevron size-3" />
+        </button>
       </div>
     </KpiCard>
   )
 }
 
 function WednesdayKpi({ today }: { today: ISODate }) {
-  const { data, openSalesTab } = useApp()
+  const { data, openWednesdaysTab } = useApp()
   const schedule = resolveUpcomingMeetingSchedule(data.meetings, today)
   const waiting = data.leads.filter(
     (lead) => isActive(lead) && lead.track === 'b2b' && lead.stage === 'wednesday_review',
@@ -251,22 +302,27 @@ function WednesdayKpi({ today }: { today: ISODate }) {
       tone="amber"
       label={schedule.dateISO === today ? 'جلسه هفتگی امروز' : 'جلسه هفتگی بعدی'}
       value={formatRelativeDay(schedule.dateISO, today)}
+      staggerIndex={3}
       badge={schedule.isRescheduled ? <StatusPill tone="amber">{MEETING_RESCHEDULED_BADGE}</StatusPill> : undefined}
-      hint={`${formatJalali(schedule.dateISO, 'full')} · ساعت ${toPersianDigits(schedule.time)} — ${schedule.location}`}
+      hint={
+        <span className="tabular-nums">
+          {`${formatJalali(schedule.dateISO, 'full')} · ساعت ${toPersianDigits(schedule.time)} — ${schedule.location}`}
+          {waiting > 0 && (
+            <span className="block text-ink-muted">
+              {toPersianDigits(`${waiting} شرکت منتظر بررسی`)}
+            </span>
+          )}
+        </span>
+      }
     >
-      {/* Opens صندوق شرکت‌ها, where these companies wait for the meeting. */}
       <button
         type="button"
-        onClick={() => openSalesTab('inbox')}
-        className={`inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium ring-1 ring-inset transition-colors ${
-          waiting > 0
-            ? 'bg-amber-50 text-amber-800 ring-amber-200 hover:bg-amber-100'
-            : 'bg-slate-50 text-slate-600 ring-slate-200 hover:bg-slate-100'
-        }`}
+        onClick={() => openWednesdaysTab('meeting')}
+        className="group inline-flex min-h-8 items-center gap-1.5 rounded-full border border-edge bg-subtle px-2.5 text-xs font-medium text-ink-secondary transition-[background-color,border-color,color] duration-150 hover:border-accent-border hover:bg-accent-soft hover:text-accent-text"
       >
-        <Building2 aria-hidden className="size-3" />
-        {toPersianDigits(`شرکت‌های منتظر بررسی: ${waiting}`)}
-        <ChevronLeft aria-hidden className="size-3" />
+        <Building2 aria-hidden className="size-3.5" />
+        ورود به دستور جلسه
+        <ChevronLeft aria-hidden className="studio-chevron size-3.5" />
       </button>
     </KpiCard>
   )
@@ -282,17 +338,59 @@ type StageMoveController = ReturnType<typeof useStageMove>
 type SiteActionsController = ReturnType<typeof useSiteTicketActions>
 type LeadMoveController = ReturnType<typeof useLeadMove>
 
-const CATEGORY_ICONS: Record<UrgentCategory, LucideIcon> = {
-  content: Clapperboard,
-  sales: Wallet,
-  website: Globe,
-  general: ListTodo,
+const CATEGORY_BADGE_TONES: Record<UrgentCategory, string> = {
+  content: 'border-tone-cobalt-border bg-tone-cobalt-bg text-tone-cobalt-text',
+  sales: 'border-tone-emerald-border bg-tone-emerald-bg text-tone-emerald-text',
+  website: 'border-tone-teal-border bg-tone-teal-bg text-tone-teal-text',
+  general: 'border-edge bg-subtle text-ink-secondary',
 }
 
-/** A record opened over the dashboard, looked up live on every render. */
+/** Lightweight custom pure-SVG task icons animated strictly on parent row hover (`.group:hover .task-icon-*`). */
+function AnimatedCategoryIcon({ category }: { category: UrgentCategory }) {
+  if (category === 'content') {
+    return (
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5 overflow-visible">
+        <rect x="2.2" y="6.8" width="11.6" height="6.8" rx="1.4" />
+        <g className="task-icon-clap">
+          <path d="M2.2 6.8 3.6 3.5l9.4-1.3-.9 3.6Z" />
+          <path d="M6.2 3.1l-.8 3M9.8 2.6l-.8 3" />
+        </g>
+      </svg>
+    )
+  }
+  if (category === 'sales') {
+    return (
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5 overflow-visible">
+        <g className="task-icon-card">
+          <path d="M4.2 5.4V4.1a1 1 0 0 1 1-1h5.6a1 1 0 0 1 1 1v1.3" />
+        </g>
+        <g className="task-icon-wallet">
+          <rect x="2.2" y="5.2" width="11.6" height="8.2" rx="1.6" />
+          <path d="M10.4 9.3h3.4" />
+          <circle cx="11.4" cy="9.3" r="0.6" fill="currentColor" stroke="none" />
+        </g>
+      </svg>
+    )
+  }
+  if (category === 'website') {
+    return (
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="task-icon-globe size-3.5">
+        <circle cx="8" cy="8" r="5.8" />
+        <ellipse cx="8" cy="8" rx="2.5" ry="5.8" />
+        <path d="M2.4 8h11.2" />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5">
+      <rect x="2.5" y="2.5" width="11" height="11" rx="2.2" />
+      <path d="M5.4 8.2 7.2 10l3.6-3.8" className="task-icon-check" />
+    </svg>
+  )
+}
+
 type OpenRecord = { type: 'content' | 'lead' | 'site'; id: string }
 
-/** The controllers of the rows: content (`useStageMove`), sales (`useLeadMove`), and site (`useSiteTicketActions`). */
 interface RowControllers {
   stageMove: StageMoveController
   siteActions: SiteActionsController
@@ -316,7 +414,6 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
   const titleId = useId()
   const [scope, setScope] = useState<FeedScope>('mine')
   const [openRecord, setOpenRecord] = useState<OpenRecord | null>(null)
-  // One controller per kind of row: its gate, one write and its undo.
   const controllers: RowControllers = {
     stageMove: useStageMove(),
     siteActions: useSiteTicketActions(),
@@ -357,31 +454,31 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
     }
   }
 
-  // Deleted meanwhile (another tab, an undo) or no longer the member's to see: the drawer closes for good, so
-  // a later restore never pops it open again. Reset while rendering, never in an effect.
   if (openRecord && !isOpenRecordLive(data, openRecord, { hasSalesAccess, canAccessSite })) setOpenRecord(null)
   const close = () => setOpenRecord(null)
 
   return (
-    <section aria-labelledby={titleId} className={`${CARD} lg:col-span-2`}>
+    <section
+      aria-labelledby={titleId}
+      style={{ animationDelay: `${4 * 65}ms` }}
+      className={`${CARD} animate-card-in overflow-hidden lg:col-span-2`}
+    >
       {controllers.stageMove.gateDialog}
       {controllers.siteActions.overlay}
       {controllers.leadMove.overlay}
       {openRecord?.type === 'content' && (
         <ContentDrawer state={{ mode: 'edit', contentId: openRecord.id }} onClose={close} />
       )}
-      {/* Checked here and again inside: the lead drawer never renders without full sales access. */}
       {openRecord?.type === 'lead' && hasSalesAccess && (
         <LeadDrawer state={{ mode: 'edit', leadId: openRecord.id }} onClose={close} />
       )}
-      {/* The same for پشتیبانی سایت: never drawn for a member who does not see the module. */}
       {openRecord?.type === 'site' && canAccessSite && <SiteSupportDrawer ticketId={openRecord.id} onClose={close} />}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge px-4 py-3.5 sm:px-5">
         <div>
-          <h2 id={titleId} className="text-sm font-semibold text-slate-900">
+          <h2 id={titleId} className="text-sm font-semibold text-ink">
             کارهای فوری و امروز
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-ink-muted tabular-nums">
             {toPersianDigits(`${total} مورد باز${overdue ? `، ${overdue} مورد گذشته از ددلاین` : ''}`)}
           </p>
         </div>
@@ -397,9 +494,16 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
       </div>
 
       {items.length > 0 ? (
-        <ul className="divide-y divide-slate-100">
-          {items.map((item) => (
-            <UrgentRow key={item.key} item={item} today={today} controllers={controllers} onOpen={setOpenRecord} />
+        <ul key={scope} className="divide-y divide-edge-subtle">
+          {items.map((item, index) => (
+            <UrgentRow
+              key={item.key}
+              item={item}
+              today={today}
+              staggerIndex={index < 6 ? index : undefined}
+              controllers={controllers}
+              onOpen={setOpenRecord}
+            />
           ))}
         </ul>
       ) : (
@@ -411,27 +515,27 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
       )}
 
       {upcomingTasks.length > 0 && (
-        <div className="border-t border-slate-200 bg-slate-50/40">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+        <div className="border-t border-edge bg-subtle/60">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-5">
             <div className="flex items-center gap-2">
-              <h3 className="text-xs font-semibold text-slate-800">کارهای آینده و مصوبات</h3>
+              <h3 className="text-xs font-semibold text-ink-secondary">کارهای آینده و مصوبات</h3>
               <StatusPill tone="indigo">{toPersianDigits(upcomingTasks.length)}</StatusPill>
             </div>
             <button
               type="button"
               onClick={() => openWednesdaysTab('meeting')}
-              className={buttonClass('ghost', 'sm')}
+              className={`group ${buttonClass('ghost', 'sm')}`}
             >
               باز کردن جلسه
-              <ChevronLeft aria-hidden className="size-3.5" />
+              <ChevronLeft aria-hidden className="studio-chevron size-3.5" />
             </button>
           </div>
-          <ul className="divide-y divide-slate-100 border-t border-slate-100">
+          <ul className="divide-y divide-edge-subtle border-t border-edge-subtle">
             {upcomingTasks.map((task) => {
               const badge = formatMeetingDateBadge(task.dueDate, today, meetingDateISO, false)
               const assignee = findUser(task.assigneeId)
               return (
-                <li key={`up-${task.id}`} className="flex items-start gap-3 px-4 py-2.5">
+                <li key={`up-${task.id}`} className="studio-row-hover flex items-start gap-3 px-4 py-2.5 sm:px-5">
                   <TaskCheckbox
                     isChecked={false}
                     label={task.title}
@@ -441,10 +545,10 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
                     className="-m-2.5 size-11"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm leading-6 font-medium break-words text-slate-900">{task.title}</p>
+                    <p className="text-sm leading-6 font-medium break-words text-ink">{task.title}</p>
                     {task.description && <TaskDescription text={task.description} />}
                     {badge && (
-                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <StatusPill tone={badge.tone}>{badge.label}</StatusPill>
                       </span>
                     )}
@@ -461,11 +565,11 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
         </div>
       )}
 
-      <div className="border-t border-slate-100 px-4 py-2.5">
-        <a href={CALENDAR_WEEK_HASH} className={buttonClass('ghost', 'sm')}>
+      <div className="border-t border-edge px-4 py-2.5 sm:px-5">
+        <a href={CALENDAR_WEEK_HASH} className={`group ${buttonClass('ghost', 'sm')}`}>
           <CalendarRange aria-hidden className="size-3.5" />
           مشاهده کل هفته در تقویم
-          <ChevronLeft aria-hidden className="size-3.5" />
+          <ChevronLeft aria-hidden className="studio-chevron size-3.5" />
         </a>
       </div>
     </section>
@@ -475,7 +579,9 @@ function UrgentListCard({ feed, user, today }: { feed: readonly UrgentItem[]; us
 function UrgentPills({ item, today }: { item: UrgentItem; today: ISODate }) {
   return (
     <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-      <StatusPill tone={URGENT_CATEGORY_TONES[item.category]}>{URGENT_CATEGORY_LABELS[item.category]}</StatusPill>
+      <StatusPill tone={URGENT_CATEGORY_TONES[item.category]} variant="ghost">
+        {URGENT_CATEGORY_LABELS[item.category]}
+      </StatusPill>
       {item.stage && <StatusPill tone={item.stage.tone}>{item.stage.label}</StatusPill>}
       {item.badge && <StatusPill tone={item.badge.tone}>{item.badge.label}</StatusPill>}
       <DeadlinePill date={item.dueDate} today={today} />
@@ -483,17 +589,12 @@ function UrgentPills({ item, today }: { item: UrgentItem; today: ISODate }) {
   )
 }
 
-/** What a row's button does: open the record over the dashboard, or start its next step through its gate. */
 interface RowAction {
   label: string
   isPrimary: boolean
   run: () => void
 }
 
-/**
- * The stage-aware button of a content or sales row. Someone else's record (on `همه تیم`) only opens, read-only,
- * as `مشاهده`; a step the member may not take never shows.
- */
 function useRowAction(
   item: UrgentItem,
   { stageMove, siteActions, leadMove }: RowControllers,
@@ -503,8 +604,6 @@ function useRowAction(
   const { canMutate, canManageSchedule, hasSalesAccess, canTransitionLead, canAccessSite } = usePermissions()
   const { target } = item
 
-  // پشتیبانی سایت: `شروع انجام` (stage 1), `تحویل کار` through the delivery gate (stage 2), `بررسی و تایید` in
-  // the drawer (stage 3, the project manager); `مشاهده` for anything the member may not take.
   if (target.kind === 'website') {
     const ticket = canAccessSite ? findLiveSiteTicket(data, target.ticketId) : null
     if (!ticket) return null
@@ -559,20 +658,16 @@ function useRowAction(
 
 const VIEW_LABEL = 'مشاهده'
 
-/**
- * One urgent item. Content and sales rows open the record right here (its drawer over the dashboard) and carry
- * their stage's next step as a button, site tickets too; Phase 0 rows open their tab; a general task is ticked
- * off right here (unless it is someone else's) and leaves the list, with an undo in its toast.
- * The member's emblem sits at the end of every row; the name shows on hover.
- */
 function UrgentRow({
   item,
   today,
+  staggerIndex,
   controllers,
   onOpen,
 }: {
   item: UrgentItem
   today: ISODate
+  staggerIndex?: number
   controllers: RowControllers
   onOpen: (record: OpenRecord) => void
 }) {
@@ -583,22 +678,26 @@ function UrgentRow({
   const assignee = findUser(item.assigneeId)
   const { target } = item
   const emblem = assignee && <UserAvatar user={assignee} size="sm" />
+  const rowMotion = staggerIndex !== undefined ? 'animate-card-in' : ''
+  const rowStyle: CSSProperties | undefined =
+    staggerIndex !== undefined ? { animationDelay: `${(2 + staggerIndex) * 65}ms` } : undefined
 
   if (target.kind !== 'task') {
-    const Icon = CATEGORY_ICONS[item.category]
     const open = () => {
       if (target.kind === 'content') onOpen({ type: 'content', id: target.contentId })
       else if (target.kind === 'lead') onOpen({ type: 'lead', id: target.leadId })
       else onOpen({ type: 'site', id: target.ticketId })
     }
     return (
-      <li className="flex items-start gap-2 px-4 py-3 transition-colors hover:bg-slate-50">
+      <li style={rowStyle} className={`studio-row-hover group ${rowMotion} flex items-start gap-2 px-4 py-3 sm:px-5`}>
         <button type="button" onClick={open} className="flex min-w-0 flex-1 items-start gap-3 text-start">
-          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-500">
-            <Icon aria-hidden className="size-3.5" />
+          <span
+            className={`studio-keycap mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border ${CATEGORY_BADGE_TONES[item.category]}`}
+          >
+            <AnimatedCategoryIcon category={item.category} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm leading-6 font-medium break-words text-slate-900">{item.title}</span>
+            <span className="block text-sm leading-6 font-medium break-words text-ink">{item.title}</span>
             <UrgentPills item={item} today={today} />
           </span>
         </button>
@@ -608,12 +707,12 @@ function UrgentRow({
               type="button"
               onClick={action.run}
               aria-label={`${action.label}: ${item.title}`}
-              className={buttonClass(action.isPrimary ? 'primary' : 'secondary', 'sm')}
+              className={`${buttonClass(action.isPrimary ? 'tonal' : 'secondary', 'sm')} min-w-[112px] justify-center`}
             >
               {action.label}
             </button>
           ) : (
-            <ChevronLeft aria-hidden className="size-4 text-slate-300" />
+            <ChevronLeft aria-hidden className="size-4 text-ink-muted" />
           )}
           {emblem}
         </span>
@@ -631,7 +730,6 @@ function UrgentRow({
       toast.success(`«${task.title}» انجام شد.`, {
         label: 'بازگردانی',
         onClick: async () => {
-          // Checked again when pressed: only a member who could tick it off may take it back.
           if (!ensureCanMutate(task.assigneeId)) return
           try {
             await update('tasks', task.id, { isDone: false, completedAt: null }, taskDoneNote({ ...task, isDone: true }))
@@ -646,21 +744,26 @@ function UrgentRow({
   }
 
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
-      <TaskCheckbox
-        isChecked={false}
-        label={item.title}
-        isLocked={isLocked}
-        ownerId={item.assigneeId}
-        onToggle={toggle}
-        className="-m-2.5 size-11"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm leading-6 font-medium break-words text-slate-900">{item.title}</p>
-        {item.description && <TaskDescription text={item.description} />}
-        <UrgentPills item={item} today={today} />
+    <li style={rowStyle} className={`studio-row-hover group ${rowMotion} flex items-start gap-2 px-4 py-3 sm:px-5`}>
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <span className="studio-keycap relative mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-edge bg-subtle text-ink-secondary">
+          <AnimatedCategoryIcon category="general" />
+          <TaskCheckbox
+            isChecked={false}
+            label={item.title}
+            isLocked={isLocked}
+            ownerId={item.assigneeId}
+            onToggle={toggle}
+            className="absolute -inset-2 size-11 opacity-0 focus-within:opacity-100"
+          />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm leading-6 font-medium break-words text-ink">{item.title}</p>
+          {item.description && <TaskDescription text={item.description} isCompact />}
+          <UrgentPills item={item} today={today} />
+        </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2">{emblem}</div>
+      <div className="flex shrink-0 items-center gap-2 self-center">{emblem}</div>
     </li>
   )
 }
@@ -683,22 +786,26 @@ function NextShootCard({ today }: { today: ISODate }) {
   const recorded = ready.filter((item) => item.shotRecorded).length
 
   return (
-    <section aria-labelledby={titleId} className={CARD}>
-      <div className="flex items-start gap-3 px-4 pt-4 pb-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 ring-inset">
-          <Clapperboard aria-hidden className="size-4.5" />
+    <section
+      aria-labelledby={titleId}
+      style={{ animationDelay: `${5 * 65}ms` }}
+      className="studio-kpi-card animate-card-in"
+    >
+      <div className="flex items-start gap-3 px-4 pt-4 pb-3.5 sm:px-5">
+        <span className="studio-keycap flex size-8.5 shrink-0 items-center justify-center rounded-lg border border-tone-cobalt-border bg-tone-cobalt-bg text-tone-cobalt-text">
+          <Clapperboard aria-hidden className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="text-sm font-semibold text-slate-900">
+          <h2 id={titleId} className="text-xs font-medium text-ink-muted">
             آفیش بعدی کارگاه
           </h2>
           {day?.date ? (
             <>
-              <p className="mt-1 text-base font-bold text-slate-900">{formatJalali(day.date, 'full')}</p>
-              {day.title.trim() && <p className="mt-0.5 truncate text-xs text-slate-500">{day.title}</p>}
+              <p className="mt-1 text-base font-semibold text-ink tabular-nums">{formatJalali(day.date, 'full')}</p>
+              {day.title.trim() && <p className="mt-0.5 truncate text-xs text-ink-secondary">{day.title}</p>}
             </>
           ) : (
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-ink-muted">
               {day ? 'تاریخ آفیش ثبت نشده است.' : 'روز آفیش بعدی هنوز ثبت نشده است.'}
             </p>
           )}
@@ -710,23 +817,66 @@ function NextShootCard({ today }: { today: ISODate }) {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
-        <p className="text-sm text-slate-600">
-          <span className="font-semibold text-slate-900 tabular-nums">{toPersianDigits(ready.length)}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-edge-subtle px-4 py-3.5 sm:px-5">
+        <p className="text-xs text-ink-secondary tabular-nums">
+          <span className="text-sm font-semibold text-ink">{toPersianDigits(ready.length)}</span>
           {` سناریو در «${REELS_STAGE_LABELS.ready_to_shoot}»`}
           {ready.length > 0 && (
-            <span className="text-xs text-slate-500">{toPersianDigits(` · ${recorded} ضبط شده`)}</span>
+            <span className="text-ink-muted">{toPersianDigits(` · ${recorded} ضبط شده`)}</span>
           )}
         </p>
         <button
           type="button"
           onClick={() => openContentTab('shooting')}
-          className={buttonClass('secondary', 'sm')}
+          className={`group ${buttonClass('secondary', 'sm')}`}
         >
           باز کردن چک‌لیست آفیش
-          <ChevronLeft aria-hidden className="size-3.5" />
+          <ChevronLeft aria-hidden className="studio-chevron size-3.5" />
         </button>
       </div>
+    </section>
+  )
+}
+
+/** Strictly role-safe team pulse computed solely from the already-filtered `feed` prop on Dashboard. */
+function TeamPulseCard({ feed }: { feed: readonly UrgentItem[] }) {
+  const titleId = useId()
+  return (
+    <section
+      aria-labelledby={titleId}
+      style={{ animationDelay: `${6 * 65}ms` }}
+      className={`${CARD} animate-card-in overflow-hidden`}
+    >
+      <header className="flex items-center justify-between gap-2 border-b border-edge-subtle px-4 py-3 sm:px-5">
+        <h2 id={titleId} className="text-xs font-semibold text-ink-secondary">
+          نبض امروز تیم
+        </h2>
+        <span className="text-[11px] text-ink-muted tabular-nums">
+          {toPersianDigits(`${feed.length} مورد باز`)}
+        </span>
+      </header>
+      <ul className="divide-y divide-edge-subtle">
+        {TEAM.map((member) => {
+          const memberItems = urgentItemsFor(feed, member.id)
+          const { total, overdue } = summarizeUrgent(memberItems)
+          return (
+            <li key={member.id} className="flex items-center gap-2.5 px-4 py-2.5 sm:px-5">
+              <UserAvatar user={member} size="sm" isDecorative />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+                {member.name}
+              </span>
+              <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums">
+                {overdue > 0 && (
+                  <StatusPill tone="rose">{toPersianDigits(`${overdue} معوقه`)}</StatusPill>
+                )}
+                <span className="rounded-full border border-edge bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
+                  {toPersianDigits(`${total} باز`)}
+                </span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

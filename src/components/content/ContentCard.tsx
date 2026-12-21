@@ -8,7 +8,7 @@ import { getPublishLinks, getQuickActions, safeHref, type QuickAction } from '..
 import { toPersianDigits } from '../../utils/format'
 import { DeadlinePill } from '../DeadlinePill'
 import { StatusPill } from '../StatusPill'
-import { buttonClass, CARD } from '../ui'
+import { buttonClass } from '../ui'
 import { UserAvatar } from '../UserAvatar'
 
 interface ContentCardProps {
@@ -35,16 +35,31 @@ export function ContentCard({ item, today, onOpen, onQuickAction }: ContentCardP
         ? canManageSchedule
         : canMutate(item.assigneeId),
   )
+  const deleteAction = actions.find((action) => action.kind === 'delete')
+  const flowActions = actions.filter((action) => action.kind !== 'delete')
   const isPublished = item.stage === 'published'
   const revisionNotes = item.track === 'reels' && item.stage === 'needs_revision' ? item.revisionNotes : ''
   const isManualHandoff = item.track === 'reels' && item.rawFileHandedOffManually === true
   const showStageDeadline = !isPublished && item.stageDeadline !== item.publishDate
 
   return (
-    <article className={`${CARD} relative p-3 focus-within:ring-2 focus-within:ring-indigo-500/30`}>
-      <PlatformBadges item={item} />
+    <article className="studio-card-hover group relative rounded-xl border border-edge bg-surface p-3 shadow-card focus-within:ring-2 focus-within:ring-accent-ring">
+      <div className="flex items-start justify-between gap-2">
+        <PlatformBadges item={item} />
+        {deleteAction && (
+          <button
+            type="button"
+            onClick={() => onQuickAction(item, deleteAction)}
+            aria-label={`حذف «${item.title}»`}
+            title="حذف"
+            className="quiet-action relative z-10 -me-1 -mt-1 flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-tone-crimson-bg hover:text-tone-crimson-text"
+          >
+            <Trash2 aria-hidden className="size-3.5" />
+          </button>
+        )}
+      </div>
 
-      <h4 className="mt-1 text-sm leading-6 font-semibold text-slate-900">
+      <h4 className="mt-1 text-sm leading-6 font-semibold text-ink">
         <button
           type="button"
           onClick={() => onOpen(item)}
@@ -55,7 +70,7 @@ export function ContentCard({ item, today, onOpen, onQuickAction }: ContentCardP
       </h4>
 
       {revisionNotes && (
-        <p className="mt-2 line-clamp-2 rounded-lg bg-rose-50 px-2 py-1.5 text-xs leading-5 text-rose-800">
+        <p className="mt-2 line-clamp-2 rounded-lg bg-tone-crimson-bg px-2 py-1.5 text-xs leading-5 text-tone-crimson-text">
           {revisionNotes}
         </p>
       )}
@@ -104,26 +119,22 @@ export function ContentCard({ item, today, onOpen, onQuickAction }: ContentCardP
 
       <div className="mt-3 flex items-center gap-2">
         {assignee && (
-          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-slate-600">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-ink-secondary">
             <UserAvatar user={assignee} size="sm" isDecorative />
             <span className="truncate">{assignee.name}</span>
           </span>
         )}
       </div>
 
-      {actions.length > 0 && (
-        <div className="relative z-10 mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-          {actions.map((action) => (
+      {flowActions.length > 0 && (
+        <div className="relative z-10 mt-3 flex flex-wrap gap-1.5 border-t border-edge-subtle pt-3">
+          {flowActions.map((action) => (
             <button
               key={action.label}
               type="button"
               onClick={() => onQuickAction(item, action)}
-              aria-label={action.kind === 'delete' ? `حذف «${item.title}»` : undefined}
-              className={`${buttonClass(quickActionVariant(action, actions.length), 'sm')} ${
-                action.kind === 'delete' ? 'shrink-0' : 'flex-1'
-              }`}
+              className={`${buttonClass(quickActionVariant(action, flowActions.length), 'sm')} flex-1`}
             >
-              {action.kind === 'delete' && <Trash2 aria-hidden className="size-3.5" />}
               {action.label}
             </button>
           ))}
@@ -133,10 +144,10 @@ export function ContentCard({ item, today, onOpen, onQuickAction }: ContentCardP
   )
 }
 
-function quickActionVariant(action: QuickAction, count: number): 'primary' | 'secondary' | 'danger' | 'ghost' {
+function quickActionVariant(action: QuickAction, count: number): 'tonal' | 'secondary' | 'danger' | 'ghost' {
   if (action.kind === 'delete') return 'ghost'
   if (action.kind === 'move' && action.target === 'needs_revision') return 'danger'
   // A step back (`بازگشت به ایده و متن`) never looks like the way forward.
   if (action.kind === 'move' && action.target === 'idea') return 'secondary'
-  return count > 1 ? 'primary' : 'secondary'
+  return count > 0 ? 'tonal' : 'secondary'
 }

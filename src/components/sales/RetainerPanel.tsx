@@ -12,18 +12,11 @@ import { ContractRateModal } from './ContractRateModal'
 import { SettlementPill } from './SalesPills'
 import { useSettlement } from './useSettlement'
 
-/**
- * One month's fixed fee. The amount is never typed: it is the contract schedule's amount for the month
- * (`resolveRetainerAmount`), shown locked. Only the project manager records the client's settlement, edits
- * the note and opens `تغییر نرخ قرارداد`; everyone else sees the same facts as plain pills, without a lock
- * message. A month outside the contract's active months owes nothing.
- */
 export function RetainerPanel({ line, currentMonth }: { line: RetainerLine; currentMonth: JalaliMonthKey }) {
   const { canSettle, canChangeRate } = usePermissions()
   const { setRetainerSettled, saveRetainerNote } = useSettlement()
   const id = useId()
   const [isRateOpen, setIsRateOpen] = useState(false)
-  // Keyed by the stored note: a save or an undo resets the field to what is stored.
   const [noteDraft, setNoteDraft] = useState<{ base: string; value: string }>({ base: line.note, value: line.note })
   const note = noteDraft.base === line.note ? noteDraft.value : line.note
   const monthLabel = formatJalaliMonthKey(line.month)
@@ -34,20 +27,20 @@ export function RetainerPanel({ line, currentMonth }: { line: RetainerLine; curr
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+    <div className="space-y-3.5 rounded-lg border border-edge bg-subtle/70 p-3.5">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold text-slate-800">
+        <h3 className="text-sm font-semibold text-ink">
           {RETAINER_LABEL} {monthLabel}
         </h3>
         {line.isBillable ? (
-          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 tabular-nums">
-            <Lock aria-hidden className="size-3.5 text-slate-400" />
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink tabular-nums">
+            <Lock aria-hidden className="size-3.5 text-ink-muted" />
             {formatToman(line.amount)}
           </span>
         ) : (
           <StatusPill tone="slate">خارج از دوره فعال قرارداد</StatusPill>
         )}
-        <span className="text-xs text-slate-500">طبق نرخ قرارداد</span>
+        <span className="text-xs text-ink-muted">طبق نرخ قرارداد</span>
         {canChangeRate && (
           <button
             type="button"
@@ -61,9 +54,9 @@ export function RetainerPanel({ line, currentMonth }: { line: RetainerLine; curr
       </div>
 
       {line.isBillable && (
-        <div className="flex flex-wrap items-start gap-3">
+        <div className="flex flex-wrap items-start gap-4">
           <div>
-            <p className="mb-1.5 text-xs font-medium text-slate-600">واریز حق‌الزحمه ثابت توسط کارفرما</p>
+            <p className="mb-1.5 text-xs font-medium text-ink-secondary">واریز حق‌الزحمه ثابت توسط کارفرما</p>
             {canSettle ? (
               <SegmentedControl
                 label="واریز حق‌الزحمه ثابت توسط کارفرما"
@@ -80,7 +73,7 @@ export function RetainerPanel({ line, currentMonth }: { line: RetainerLine; curr
           </div>
           {canSettle ? (
             <form onSubmit={handleNote} className="min-w-56 flex-1 sm:max-w-md">
-              <label htmlFor={`${id}-note`} className="mb-1.5 block text-xs font-medium text-slate-600">
+              <label htmlFor={`${id}-note`} className="mb-1.5 block text-xs font-medium text-ink-secondary">
                 یادداشت (اختیاری)
               </label>
               <div className="flex gap-2">
@@ -90,7 +83,7 @@ export function RetainerPanel({ line, currentMonth }: { line: RetainerLine; curr
                   onChange={(event) => setNoteDraft({ base: line.note, value: event.target.value })}
                   placeholder="اختیاری: تاریخ واریز، شماره پیگیری یا توضیح..."
                   autoComplete="off"
-                  className={`block min-h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 ${FIELD_FOCUS}`}
+                  className={`block min-h-10 w-full min-w-0 rounded-lg border border-edge bg-input px-3 text-sm text-ink placeholder:text-ink-muted hover:border-edge-strong sm:min-h-9 ${FIELD_FOCUS}`}
                 />
                 <button type="submit" disabled={note.trim() === line.note.trim()} className={buttonClass('secondary', 'sm')}>
                   ذخیره
@@ -99,8 +92,8 @@ export function RetainerPanel({ line, currentMonth }: { line: RetainerLine; curr
             </form>
           ) : (
             line.note.trim() && (
-              <p className="min-w-0 flex-1 text-xs leading-6 text-slate-600">
-                <span className="font-medium text-slate-700">یادداشت: </span>
+              <p className="min-w-0 flex-1 text-xs leading-6 text-ink-secondary">
+                <span className="font-medium text-ink">یادداشت: </span>
                 {line.note.trim()}
               </p>
             )
@@ -108,7 +101,6 @@ export function RetainerPanel({ line, currentMonth }: { line: RetainerLine; curr
         </div>
       )}
 
-      {/* Closed by a switch of member too: the dialog is only ever there for who may change the rate. */}
       {isRateOpen && canChangeRate && <ContractRateModal currentMonth={currentMonth} onClose={() => setIsRateOpen(false)} />}
     </div>
   )

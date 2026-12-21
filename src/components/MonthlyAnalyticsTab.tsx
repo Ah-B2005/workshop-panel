@@ -41,38 +41,50 @@ import { buttonClass, CARD, Field, INPUT, TEXTAREA } from './ui'
 const PLATFORMS = PLATFORM_ORDER
 
 /**
- * A metric name of this tab: English by a narrow, documented exception (`constants/analyticsLabels.ts`), kept
- * as an isolated left-to-right run so the Persian around it never reorders.
+ * Persian primary label paired with the documented English metric name (`constants/analyticsLabels.ts`)
+ * isolated as a quiet left-to-right subtitle so Persian never reorders.
  */
-function MetricLabel({ children }: { children: string }) {
-  return <bdi dir="ltr">{children}</bdi>
+function MetricLabel({ persian, english }: { persian: string; english: string }) {
+  return (
+    <span className="flex flex-col leading-tight">
+      <span>{persian}</span>
+      <span className="mt-0.5 text-[10px] font-normal text-ink-muted">
+        <bdi dir="ltr">{english}</bdi>
+      </span>
+    </span>
+  )
 }
 
-/** Each platform keeps one colour, so the three entry cards can be told apart at a glance. */
-const PLATFORM_ACCENTS: Record<ContentPlatform, { card: string; badge: string; dot: string }> = {
-  instagram: { card: 'border-t-rose-400', badge: 'bg-rose-50 text-rose-700 ring-rose-200', dot: 'bg-rose-500' },
-  telegram: { card: 'border-t-sky-400', badge: 'bg-sky-50 text-sky-700 ring-sky-200', dot: 'bg-sky-500' },
-  bale: { card: 'border-t-emerald-400', badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200', dot: 'bg-emerald-500' },
+/** Each platform keeps a refined restrained badge and share bar color without harsh neon top stripes. */
+const PLATFORM_ACCENTS: Record<ContentPlatform, { badge: string; dot: string; bar: string }> = {
+  instagram: { badge: 'bg-tone-crimson-bg text-tone-crimson-text ring-tone-crimson-border', dot: 'bg-tone-crimson-dot', bar: 'bg-tone-crimson-dot' },
+  telegram: { badge: 'bg-tone-sky-bg text-tone-sky-text ring-tone-sky-border', dot: 'bg-tone-sky-dot', bar: 'bg-tone-sky-dot' },
+  bale: { badge: 'bg-tone-emerald-bg text-tone-emerald-text ring-tone-emerald-border', dot: 'bg-tone-emerald-dot', bar: 'bg-tone-emerald-dot' },
 }
 
 type NumericField = 'views' | 'reach' | 'interactions' | 'followers' | 'inquiries'
 
-const NUMERIC_FIELDS: readonly { key: NumericField; label: (platform: ContentPlatform) => string }[] = [
-  { key: 'views', label: () => ANALYTICS_METRIC_LABELS.views },
-  { key: 'reach', label: () => ANALYTICS_METRIC_LABELS.reach },
-  { key: 'interactions', label: () => ANALYTICS_METRIC_LABELS.engagement },
+const NUMERIC_FIELDS: readonly {
+  key: NumericField
+  persian: (platform: ContentPlatform) => string
+  label: (platform: ContentPlatform) => string
+}[] = [
+  { key: 'views', persian: () => 'بازدید', label: () => ANALYTICS_METRIC_LABELS.views },
+  { key: 'reach', persian: () => 'دسترسی', label: () => ANALYTICS_METRIC_LABELS.reach },
+  { key: 'interactions', persian: () => 'تعامل', label: () => ANALYTICS_METRIC_LABELS.engagement },
   {
     key: 'followers',
     // At the end of the month: Instagram counts followers, a Telegram or Bale channel members.
+    persian: (platform) => (platform === 'instagram' ? 'دنبال‌کننده' : 'عضو کانال'),
     label: (platform) => (platform === 'instagram' ? ANALYTICS_METRIC_LABELS.followers : ANALYTICS_METRIC_LABELS.members),
   },
-  { key: 'inquiries', label: () => ANALYTICS_METRIC_LABELS.dmsAndOrders },
+  { key: 'inquiries', persian: () => 'دایرکت و سفارش', label: () => ANALYTICS_METRIC_LABELS.dmsAndOrders },
 ]
 
-const TOTAL_METRICS: readonly { key: NumericField; label: string; icon: LucideIcon; tone: KpiTone }[] = [
-  { key: 'views', label: ANALYTICS_METRIC_LABELS.totalViews, icon: Eye, tone: 'indigo' },
-  { key: 'reach', label: ANALYTICS_METRIC_LABELS.totalReach, icon: Radar, tone: 'sky' },
-  { key: 'interactions', label: ANALYTICS_METRIC_LABELS.totalEngagement, icon: Heart, tone: 'amber' },
+const TOTAL_METRICS: readonly { key: NumericField; persian: string; label: string; icon: LucideIcon; tone: KpiTone }[] = [
+  { key: 'views', persian: 'مجموع بازدید', label: ANALYTICS_METRIC_LABELS.totalViews, icon: Eye, tone: 'indigo' },
+  { key: 'reach', persian: 'مجموع دسترسی', label: ANALYTICS_METRIC_LABELS.totalReach, icon: Radar, tone: 'sky' },
+  { key: 'interactions', persian: 'مجموع تعامل', label: ANALYTICS_METRIC_LABELS.totalEngagement, icon: Heart, tone: 'amber' },
 ]
 
 type PlatformForm = Record<NumericField, string> & { topContentId: string; note: string }
@@ -129,16 +141,16 @@ export function MonthlyAnalyticsTab() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white p-1 shadow-xs">
+        <div className="flex items-center gap-1 rounded-xl border border-edge bg-surface p-1 shadow-xs">
           <button
             type="button"
             aria-label="ماه قبل"
             onClick={() => setMonth(previousMonth)}
-            className="flex size-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            className="flex size-10 items-center justify-center rounded-lg text-ink-muted hover:bg-hover hover:text-ink"
           >
             <ChevronRight aria-hidden className="size-4" />
           </button>
-          <p aria-live="polite" className="min-w-32 text-center text-sm font-semibold text-slate-900">
+          <p aria-live="polite" className="min-w-32 text-center text-sm font-semibold text-ink">
             {formatJalaliMonth(month)}
           </p>
           <button
@@ -146,7 +158,7 @@ export function MonthlyAnalyticsTab() {
             aria-label="ماه بعد"
             disabled={isLatest}
             onClick={() => setMonth(addJalaliMonths(month, 1))}
-            className="flex size-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent"
+            className="flex size-10 items-center justify-center rounded-lg text-ink-muted hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
           >
             <ChevronLeft aria-hidden className="size-4" />
           </button>
@@ -155,19 +167,22 @@ export function MonthlyAnalyticsTab() {
       </div>
 
       <section aria-label="خلاصه ماه" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {TOTAL_METRICS.map((metric) => (
+        {TOTAL_METRICS.map((metric, index) => (
           <MetricKpi
             key={metric.key}
             icon={metric.icon}
             tone={metric.tone}
-            label={<MetricLabel>{metric.label}</MetricLabel>}
+            staggerIndex={index}
+            label={<MetricLabel persian={metric.persian} english={metric.label} />}
             current={sum(records, metric.key)}
             previous={sum(previousRecords, metric.key)}
             hasPrevious={previousRecords.length > 0}
           />
         ))}
-        <FollowerGrowthKpi records={records} previousRecords={previousRecords} />
+        <FollowerGrowthKpi records={records} previousRecords={previousRecords} staggerIndex={3} />
       </section>
+
+      <PlatformShareBar records={records} />
 
       <AnalyticsForm key={jalaliMonthStartISO(month)} month={month} records={records} />
 
@@ -176,11 +191,53 @@ export function MonthlyAnalyticsTab() {
   )
 }
 
+function PlatformShareBar({ records }: { records: readonly MonthlyAnalytics[] }) {
+  const totalViews = sum(records, 'views')
+  if (totalViews <= 0) return null
+  const shares = PLATFORMS.map((platform) => {
+    const views = records.find((record) => record.platform === platform)?.views ?? 0
+    return { platform, views, pct: Math.round((views / totalViews) * 100) }
+  })
+  return (
+    <section aria-label="سهم پلتفرم‌ها از بازدید ماه" className={`${CARD} px-4 py-3.5 sm:px-5`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold text-ink-secondary">سهم پلتفرم‌ها از بازدید ماه</h3>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary tabular-nums">
+          {shares.map(({ platform, pct }) => (
+            <span key={platform} className="inline-flex items-center gap-1.5">
+              <span aria-hidden className={`size-2 rounded-full ${PLATFORM_ACCENTS[platform].dot}`} />
+              <span>{PLATFORM_LABELS[platform]}</span>
+              <span dir="ltr" className="font-semibold text-ink">{`${formatNumber(pct, 0)}%`}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="meter-track-layered mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full">
+        {shares.map(({ platform, views }) => {
+          const width = (views / totalViews) * 100
+          if (width <= 0) return null
+          return (
+            <span
+              key={platform}
+              style={{ width: `${width}%` }}
+              className={`h-full transition-[width] duration-500 motion-safe:animate-meter-fill ${PLATFORM_ACCENTS[platform].bar}`}
+            />
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 function DeltaPill({ current, previous }: { current: number; previous: number }) {
   const change = getPercentChange(current, previous)
   if (!change) return null
   const tone = change.direction === 'up' ? 'emerald' : change.direction === 'down' ? 'rose' : 'slate'
-  return <StatusPill tone={tone}>{change.text}</StatusPill>
+  return (
+    <StatusPill tone={tone}>
+      <span dir="ltr">{change.text}</span>
+    </StatusPill>
+  )
 }
 
 function MetricKpi({
@@ -190,6 +247,7 @@ function MetricKpi({
   current,
   previous,
   hasPrevious,
+  staggerIndex,
 }: {
   icon: LucideIcon
   tone: KpiTone
@@ -197,12 +255,14 @@ function MetricKpi({
   current: number
   previous: number
   hasPrevious: boolean
+  staggerIndex?: number
 }) {
   return (
     <KpiCard
       icon={icon}
       tone={tone}
       label={label}
+      staggerIndex={staggerIndex}
       value={formatNumber(current, 0)}
       badge={hasPrevious && <DeltaPill current={current} previous={previous} />}
       hint={hasPrevious ? `ماه قبل: ${formatNumber(previous, 0)}` : 'آماری برای ماه قبل ثبت نشده'}
@@ -213,9 +273,11 @@ function MetricKpi({
 function FollowerGrowthKpi({
   records,
   previousRecords,
+  staggerIndex,
 }: {
   records: readonly MonthlyAnalytics[]
   previousRecords: readonly MonthlyAnalytics[]
+  staggerIndex?: number
 }) {
   // Growth only counts platforms reported in both months, so a newly added platform is not "growth".
   const paired = records.filter((record) =>
@@ -230,7 +292,8 @@ function FollowerGrowthKpi({
     <KpiCard
       icon={UserPlus}
       tone="emerald"
-      label={<MetricLabel>{ANALYTICS_METRIC_LABELS.netGrowth}</MetricLabel>}
+      staggerIndex={staggerIndex}
+      label={<MetricLabel persian="رشد خالص" english={ANALYTICS_METRIC_LABELS.netGrowth} />}
       value={paired.length ? formatSignedNumber(growth) : '—'}
       hint={`مجموع فعلی: ${formatNumber(sum(records, 'followers'), 0)}`}
     />
@@ -390,24 +453,28 @@ function AnalyticsForm({ month, records }: { month: JalaliMonth; records: readon
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {PLATFORMS.map((platform) => (
-          <fieldset key={platform} className={`${CARD} min-w-0 border-t-2 p-4 ${PLATFORM_ACCENTS[platform].card}`}>
+        {PLATFORMS.map((platform, index) => (
+          <fieldset
+            key={platform}
+            style={{ animationDelay: `${index * 55}ms` }}
+            className="studio-card-hover min-w-0 rounded-xl border border-edge bg-surface p-4 shadow-card motion-safe:animate-card-in"
+          >
             <legend className="sr-only">{PLATFORM_LABELS[platform]}</legend>
             <h3
               aria-hidden
-              className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-semibold ring-1 ring-inset ${PLATFORM_ACCENTS[platform].badge}`}
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${PLATFORM_ACCENTS[platform].badge}`}
             >
               <span className={`size-1.5 rounded-full ${PLATFORM_ACCENTS[platform].dot}`} />
               {PLATFORM_LABELS[platform]}
             </h3>
             <div className="mt-3 grid grid-cols-2 gap-3">
-              {NUMERIC_FIELDS.map(({ key, label }) => {
+              {NUMERIC_FIELDS.map(({ key, persian, label }) => {
                 const fieldId = `${id}-${platform}-${key}`
                 const error = errors[`${platform}.${key}`]
                 return (
                   <Field
                     key={key}
-                    label={<MetricLabel>{label(platform)}</MetricLabel>}
+                    label={<MetricLabel persian={persian(platform)} english={label(platform)} />}
                     htmlFor={fieldId}
                     error={error}
                     className={key === 'inquiries' ? 'col-span-2' : ''}
@@ -426,12 +493,16 @@ function AnalyticsForm({ month, records }: { month: JalaliMonth; records: readon
                       }}
                       aria-invalid={Boolean(error)}
                       autoComplete="off"
-                      className={`${INPUT} text-end tabular-nums`}
+                      className={`${INPUT} border-edge bg-subtle/40 text-end text-base font-semibold tabular-nums hover:border-input-border-hover hover:bg-input focus:bg-input sm:text-base`}
                     />
                   </Field>
                 )
               })}
-              <Field label={<MetricLabel>{ANALYTICS_METRIC_LABELS.topContent}</MetricLabel>} htmlFor={`${id}-${platform}-top`} className="col-span-2">
+              <Field
+                label={<MetricLabel persian="محتوای برتر" english={ANALYTICS_METRIC_LABELS.topContent} />}
+                htmlFor={`${id}-${platform}-top`}
+                className="col-span-2"
+              >
                 <select
                   id={`${id}-${platform}-top`}
                   value={form[platform].topContentId}
@@ -448,7 +519,11 @@ function AnalyticsForm({ month, records }: { month: JalaliMonth; records: readon
                   )}
                 </select>
               </Field>
-              <Field label={<MetricLabel>{ANALYTICS_METRIC_LABELS.keyInsight}</MetricLabel>} htmlFor={`${id}-${platform}-note`} className="col-span-2">
+              <Field
+                label={<MetricLabel persian="نکته کلیدی" english={ANALYTICS_METRIC_LABELS.keyInsight} />}
+                htmlFor={`${id}-${platform}-note`}
+                className="col-span-2"
+              >
                 <textarea
                   id={`${id}-${platform}-note`}
                   rows={2}
@@ -462,7 +537,7 @@ function AnalyticsForm({ month, records }: { month: JalaliMonth; records: readon
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-ink-muted">
           عددها را با کیبورد فارسی یا انگلیسی وارد کنید؛ هر دو پذیرفته می‌شود.
         </p>
         <button type="submit" disabled={isSaving} className={buttonClass('primary')}>

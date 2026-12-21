@@ -34,16 +34,12 @@ import {
 
 interface JalaliDatePickerProps {
   label: string
-  /** ISO `YYYY-MM-DD`, or `null` when empty. */
   value: ISODate | null
   onChange: (value: ISODate | null) => void
-  /** Earliest and latest selectable days, inclusive. */
   min?: ISODate
   max?: ISODate
   placeholder?: string
-  /** Offers a button that empties the field. */
   isClearable?: boolean
-  /** Keeps the label for screen readers only. */
   isLabelHidden?: boolean
   disabled?: boolean
   error?: string
@@ -76,7 +72,7 @@ export function JalaliDatePicker({
     <div>
       <span
         id={`${id}-label`}
-        className={isLabelHidden ? 'sr-only' : 'mb-1.5 block text-sm font-medium text-slate-700'}
+        className={isLabelHidden ? 'sr-only' : 'mb-1.5 block text-xs font-medium text-ink-secondary'}
       >
         {label}
       </span>
@@ -89,21 +85,21 @@ export function JalaliDatePicker({
         aria-labelledby={`${id}-label ${id}-value`}
         aria-describedby={error ? `${id}-error` : undefined}
         onClick={() => setIsOpen((current) => !current)}
-        className={`flex min-h-11 w-full items-center gap-2 rounded-lg border bg-white px-3 text-start text-sm transition-[border-color,box-shadow] outline-none hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/25 focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 ${
-          error ? 'border-rose-400' : 'border-slate-200'
+        className={`flex min-h-11 w-full items-center gap-2 rounded-lg border bg-input px-3 text-start text-sm transition-[border-color,box-shadow,background-color] duration-150 outline-none hover:border-edge-strong focus:border-accent focus:ring-2 focus:ring-accent-ring focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-input-disabled disabled:text-ink-muted sm:min-h-10 ${
+          error ? 'border-tone-crimson-dot' : 'border-edge'
         }`}
       >
-        <Calendar aria-hidden className="size-4 shrink-0 text-slate-400" />
+        <Calendar aria-hidden className="size-4 shrink-0 text-ink-muted" />
         <span
           id={`${id}-value`}
-          className={`flex-1 truncate ${selected ? 'text-slate-900' : 'text-slate-400'}`}
+          className={`flex-1 truncate tabular-nums ${selected ? 'text-ink' : 'text-ink-muted'}`}
         >
           {selected ? formatJalali(selected, 'full') : placeholder}
         </span>
-        <ChevronDown aria-hidden className="size-4 shrink-0 text-slate-400" />
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-muted" />
       </button>
       {error && (
-        <p id={`${id}-error`} className="mt-1.5 text-xs text-rose-700">
+        <p id={`${id}-error`} className="mt-1.5 text-xs text-tone-crimson-text">
           {error}
         </p>
       )}
@@ -123,19 +119,14 @@ export function JalaliDatePicker({
   )
 }
 
-// ---------------------------------------------------------------------------
-// Calendar panel: a popover on larger screens, a bottom sheet on phones
-// ---------------------------------------------------------------------------
-
-/** Matches Tailwind's `sm` breakpoint, where the sheet becomes a popover. */
 const POPOVER_MIN_WIDTH = 640
 const VIEWPORT_MARGIN = 8
 const TRIGGER_GAP = 6
 
 const ICON_BUTTON =
-  'flex size-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 sm:size-9'
+  'flex size-11 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink sm:size-9'
 const FOOTER_BUTTON =
-  'min-h-11 rounded-lg px-3 text-sm font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent sm:min-h-9'
+  'min-h-11 rounded-lg px-3 text-xs font-medium transition-[background-color,color] duration-150 hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent sm:min-h-9'
 
 interface CalendarPanelProps {
   label: string
@@ -160,7 +151,6 @@ function getPopoverStyle(trigger: HTMLElement, panel: HTMLElement): CSSPropertie
     ? rect.top - TRIGGER_GAP - panel.offsetHeight
     : rect.bottom + TRIGGER_GAP
 
-  // The page is RTL, so the inline start is measured from the viewport's right edge.
   const inlineStart = Math.min(
     viewportWidth - rect.right,
     viewportWidth - panel.offsetWidth - VIEWPORT_MARGIN,
@@ -177,7 +167,6 @@ function toJalaliOrThrow(iso: ISODate) {
   return jalali
 }
 
-/** Same day number in another month, or that month's last day when it is shorter. */
 function moveToMonth(iso: ISODate, { jy, jm }: JalaliMonth): ISODate {
   const { jd } = toJalaliOrThrow(iso)
   return jalaliToISO(jy, jm, Math.min(jd, jalaliMonthLength(jy, jm))) ?? iso
@@ -202,7 +191,6 @@ function CalendarPanel({
 
   const isSelectable = (iso: ISODate) => (!min || iso >= min) && (!max || iso <= max)
 
-  // The day that keyboard focus sits on. The visible month always follows it.
   const [activeDay, setActiveDay] = useState<ISODate>(() => {
     if (selected) return selected
     if (min && today < min) return min
@@ -216,7 +204,6 @@ function CalendarPanel({
   const closeFromOutside = useEffectEvent((event: PointerEvent) => {
     const target = event.target
     if (!(target instanceof Node)) return
-    // The backdrop closes on click instead, so a tap never reaches the page underneath.
     const ownElements = [panelRef.current, triggerRef.current, backdropRef.current]
     if (!ownElements.some((element) => element?.contains(target))) onClose()
   })
@@ -227,7 +214,6 @@ function CalendarPanel({
     return () => document.removeEventListener('pointerdown', handlePointerDown)
   }, [])
 
-  // Runs again when the number of weeks or the view changes the panel's height.
   useLayoutEffect(() => {
     const updatePosition = () => {
       if (triggerRef.current && panelRef.current) {
@@ -256,7 +242,6 @@ function CalendarPanel({
 
   const handleGridKeyDown = (event: KeyboardEvent) => {
     const weekday = persianWeekdayIndex(activeDay)
-    // Days run from right to left, so the left arrow moves forward in time.
     const targets: Record<string, () => ISODate> = {
       ArrowLeft: () => addDaysISO(activeDay, 1),
       ArrowRight: () => addDaysISO(activeDay, -1),
@@ -286,18 +271,13 @@ function CalendarPanel({
 
   return createPortal(
     <>
-      {/*
-        On every screen size: dimmed under the phone sheet, clear beside the desktop popover. It takes the click
-        that closes the picker, and stops it there: React passes portal events up to the parent Modal or SlideOver,
-        whose own backdrop would otherwise close it too.
-      */}
       <div
         ref={backdropRef}
         onClick={(event) => {
           event.stopPropagation()
           onClose()
         }}
-        className="fixed inset-0 z-[54] bg-slate-900/30 sm:bg-transparent"
+        className="fixed inset-0 z-[54] bg-backdrop sm:bg-transparent"
       />
       <div
         ref={panelRef}
@@ -306,7 +286,7 @@ function CalendarPanel({
         aria-label={`تقویم شمسی: ${label}`}
         style={style}
         onClick={(event) => event.stopPropagation()}
-        className="fixed inset-x-0 bottom-0 z-[55] rounded-t-2xl border border-slate-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-lg motion-safe:animate-sheet-in sm:inset-x-auto sm:bottom-auto sm:w-76 sm:rounded-xl sm:pb-3 sm:motion-safe:animate-pop-in"
+        className="fixed inset-x-0 bottom-0 z-[55] rounded-t-xl border border-edge-strong bg-elevated p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-ink shadow-elevated motion-safe:animate-sheet-in sm:inset-x-auto sm:bottom-auto sm:w-76 sm:rounded-xl sm:pb-3 sm:motion-safe:animate-pop-in"
       >
         <div className="flex items-center justify-between gap-2">
           <button
@@ -321,14 +301,14 @@ function CalendarPanel({
             type="button"
             aria-label={view === 'days' ? 'انتخاب ماه و سال' : 'بازگشت به روزها'}
             onClick={() => setView(view === 'days' ? 'months' : 'days')}
-            className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-slate-900 hover:bg-slate-100 sm:min-h-9"
+            className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-ink hover:bg-hover sm:min-h-9"
           >
-            <span aria-live="polite">
+            <span aria-live="polite" className="tabular-nums">
               {view === 'days' ? formatJalaliMonth({ jy, jm }) : toPersianDigits(jy)}
             </span>
             <ChevronDown
               aria-hidden
-              className={`size-3.5 text-slate-400 ${view === 'months' ? 'rotate-180' : ''}`}
+              className={`size-3.5 text-ink-muted transition-transform duration-150 ${view === 'months' ? 'rotate-180' : ''}`}
             />
           </button>
           <button
@@ -350,7 +330,7 @@ function CalendarPanel({
                     key={shortName}
                     scope="col"
                     abbr={PERSIAN_WEEKDAYS[index]}
-                    className="h-8 text-center text-xs font-medium text-slate-400"
+                    className="h-8 text-center text-[11px] font-medium text-ink-muted"
                   >
                     {shortName}
                   </th>
@@ -377,7 +357,7 @@ function CalendarPanel({
                           aria-current={day.iso === today ? 'date' : undefined}
                           aria-disabled={!isSelectable(day.iso)}
                           onClick={() => isSelectable(day.iso) && onSelect(day.iso)}
-                          className={`flex h-10 w-full items-center justify-center rounded-lg text-sm tabular-nums sm:h-9 ${getDayStyle(
+                          className={`flex h-10 w-full items-center justify-center rounded-lg text-sm tabular-nums transition-[background-color,color] duration-150 sm:h-9 ${getDayStyle(
                             {
                               isSelected: day.iso === selected,
                               isToday: day.iso === today,
@@ -405,10 +385,10 @@ function CalendarPanel({
                 type="button"
                 aria-pressed={index + 1 === jm}
                 onClick={() => chooseMonth(index + 1)}
-                className={`min-h-12 rounded-lg text-sm ${
+                className={`min-h-12 rounded-lg text-sm transition-[background-color,color] duration-150 ${
                   index + 1 === jm
-                    ? 'bg-slate-900 font-semibold text-white'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-accent font-semibold text-accent-ink'
+                    : 'text-ink-secondary hover:bg-hover hover:text-ink'
                 }`}
               >
                 {monthName}
@@ -417,12 +397,12 @@ function CalendarPanel({
           </div>
         )}
 
-        <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2">
+        <div className="mt-2 flex items-center justify-between border-t border-edge-subtle pt-2">
           <button
             type="button"
             disabled={!isSelectable(today)}
             onClick={() => onSelect(today)}
-            className={`${FOOTER_BUTTON} text-sky-700`}
+            className={`${FOOTER_BUTTON} text-accent-text`}
           >
             امروز
           </button>
@@ -430,7 +410,7 @@ function CalendarPanel({
             <button
               type="button"
               onClick={() => onSelect(null)}
-              className={`${FOOTER_BUTTON} text-slate-500`}
+              className={`${FOOTER_BUTTON} text-ink-muted hover:text-ink`}
             >
               پاک کردن
             </button>
@@ -450,9 +430,9 @@ interface DayState {
 }
 
 function getDayStyle({ isSelected, isToday, isDisabled, isFriday }: DayState): string {
-  if (isSelected) return 'bg-slate-900 font-semibold text-white'
-  if (isDisabled) return 'cursor-not-allowed text-slate-300'
-  const textColor = isFriday ? 'text-rose-600' : 'text-slate-700'
-  const todayRing = isToday ? 'font-semibold ring-1 ring-sky-500 ring-inset' : ''
-  return `${textColor} ${todayRing} hover:bg-slate-100`
+  if (isSelected) return 'bg-accent font-semibold text-accent-ink shadow-card'
+  if (isDisabled) return 'cursor-not-allowed text-ink-muted/35'
+  const textColor = isFriday ? 'text-tone-crimson-text' : 'text-ink-secondary'
+  const todayRing = isToday ? 'font-semibold ring-1 ring-accent ring-inset text-ink' : ''
+  return `${textColor} ${todayRing} hover:bg-hover hover:text-ink`
 }

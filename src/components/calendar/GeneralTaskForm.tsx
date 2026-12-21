@@ -16,6 +16,12 @@ import { ReadOnlyBanner } from '../ReadOnlyBanner'
 import { buttonClass, ChipToggle, Field, INPUT, SegmentedControl, TEXTAREA } from '../ui'
 
 const AREAS: readonly TaskArea[] = ['general', 'content', 'sales', 'website']
+const AREA_DOTS: Record<TaskArea, string> = {
+  general: 'bg-tone-neutral-dot',
+  content: 'bg-accent',
+  sales: 'bg-tone-emerald-dot',
+  website: 'bg-tone-amber-dot',
+}
 const WEIGHTS: readonly TaskWeight[] = [1, 2, 3]
 const WEIGHT_OPTIONS = WEIGHTS.map((weight) => ({ value: String(weight), label: TASK_WEIGHT_LABELS[weight] }))
 
@@ -142,7 +148,7 @@ export function GeneralTaskForm({
           {errors.guard && (
             <p
               role="alert"
-              className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-600/20 ring-inset"
+              className="rounded-lg bg-tone-crimson-bg px-3 py-2 text-sm text-tone-crimson-text ring-1 ring-tone-crimson-border ring-inset"
             >
               {errors.guard}
             </p>
@@ -150,17 +156,18 @@ export function GeneralTaskForm({
 
           {hideAreaPicker ? (
             task?.area === 'website' ? (
-              <div className="flex items-center gap-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-sky-200 ring-inset">
+              <div className="flex items-center gap-2 rounded-lg bg-tone-sky-bg px-3 py-2 text-xs text-tone-sky-text ring-1 ring-tone-sky-border ring-inset">
                 <span className="font-semibold">تگ سایت</span>
                 <span>این کار قدیمی در حوزه سایت ثبت شده و به داوری قابل واگذاری نیست.</span>
               </div>
             ) : null
           ) : (
             <div role="group" aria-label="حوزه کار">
-              <p className="mb-1.5 text-sm font-medium text-slate-700">حوزه کار</p>
+              <p className="mb-1.5 text-sm font-medium text-ink-secondary">حوزه کار</p>
               <div className="flex flex-wrap gap-1.5">
                 {areas.map((option) => (
                   <ChipToggle key={option} isSelected={area === option} onClick={() => setArea(option)}>
+                    <span aria-hidden className={`size-2 shrink-0 rounded-full ${AREA_DOTS[option]}`} />
                     {TASK_AREA_LABELS[option]}
                   </ChipToggle>
                 ))}
@@ -188,7 +195,7 @@ export function GeneralTaskForm({
             />
             {!isReadOnly && (
               <div>
-                <p className="mb-1.5 text-sm font-medium text-slate-700">حجم کار</p>
+                <p className="mb-1.5 text-sm font-medium text-ink-secondary">حجم کار</p>
                 <SegmentedControl
                   label="حجم کار"
                   options={WEIGHT_OPTIONS}
@@ -202,7 +209,7 @@ export function GeneralTaskForm({
         </fieldset>
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+      <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
         {isReadOnly ? (
           <button type="button" onClick={onDone} className={buttonClass('secondary')} data-autofocus>
             بستن

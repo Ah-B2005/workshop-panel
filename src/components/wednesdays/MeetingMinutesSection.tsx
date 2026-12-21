@@ -37,13 +37,6 @@ interface MeetingMinutesSectionProps {
   onSaveNotes: () => void
 }
 
-/**
- * Step 6: Minutes & category-free action items (`صورت‌جلسه و مصوبات جلسه`).
- * - New action items take ONLY عنوان کار + مسئول + مهلت انجام and save as `area: 'general'`.
- * - Legacy tasks carrying `area: 'website'` show a read-only `تگ سایت` lock badge on edit.
- * - بیک‌محمدلو: writes notes and creates/edits/deletes/toggles any action item.
- * - داوری & جهانگیری: read-only notes & list (filtering out `سایت` tasks for داوری), toggle own tasks ONLY.
- */
 export function MeetingMinutesSection({
   date,
   meetingDateISO,
@@ -98,28 +91,29 @@ export function MeetingMinutesSection({
 
   return (
     <section aria-label="صورت‌جلسه و مصوبات جلسه" className="space-y-4">
-      <div className="flex items-center gap-2">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-700 ring-1 ring-indigo-100 ring-inset tabular-nums">
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-tone-cobalt-border bg-tone-cobalt-bg text-xs font-semibold text-tone-cobalt-text tabular-nums">
           ۶
         </span>
-        <h3 className="text-sm font-semibold text-slate-900">صورت‌جلسه و مصوبات جلسه</h3>
-        <span className="text-xs text-slate-500">(۲۵ دقیقه)</span>
+        <h3 className="text-sm font-semibold text-ink">صورت‌جلسه و مصوبات جلسه</h3>
+        <span className="text-xs text-ink-muted tabular-nums">(۲۵ دقیقه)</span>
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <div className={`${CARD} flex flex-col`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-            <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <NotebookPen aria-hidden className="size-4 text-indigo-600" />
+        <div className={`${CARD} flex flex-col overflow-hidden`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge px-4 py-3 sm:px-5">
+            <h4 className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <NotebookPen aria-hidden className="size-4 text-accent-text" />
               یادداشت و تصمیمات جلسه
             </h4>
             {canManage && isNotesDirty && <StatusPill tone="amber">تغییرات ذخیره نشده</StatusPill>}
           </div>
 
           {canManage ? (
-            <div className="flex flex-1 flex-col gap-3 p-4">
-              <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 ring-1 ring-amber-200/80 ring-inset">
-                <Info aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
+            <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
+              <p className="relative overflow-hidden rounded-lg border border-edge bg-subtle/60 px-3 py-2 ps-4 text-xs leading-5 text-ink-secondary">
+                <span aria-hidden className="absolute inset-y-1.5 start-0 w-[3px] rounded-full bg-tone-amber-dot" />
+                <Info aria-hidden className="me-1.5 inline-block size-3.5 align-[-3px] text-tone-amber-dot" />
                 {MEETING_NOTES_PRIVACY_HINT}
               </p>
               <label htmlFor={notesId} className="sr-only">
@@ -138,23 +132,23 @@ export function MeetingMinutesSection({
                   type="button"
                   disabled={!isNotesDirty || isSavingNotes}
                   onClick={onSaveNotes}
-                  className={buttonClass('primary', 'sm')}
+                  className={buttonClass('tonal', 'sm')}
                 >
                   ذخیره یادداشت جلسه
                 </button>
               </div>
             </div>
           ) : (
-            <p className="px-4 py-4 text-sm leading-7 whitespace-pre-line text-slate-700">
+            <p className="px-4 py-4 text-sm leading-7 whitespace-pre-line text-ink-secondary sm:px-5">
               {savedNotes.trim() || 'یادداشتی برای این جلسه ثبت نشده است.'}
             </p>
           )}
         </div>
 
-        <div className={CARD}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-            <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <ListChecks aria-hidden className="size-4 text-indigo-600" />
+        <div className={`${CARD} overflow-hidden`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge px-4 py-3 sm:px-5">
+            <h4 className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <ListChecks aria-hidden className="size-4 text-accent-text" />
               مصوبات و کارهای جلسه
             </h4>
             {visibleTasks.length > 0 && (
@@ -167,14 +161,14 @@ export function MeetingMinutesSection({
           {canManage && <NewMeetingTaskForm date={date} change={change} />}
 
           {visibleTasks.length > 0 ? (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-edge-subtle">
               {visibleTasks.map((task) => {
                 const canToggle = canToggleMeetingTask(task)
                 const badge = task.isDone
                   ? { label: `انجام: ${formatJalali(task.completedAt ?? task.updatedAt ?? task.dueDate, 'short')}`, tone: 'emerald' as const }
                   : formatMeetingDateBadge(task.dueDate, today, meetingDateISO, !isCurrent)
                 return (
-                  <li key={task.id} className="flex items-start gap-2 px-4 py-2.5">
+                  <li key={task.id} className="studio-row-hover flex items-start gap-2 px-4 py-2.5 sm:px-5">
                     <TaskCheckbox
                       shape="circle"
                       isChecked={task.isDone}
@@ -186,12 +180,12 @@ export function MeetingMinutesSection({
                     />
                     <div className="min-w-0 flex-1 pt-1.5">
                       <p
-                        className={`text-sm break-words ${task.isDone ? 'text-slate-400 line-through' : 'font-medium text-slate-800'}`}
+                        className={`text-sm break-words ${task.isDone ? 'text-ink-muted line-through' : 'font-medium text-ink'}`}
                       >
                         {task.title}
                       </p>
                       {task.description && <TaskDescription text={task.description} />}
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         {task.area === 'website' && (
                           <StatusPill tone="sky">تگ سایت</StatusPill>
                         )}
@@ -209,7 +203,7 @@ export function MeetingMinutesSection({
               })}
             </ul>
           ) : (
-            <p className="px-4 py-5 text-sm text-slate-500">
+            <p className="px-4 py-5 text-sm text-ink-muted sm:px-5">
               {isCurrent ? 'هنوز مصوبه‌ای برای این جلسه ثبت نشده است.' : 'مصوبه‌ای در این جلسه ثبت نشده است.'}
             </p>
           )}
@@ -268,10 +262,10 @@ function NewMeetingTaskForm({ date, change }: { date: ISODate; change: ChangeSes
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="grid grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3 sm:grid-cols-2"
+      className="grid grid-cols-1 gap-3 border-b border-edge-subtle bg-subtle/60 px-4 py-3.5 sm:grid-cols-2 sm:px-5"
     >
       <div className="sm:col-span-2">
-        <label htmlFor={`${id}-title`} className="mb-1.5 block text-sm font-medium text-slate-700">
+        <label htmlFor={`${id}-title`} className="mb-1.5 block text-xs font-medium text-ink-secondary">
           عنوان کار
         </label>
         <input
@@ -287,28 +281,32 @@ function NewMeetingTaskForm({ date, change }: { date: ISODate; change: ChangeSes
         />
       </div>
 
-      <MemberPicker
-        label="مسئول"
-        options={TEAM_IDS}
-        value={assigneeId}
-        onChange={(value) => value && setAssigneeId(value)}
-      />
-      <JalaliDatePicker
-        label="مهلت انجام"
-        value={dueDate}
-        onChange={(value) => {
-          setDueDate(value)
-          setError(null)
-        }}
-      />
+      <div className="sm:col-span-2">
+        <MemberPicker
+          label="مسئول"
+          options={TEAM_IDS}
+          value={assigneeId}
+          onChange={(value) => value && setAssigneeId(value)}
+        />
+      </div>
+      <div className="sm:col-span-2">
+        <JalaliDatePicker
+          label="مهلت انجام"
+          value={dueDate}
+          onChange={(value) => {
+            setDueDate(value)
+            setError(null)
+          }}
+        />
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
         {error ? (
-          <p role="alert" className="text-xs text-rose-700">
+          <p role="alert" className="text-xs text-tone-crimson-text">
             {error}
           </p>
         ) : (
-          <p className="text-xs text-slate-500">فوری در داشبورد مسئول و تقویم ددلاین‌ها دیده می‌شود.</p>
+          <p className="text-xs text-ink-muted">فوری در داشبورد مسئول و تقویم ددلاین‌ها دیده می‌شود.</p>
         )}
         <button type="submit" disabled={isSaving} className={buttonClass('primary', 'sm')}>
           <Plus aria-hidden className="size-3.5" />

@@ -61,9 +61,9 @@ export function ChannelGrowthCard({ sessionKey, isCurrent }: { sessionKey: ISODa
 
   return (
     <section aria-labelledby={titleId} className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-        <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <TrendingUp aria-hidden className="size-4 text-indigo-600" />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle px-4 py-3">
+        <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <TrendingUp aria-hidden className="size-4 text-accent-text" />
           {CHANNEL_GROWTH_TITLE}
         </h3>
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
@@ -82,16 +82,16 @@ export function ChannelGrowthCard({ sessionKey, isCurrent }: { sessionKey: ISODa
           {isCurrent && (
             <p
               role="note"
-              className="flex items-start gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm leading-6 text-sky-900 ring-1 ring-sky-200 ring-inset"
+              className="flex items-start gap-2 rounded-lg bg-tone-sky-bg px-3 py-2 text-sm leading-6 text-tone-sky-text ring-1 ring-tone-sky-border ring-inset"
             >
-              <Eye aria-hidden className="mt-1 size-4 shrink-0 text-sky-600" />
+              <Eye aria-hidden className="mt-1 size-4 shrink-0 text-tone-sky-dot" />
               {channelGrowthReadOnlyText()}
             </p>
           )}
           {row ? (
             <GrowthReadout row={row} />
           ) : (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-ink-muted">
               {isCurrent ? 'آمار این هفته هنوز ثبت نشده است.' : 'آماری برای این جلسه ثبت نشده است.'}
             </p>
           )}
@@ -108,10 +108,10 @@ function GrowthReadout({ row }: { row: GrowthRow }) {
     <div className="space-y-3">
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {GROWTH_PLATFORMS.map((platform) => (
-          <div key={platform} className="rounded-lg bg-slate-50 px-3 py-2.5 ring-1 ring-slate-200/80 ring-inset">
-            <dt className="text-xs text-slate-500">{CHANNEL_COUNT_LABELS[platform]}</dt>
+          <div key={platform} className="rounded-lg bg-subtle px-3 py-2.5 ring-1 ring-edge ring-inset">
+            <dt className="text-xs text-ink-muted">{CHANNEL_COUNT_LABELS[platform]}</dt>
             <dd className="mt-1 flex items-center gap-2">
-              <span className="text-lg font-bold text-slate-900 tabular-nums">
+              <span className="text-lg font-bold text-ink tabular-nums">
                 {formatChannelCount(snapshot.counts[platform])}
               </span>
               <GrowthDeltaPill delta={row.deltas[platform]} />
@@ -119,14 +119,14 @@ function GrowthReadout({ row }: { row: GrowthRow }) {
           </div>
         ))}
       </dl>
-      <p className="text-xs text-slate-500">{growthReferenceText(row.reference)}</p>
+      <p className="text-xs text-ink-muted">{growthReferenceText(row.reference)}</p>
       {snapshot.note.trim() && (
-        <p className="text-sm leading-7 whitespace-pre-line text-slate-700">
-          <span className="font-medium text-slate-900">{`${GROWTH_SESSION_NOTE_LABEL}: `}</span>
+        <p className="text-sm leading-7 whitespace-pre-line text-ink-secondary">
+          <span className="font-medium text-ink">{`${GROWTH_SESSION_NOTE_LABEL}: `}</span>
           {snapshot.note.trim()}
         </p>
       )}
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-ink-muted">
         {`ثبت: ${getUserName(snapshot.recordedBy)}، ${formatJalaliDateTime(snapshot.recordedAt, 'short')}`}
       </p>
     </div>
@@ -216,12 +216,12 @@ function SessionGrowthForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4 p-4">
       {isMerge && (
-        <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900 ring-1 ring-amber-200 ring-inset">
+        <p role="status" className="rounded-lg bg-tone-amber-bg px-3 py-2 text-sm leading-6 text-tone-amber-text ring-1 ring-tone-amber-border ring-inset">
           {`برای ${formatJalali(sessionKey, 'long')} یک آمار خارج از نوبت ثبت شده است؛ ذخیره، همان را به‌روز و به آمار این جلسه تبدیل می‌کند.`}
         </p>
       )}
       <ChannelCountFields inputs={inputs} errors={errors} deltas={preview.deltas} onChange={setCount} />
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-ink-muted">
         {growthReferenceText(preview.reference)}
         {sessionKey > today && `؛ آمار به تاریخ روز جلسه (${formatJalali(sessionKey, 'long')}) ثبت می‌شود.`}
       </p>
@@ -236,15 +236,15 @@ function SessionGrowthForm({
       </Field>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {errors.form ? (
-          <p role="alert" className="text-xs text-rose-700">
+          <p role="alert" className="text-xs text-tone-crimson-text">
             {errors.form}
           </p>
         ) : (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-muted">
             {isDirty && saved ? 'تغییرات ذخیره نشده' : 'عددها را با کیبورد فارسی یا انگلیسی وارد کنید.'}
           </p>
         )}
-        <button type="submit" disabled={isSaving} className={buttonClass('primary', 'sm')}>
+        <button type="submit" disabled={isSaving} className={buttonClass('tonal', 'sm')}>
           {saved ? 'به‌روزرسانی آمار این هفته' : 'ثبت آمار این هفته'}
         </button>
       </div>

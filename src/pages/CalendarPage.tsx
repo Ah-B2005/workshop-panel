@@ -65,16 +65,12 @@ export function CalendarPage() {
   const toast = useToast()
   const today = useToday()
   const [isTrashOpen, setIsTrashOpen] = useState(false)
-  // `مشاهده کل هفته در تقویم` (dashboard) opens `#/calendar?view=week`: read once, on arrival.
   const [view, setView] = useState<CalendarViewMode>(() =>
     isCalendarWeekHash(window.location.hash) ? 'week' : 'month',
   )
   const [month, setMonth] = useState<JalaliMonth>(() => monthOf(today))
   const [weekStart, setWeekStart] = useState<ISODate>(() => startOfPersianWeekISO(today))
   const [selectedDate, setSelectedDate] = useState<ISODate>(today)
-  // Filters picked by hand belong to the member who picked them. Another member signing in (here or in
-  // another tab) starts again from their own default, with no effect needed: the override simply no longer
-  // matches.
   const [filterOverride, setFilterOverride] = useState<{ userId: UserId; filters: CalendarFilters } | null>(null)
   const [drawerDate, setDrawerDate] = useState<ISODate | null>(null)
   const [taskModal, setTaskModal] = useState<GeneralTaskModalState | null>(null)
@@ -82,18 +78,13 @@ export function CalendarPage() {
   const filters =
     filterOverride?.userId === currentUser.id ? filterOverride.filters : defaultCalendarFiltersFor(currentUser)
   const range = useMemo(() => (view === 'month' ? monthRange(month) : weekRange(weekStart)), [view, month, weekStart])
-  // Lead follow-ups and reorders belong to the sales desk: a member without full sales access sees none. The
-  // tickets of پشتیبانی سایت exist only for the members who see that module.
   const events = useMemo(
     () => buildCalendarEvents(data, range, { includeSales: hasSalesAccess, includeSite: canAccessSite, today }),
     [data, range, hasSalesAccess, canAccessSite, today],
   )
-  // A category pill only for what the member has: no `فروش` without full sales access, no `سایت` without
-  // پشتیبانی سایت. A category left over in the filter falls back to `همه` while rendering.
   const categories = CALENDAR_CATEGORIES.filter(
     (category) => (category !== 'sales' || hasSalesAccess) && (category !== 'website' || canAccessSite),
   )
-  // The archive toggle exists only while tickets of `آرشیو سایت` fall in the period on screen.
   const hasArchivedSite = events.some((event) => event.isArchived)
   const activeFilters: CalendarFilters = {
     ...filters,
@@ -125,7 +116,6 @@ export function CalendarPage() {
     setSelectedDate(today)
   }
 
-  /** The other view opens on the selected day, or today when it is in the period on screen. */
   const changeView = (next: CalendarViewMode) => {
     if (next === view) return
     if (next === 'week') {
@@ -146,7 +136,6 @@ export function CalendarPage() {
       setSelectedDate(anchor)
     }
     setView(next)
-    // The view picked here wins over the link that opened the page; a reload keeps the plain address.
     if (isCalendarWeekHash(window.location.hash)) window.history.replaceState(null, '', CALENDAR_HASH)
   }
 
@@ -157,8 +146,6 @@ export function CalendarPage() {
   const addTask = (date: ISODate) => setTaskModal({ task: null, date })
   const editTask = (task: WeeklyTask) => setTaskModal({ task })
 
-  // General tasks are the only records created and deleted here, so their trash lives here too. A task tagged
-  // `سایت` stays out of it for a member who does not see پشتیبانی سایت, as it stays off the calendar.
   const deletedTasks = data.tasks
     .filter((task) => !isActive(task) && (task.area !== 'website' || canAccessSite))
     .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''))
@@ -180,24 +167,37 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-4">
-      <section aria-label="کنترل‌های تقویم" className={`${CARD} divide-y divide-slate-100`}>
-        {/* Row 1: period navigation, view and the new-task button. */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <button type="button" onClick={() => step(-1)} className={buttonClass('secondary', 'sm')}>
-              <ChevronRight aria-hidden className="size-4" />
-              <span className="sr-only sm:not-sr-only">{`${unit} قبل`}</span>
-            </button>
-            <h2 aria-live="polite" className="min-w-0 px-1.5 text-base font-bold text-slate-900 sm:text-lg">
+      <section aria-label="کنترل‌های تقویم" className={`${CARD} divide-y divide-edge-subtle`}>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <div className="inline-flex items-center divide-x divide-edge divide-x-reverse overflow-hidden rounded-lg border border-edge bg-surface shadow-card">
+              <button
+                type="button"
+                onClick={() => step(-1)}
+                className="inline-flex min-h-9 items-center gap-1 px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink sm:min-h-8"
+              >
+                <ChevronRight aria-hidden className="size-4" />
+                <span className="sr-only sm:not-sr-only">{`${unit} قبل`}</span>
+              </button>
+              <button
+                type="button"
+                onClick={goToday}
+                className="inline-flex min-h-9 items-center px-3 text-xs font-semibold text-ink transition-colors hover:bg-hover sm:min-h-8"
+              >
+                امروز
+              </button>
+              <button
+                type="button"
+                onClick={() => step(1)}
+                className="inline-flex min-h-9 items-center gap-1 px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-hover hover:text-ink sm:min-h-8"
+              >
+                <span className="sr-only sm:not-sr-only">{`${unit} بعد`}</span>
+                <ChevronLeft aria-hidden className="size-4" />
+              </button>
+            </div>
+            <h2 aria-live="polite" className="min-w-0 text-base font-semibold text-ink tabular-nums sm:text-lg">
               {title}
             </h2>
-            <button type="button" onClick={() => step(1)} className={buttonClass('secondary', 'sm')}>
-              <span className="sr-only sm:not-sr-only">{`${unit} بعد`}</span>
-              <ChevronLeft aria-hidden className="size-4" />
-            </button>
-            <button type="button" onClick={goToday} className={`${buttonClass('ghost', 'sm')} ms-1`}>
-              امروز
-            </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SegmentedControl label="نمای تقویم" options={VIEW_OPTIONS} value={view} onChange={changeView} />
@@ -213,9 +213,8 @@ export function CalendarPage() {
           </div>
         </div>
 
-        {/* Row 2: what to show. */}
-        <div className="flex flex-col gap-2.5 p-3 xl:flex-row xl:items-center xl:justify-between">
-          <div role="group" aria-label="دسته‌بندی" className={`-mx-3 px-3 xl:mx-0 xl:px-0 ${SCROLL_STRIP}`}>
+        <div className="flex flex-col gap-2 px-3 py-2.5 xl:flex-row xl:items-center xl:justify-between">
+          <div role="group" aria-label="دسته‌بندی" className={`-mx-3.5 px-3.5 xl:mx-0 xl:px-0 ${SCROLL_STRIP}`}>
             <FilterPill isSelected={activeFilters.category === 'all'} onClick={() => setFilter('category', 'all')}>
               همه
             </FilterPill>
@@ -248,19 +247,20 @@ export function CalendarPage() {
                     onClick={() => setFilter('assigneeId', user.id)}
                     hasEmblem
                   >
-                    <UserAvatar user={user} size="sm" tone={isSelected ? 'inverted' : 'default'} isDecorative />
+                    <UserAvatar user={user} size="sm" isDecorative />
                     {user.name}
                   </FilterPill>
                 )
               })}
             </div>
+            <span aria-hidden className="hidden h-5 w-px bg-edge sm:inline-block" />
             <FilterPill
               isSelected={activeFilters.isOverdueOnly}
               onClick={() => setFilter('isOverdueOnly', !activeFilters.isOverdueOnly)}
             >
               فقط معوقه‌ها
               {overdueCount > 0 && (
-                <span className="rounded-full bg-rose-600 px-1.5 text-[10px] leading-4 font-semibold text-white tabular-nums">
+                <span className="rounded-full border border-tone-crimson-border bg-tone-crimson-bg px-1.5 text-[10px] leading-4 font-semibold text-tone-crimson-text tabular-nums">
                   {toPersianDigits(overdueCount)}
                 </span>
               )}
@@ -270,10 +270,10 @@ export function CalendarPage() {
                 type="button"
                 aria-pressed={activeFilters.showArchivedWebsite}
                 onClick={() => setFilter('showArchivedWebsite', !activeFilters.showArchivedWebsite)}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs transition-colors sm:min-h-9 ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-[background-color,color,border-color] duration-150 sm:min-h-9 ${
                   activeFilters.showArchivedWebsite
-                    ? 'bg-slate-700 font-medium text-white'
-                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                    ? 'border-cta bg-cta text-cta-ink'
+                    : 'border-transparent text-ink-muted hover:bg-hover hover:text-ink'
                 }`}
               >
                 <Archive aria-hidden className="size-3.5" />
@@ -286,7 +286,7 @@ export function CalendarPage() {
 
       {isTrashOpen && (
         <section aria-label={`${GLOSSARY.trash}: کارهای عمومی`} className="space-y-2">
-          <p className="text-sm text-slate-600">کارهای عمومی حذف‌شده؛ با بازیابی، دوباره در تقویم و داشبورد دیده می‌شوند.</p>
+          <p className="text-sm text-ink-secondary">کارهای عمومی حذف‌شده؛ با بازیابی، دوباره در تقویم و داشبورد دیده می‌شوند.</p>
           <TrashList
             items={deletedTasks}
             isReadOnly={false}
@@ -297,7 +297,7 @@ export function CalendarPage() {
       )}
 
       {!isTrashOpen && visible.length === 0 && (
-        <p role="status" className="rounded-lg bg-white px-4 py-3 text-sm text-slate-500 ring-1 ring-slate-200">
+        <p role="status" className="rounded-lg border border-edge bg-surface px-4 py-3 text-sm text-ink-muted">
           {activeFilters.isOverdueOnly
             ? `در این ${unit} کار معوقه‌ای نیست.`
             : hasNarrowingFilter
@@ -354,7 +354,6 @@ function FilterPill({
   isSelected: boolean
   onClick: () => void
   dotClass?: string
-  /** Starts with a member emblem: a tighter start padding, as in the member picker. */
   hasEmblem?: boolean
   children: ReactNode
 }) {
@@ -363,17 +362,15 @@ function FilterPill({
       type="button"
       aria-pressed={isSelected}
       onClick={onClick}
-      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border text-xs font-medium whitespace-nowrap transition-colors sm:min-h-9 ${
+      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border text-xs whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] sm:min-h-9 ${
         hasEmblem ? 'ps-1 pe-3' : 'px-3'
       } ${
         isSelected
-          ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
-          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          ? 'border-accent-border bg-elevated font-semibold text-ink shadow-card'
+          : 'border-edge bg-surface font-medium text-ink-secondary hover:border-edge-strong hover:bg-subtle hover:text-ink'
       }`}
     >
-      {dotClass && (
-        <span aria-hidden className={`size-2 rounded-full ${dotClass} ${isSelected ? 'ring-1 ring-white/80' : ''}`} />
-      )}
+      {dotClass && <span aria-hidden className={`size-2 rounded-full ${dotClass}`} />}
       {children}
     </button>
   )

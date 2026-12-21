@@ -271,7 +271,7 @@ export function StageGateModal({ item, target, shootingDays, today, onCancel, on
                 />
               )}
               {isReserve && planChoice === 'choose' ? (
-                <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-xs leading-6 text-slate-600">
+                <p className="rounded-lg bg-subtle px-3 py-2.5 text-xs leading-6 text-ink-secondary">
                   بعد از تایید در «ذخیره‌ها» می‌ماند و تا «ارسال به صف انتشار» تاریخ و مسئول انتشار ندارد.
                 </p>
               ) : (
@@ -306,14 +306,14 @@ export function StageGateModal({ item, target, shootingDays, today, onCancel, on
 
           {spec.links.length > 0 && (
             <div className="space-y-4">
-              <p className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-sm leading-6 text-slate-700">
-                <Link aria-hidden className="mt-1 size-4 shrink-0 text-slate-400" />
+              <p className="flex items-start gap-2 rounded-lg bg-subtle px-3 py-2.5 text-sm leading-6 text-ink-secondary">
+                <Link aria-hidden className="mt-1 size-4 shrink-0 text-ink-muted" />
                 {isPublishing
                   ? `برای ثبت انتشار، لینک پست هر پلتفرم را وارد کنید.${hasOptionalStory ? ' لینک استوری اختیاری است.' : ''}`
                   : `برای رفتن به «${getStageLabel(item.track, spec.target)}»، این لینک‌ها لازم است.`}
               </p>
               {errors.links && (
-                <p role="alert" className="text-xs text-rose-700">
+                <p role="alert" className="text-xs text-tone-crimson-text">
                   {errors.links}
                 </p>
               )}
@@ -363,7 +363,7 @@ export function StageGateModal({ item, target, shootingDays, today, onCancel, on
             />
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
             انصراف
           </button>
@@ -378,17 +378,17 @@ export function StageGateModal({ item, target, shootingDays, today, onCancel, on
 
 function GateSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="m-0 min-w-0 space-y-3 rounded-xl border border-slate-200 p-3">
-      <legend className="px-1 text-sm font-semibold text-slate-800">{title}</legend>
+    <section aria-label={title} className="space-y-3 rounded-xl border border-edge bg-subtle/40 p-3.5">
+      <h3 className="border-b border-edge-subtle pb-2 text-sm font-semibold text-ink">{title}</h3>
       {children}
-    </fieldset>
+    </section>
   )
 }
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
   return (
-    <p role="alert" className="-mt-1 text-xs text-rose-700">
+    <p role="alert" className="-mt-1 text-xs text-tone-crimson-text">
       {message}
     </p>
   )
@@ -405,13 +405,13 @@ export function ManualHandoffCheckbox({
   disabled?: boolean
 }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-slate-700 has-[:disabled]:cursor-default">
+    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink-secondary has-[:disabled]:cursor-default">
       <input
         type="checkbox"
         checked={isChecked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
-        className="size-4 shrink-0 rounded border-slate-300 accent-indigo-600 outline-none focus:ring-2 focus:ring-indigo-500/25 focus:outline-none"
+        className="size-4 shrink-0 rounded border-edge-strong accent-accent outline-none focus:ring-2 focus:ring-accent-ring focus:outline-none"
       />
       {MANUAL_HANDOFF_LABEL}
     </label>

@@ -12,12 +12,6 @@ import { StatusPill } from '../StatusPill'
 import { buttonClass, CARD } from '../ui'
 import { useSettlement } from './useSettlement'
 
-/**
- * `معوقات و طلب‌های تسویه‌نشده کارفرما`: everything the client still owes from earlier months, whatever month the
- * statement shows: each unsettled fee of an active month (a month nobody opened included) and each unsettled
- * order commission, grouped by month. `ثبت تسویه` is the project manager's; the copied list is for everyone
- * who sees the ledger.
- */
 export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
   const { canSettle, hasSalesAccessNow } = usePermissions()
   const { setRetainerSettled, setOrderSettled } = useSettlement()
@@ -43,25 +37,28 @@ export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
     return (
       <section
         aria-label={ARREARS_TITLE}
-        className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900"
+        className="flex items-center gap-2.5 rounded-xl border border-tone-emerald-border bg-tone-emerald-bg px-4 py-3 text-sm text-tone-emerald-text"
       >
-        <CircleCheck aria-hidden className="size-4.5 shrink-0 text-emerald-600" />
+        <CircleCheck aria-hidden className="size-4.5 shrink-0 text-tone-emerald-dot" />
         همه مطالبات ماه‌های قبل تسویه شده است.
       </section>
     )
   }
 
   return (
-    <section aria-labelledby="arrears-title" className={`${CARD} border-amber-200`}>
-      <header className="flex flex-wrap items-center gap-3 border-b border-amber-100 bg-amber-50/60 px-4 py-3">
-        <AlarmClock aria-hidden className="size-4.5 shrink-0 text-amber-600" />
+    <section aria-labelledby="arrears-title" className={`${CARD} relative overflow-hidden`}>
+      <header className="relative flex flex-wrap items-center gap-3 border-b border-edge bg-subtle/60 px-4 py-3.5 sm:px-5">
+        <span aria-hidden className="absolute inset-y-2.5 start-0 w-[3px] rounded-full bg-tone-amber-dot" />
+        <span className="studio-keycap flex size-8 shrink-0 items-center justify-center rounded-lg border border-tone-amber-border bg-tone-amber-bg text-tone-amber-dot">
+          <AlarmClock aria-hidden className="size-4" />
+        </span>
         <div className="min-w-0 flex-1">
-          <h2 id="arrears-title" className="text-base font-semibold text-slate-900">
+          <h2 id="arrears-title" className="text-sm font-semibold text-ink sm:text-base">
             {ARREARS_TITLE}
           </h2>
-          <p className="mt-0.5 text-sm text-amber-900 tabular-nums">
+          <p className="mt-0.5 text-xs text-tone-amber-text tabular-nums sm:text-sm">
             {`جمع کل معوقات: ${formatToman(arrears.total)}`}
-            <span className="ms-2 text-xs text-amber-800">{toPersianDigits(`(${arrears.count} مورد)`)}</span>
+            <span className="ms-2 text-xs text-ink-muted">{toPersianDigits(`(${arrears.count} مورد)`)}</span>
           </p>
         </div>
         <button type="button" onClick={handleCopy} className={buttonClass('secondary', 'sm')}>
@@ -69,18 +66,22 @@ export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
           کپی لیست معوقات برای پیگیری
         </button>
       </header>
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-edge-subtle">
         {arrears.months.map((group) => (
-          <li key={group.month} className="px-4 py-3">
+          <li key={group.month} className="px-4 py-3 sm:px-5">
             <div className="mb-2 flex items-center gap-2">
               <StatusPill tone="amber">{formatJalaliMonthKey(group.month)}</StatusPill>
-              <span className="text-xs text-slate-500 tabular-nums">{formatToman(group.total)}</span>
+              <span className="text-xs text-ink-muted tabular-nums">{formatToman(group.total)}</span>
             </div>
-            <ul className="space-y-1.5">
+            <ul className="space-y-1">
               {group.rows.map((row) => (
-                <li key={row.key} className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="min-w-0 flex-1 break-words text-slate-800">{row.label}</span>
-                  <span className="font-semibold text-slate-900 tabular-nums">{formatToman(row.amount)}</span>
+                <li
+                  key={row.key}
+                  className="studio-row-hover flex flex-wrap items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm"
+                >
+                  <span className="min-w-0 break-words text-ink-secondary">{row.label}</span>
+                  <span aria-hidden className="hidden min-w-6 flex-1 border-b border-dashed border-edge-strong/60 sm:block" />
+                  <span className="font-semibold text-ink tabular-nums">{formatToman(row.amount)}</span>
                   {canSettle && (
                     <button
                       type="button"
@@ -88,7 +89,7 @@ export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
                       onClick={() => settle(row)}
                       className={buttonClass('secondary', 'sm')}
                     >
-                      <CircleCheck aria-hidden className="size-3.5 text-emerald-600" />
+                      <CircleCheck aria-hidden className="size-3.5 text-tone-emerald-dot" />
                       ثبت تسویه
                     </button>
                   )}

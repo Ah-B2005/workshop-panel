@@ -80,21 +80,21 @@ export function SiteHealthBar() {
 
   return (
     <section aria-label="وضعیت سایت" className={`${CARD} flex flex-wrap items-stretch gap-x-6 gap-y-3 p-3 sm:p-4`}>
-      <HealthItem icon={Globe} label={SITE_HEALTH_LABELS.siteUrl}>
+      <HealthItem icon={Globe} label={SITE_HEALTH_LABELS.siteUrl} hasDivider>
         {health?.siteUrl ? (
           <ExternalLinkChip url={health.siteUrl} label={displayHost(health.siteUrl)} />
         ) : (
-          <span className="text-xs text-slate-500">ثبت نشده</span>
+          <span className="text-xs text-ink-muted">ثبت نشده</span>
         )}
       </HealthItem>
-      <HealthItem icon={CalendarClock} label={SITE_HEALTH_LABELS.domainRenewal}>
+      <HealthItem icon={CalendarClock} label={SITE_HEALTH_LABELS.domainRenewal} hasDivider>
         <RenewalValue date={health?.domainRenewalDate} countdown={domain} />
       </HealthItem>
-      <HealthItem icon={ServerCog} label={SITE_HEALTH_LABELS.hostRenewal}>
+      <HealthItem icon={ServerCog} label={SITE_HEALTH_LABELS.hostRenewal} hasDivider>
         <RenewalValue date={health?.hostRenewalDate} countdown={host} />
       </HealthItem>
       <HealthItem icon={DatabaseBackup} label={SITE_HEALTH_LABELS.lastBackup}>
-        <span className="flex flex-wrap items-center gap-1.5 text-xs text-slate-700">
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink-secondary">
           {health?.lastBackupDate ? (
             <>
               {formatJalali(health.lastBackupDate, 'short')}
@@ -103,12 +103,12 @@ export function SiteHealthBar() {
               </StatusPill>
             </>
           ) : (
-            <span className="text-slate-500">ثبت نشده</span>
+            <span className="text-ink-muted">ثبت نشده</span>
           )}
         </span>
       </HealthItem>
       {canEditSiteHealth && (
-        <div className="ms-auto flex flex-wrap items-center gap-2">
+        <div className="ms-auto flex flex-wrap items-center gap-2 border-s border-edge-subtle ps-4">
           <button
             type="button"
             onClick={logBackup}
@@ -118,7 +118,11 @@ export function SiteHealthBar() {
             <DatabaseBackup aria-hidden className="size-3.5" />
             {SITE_HEALTH_LABELS.logBackup}
           </button>
-          <button type="button" onClick={() => setIsEditing(true)} className={buttonClass('ghost', 'sm')}>
+          <button
+            type="button"
+            onClick={() => setIsEditing(true)}
+            className={`${buttonClass('ghost', 'sm')} border border-edge`}
+          >
             <Pencil aria-hidden className="size-3.5" />
             {SITE_HEALTH_LABELS.edit}
           </button>
@@ -156,14 +160,26 @@ function displayHost(url: string): string {
   }
 }
 
-function HealthItem({ icon: Icon, label, children }: { icon: typeof Globe; label: string; children: ReactNode }) {
+function HealthItem({
+  icon: Icon,
+  label,
+  hasDivider = false,
+  children,
+}: {
+  icon: typeof Globe
+  label: string
+  hasDivider?: boolean
+  children: ReactNode
+}) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+    <div
+      className={`flex min-w-0 items-center gap-2.5 ${hasDivider ? 'md:border-e md:border-edge-subtle md:pe-6' : ''}`}
+    >
+      <span className="studio-keycap flex size-8 shrink-0 items-center justify-center rounded-lg border border-edge bg-subtle text-ink-muted">
         <Icon aria-hidden className="size-4" />
       </span>
       <div className="min-w-0">
-        <p className="text-xs text-slate-500">{label}</p>
+        <p className="text-xs text-ink-muted">{label}</p>
         <div className="min-h-6">{children}</div>
       </div>
     </div>
@@ -171,9 +187,9 @@ function HealthItem({ icon: Icon, label, children }: { icon: typeof Globe; label
 }
 
 function RenewalValue({ date, countdown }: { date: ISODate | undefined; countdown: RenewalCountdown }) {
-  if (countdown.tone === 'unset') return <span className="text-xs text-slate-500">ثبت نشده</span>
+  if (countdown.tone === 'unset') return <span className="text-xs text-ink-muted">ثبت نشده</span>
   return (
-    <span className="flex flex-wrap items-center gap-1.5 text-xs text-slate-700">
+    <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink-secondary">
       {date && formatJalali(date, 'short')}
       <StatusPill tone={RENEWAL_TONES[countdown.tone]}>{countdown.label}</StatusPill>
     </span>
@@ -262,9 +278,9 @@ function SiteHealthModal({
             isClearable
             error={errors.lastBackupDate}
           />
-          <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-6 text-amber-900">{WEBSITE_SECURITY_NOTICE}</p>
+          <p className="rounded-lg bg-tone-amber-bg px-3 py-2 text-xs leading-6 text-tone-amber-text">{WEBSITE_SECURITY_NOTICE}</p>
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <button type="button" onClick={onClose} className={buttonClass('ghost')}>
             انصراف
           </button>

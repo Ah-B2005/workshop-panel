@@ -4,46 +4,39 @@ import { toPersianDigits } from '../utils/format'
 
 /** Shared building blocks and class names, so every screen uses the same visual language. */
 
-/**
- * The one width for every screen: the sticky header and `<main>` in `Layout.tsx` both use it, and pages add
- * no `max-w-*` of their own, so titles line up with the cards below.
- * Anchored to the start edge, next to the sidebar: centering it with `mx-auto` split the spare width of a
- * wide monitor and left a gap between the sidebar and the page title.
- */
 export const PAGE_CONTAINER = 'w-full max-w-7xl px-4 sm:px-6 lg:px-8'
 
-export const CARD =
-  'rounded-xl border border-slate-200/90 bg-white shadow-xs transition-shadow hover:shadow-sm'
+export const CARD = 'studio-card'
 
-/**
- * One focus treatment for every field: the browser outline is switched off and replaced by a soft ring
- * plus a border tint, so focus never shows as a double border.
- */
 export const FIELD_FOCUS =
-  'outline-none focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500'
+  'outline-none focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-accent-ring focus:border-accent'
 
-const FIELD_BASE = `block w-full rounded-lg border bg-white text-slate-900 transition-[border-color,box-shadow] placeholder:text-slate-400 disabled:bg-slate-50 ${FIELD_FOCUS}`
-const FIELD_BORDER = 'border-slate-200 hover:border-slate-300'
+const FIELD_BASE = `block rounded-lg border bg-input text-ink transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-ink-muted disabled:bg-input-disabled disabled:text-ink-muted ${FIELD_FOCUS}`
+const FIELD_BORDER = 'border-input-border hover:border-input-border-hover'
 
-/** 16px on phones so iOS does not zoom into the field. */
-export const INPUT = `${FIELD_BASE} ${FIELD_BORDER} min-h-11 px-3 text-base sm:min-h-10 sm:text-sm`
+/** 16px on phones so iOS does not zoom into the field. `SELECT_AUTO` omits `w-full` so explicit widths always win. */
+export const SELECT_AUTO = `${FIELD_BASE} ${FIELD_BORDER} min-h-11 px-3 text-base sm:min-h-10 sm:text-sm`
+export const INPUT = `w-full ${FIELD_BASE} ${FIELD_BORDER} min-h-11 px-3 text-base sm:min-h-10 sm:text-sm`
 
-export const TEXTAREA = `${FIELD_BASE} ${FIELD_BORDER} px-3 py-2 text-base leading-7 sm:text-sm`
+export const TEXTAREA = `w-full ${FIELD_BASE} ${FIELD_BORDER} resize-none px-3 py-2 text-base leading-7 sm:text-sm`
 
-/** A textarea that must be filled in right now, e.g. the revision note. Same focus ring, in rose. */
 export const TEXTAREA_ATTENTION =
-  'block w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-base leading-7 text-slate-900 transition-[border-color,box-shadow] placeholder:text-slate-400 outline-none hover:border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 focus:outline-none focus-visible:outline-none sm:text-sm'
+  'block w-full rounded-lg border border-tone-crimson-border bg-input px-3 py-2 text-base leading-7 text-ink transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-ink-muted outline-none hover:border-tone-crimson-dot focus:border-tone-crimson-dot focus:ring-2 focus:ring-tone-crimson-border focus:outline-none focus-visible:outline-none sm:text-sm'
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'onDark'
+type ButtonVariant = 'primary' | 'tonal' | 'secondary' | 'ghost' | 'danger' | 'onDark'
 type ButtonSize = 'sm' | 'md'
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-indigo-600 text-white shadow-xs hover:bg-indigo-700',
+  primary: 'bg-cta text-cta-ink shadow-cta hover:bg-cta-hover',
+  tonal:
+    'border border-accent-border bg-accent-soft text-accent-text hover:border-cta hover:bg-cta hover:text-cta-ink hover:shadow-cta',
   secondary:
-    'border border-slate-200 bg-white text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900',
-  ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-  danger: 'border border-rose-200 bg-white text-rose-700 hover:bg-rose-50',
-  onDark: 'bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/15',
+    'border border-edge bg-surface text-ink-secondary shadow-card hover:border-edge-strong hover:bg-subtle hover:text-ink',
+  ghost: 'text-ink-secondary hover:bg-hover hover:text-ink',
+  danger:
+    'border border-tone-crimson-border bg-surface text-tone-crimson-text hover:bg-tone-crimson-bg',
+  onDark:
+    'border border-edge-strong bg-elevated text-ink shadow-card hover:bg-hover',
 }
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
@@ -52,7 +45,7 @@ const BUTTON_SIZES: Record<ButtonSize, string> = {
 }
 
 export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md'): string {
-  return `inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]}`
+  return `inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${BUTTON_SIZES[size]} ${BUTTON_VARIANTS[variant]}`
 }
 
 // ---------------------------------------------------------------------------
@@ -72,23 +65,22 @@ interface FieldProps {
 export function Field({ label, htmlFor, hint, error, isRequired, className = '', children }: FieldProps) {
   return (
     <div className={className}>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium text-slate-700">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-medium text-ink-secondary">
         {label}
-        {isRequired && <span className="ms-1 text-rose-600">*</span>}
+        {isRequired && <span className="ms-1 text-tone-crimson-text">*</span>}
       </label>
       {children}
       {error ? (
-        <p role="alert" className="mt-1.5 text-xs text-rose-700">
+        <p role="alert" className="mt-1.5 text-xs text-tone-crimson-text">
           {error}
         </p>
       ) : (
-        hint && <p className="mt-1.5 text-xs leading-5 text-slate-500">{hint}</p>
+        hint && <p className="mt-1.5 text-xs leading-5 text-ink-muted">{hint}</p>
       )}
     </div>
   )
 }
 
-/** Toggle chip for multi- or single-choice lists, e.g. platforms or sources. */
 export function ChipToggle({
   isSelected,
   onClick,
@@ -106,10 +98,10 @@ export function ChipToggle({
       disabled={disabled}
       aria-pressed={isSelected}
       onClick={onClick}
-      className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors disabled:cursor-not-allowed sm:min-h-9 ${
+      className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed sm:min-h-9 ${
         isSelected
-          ? 'border-indigo-600 bg-indigo-600 font-medium text-white shadow-xs'
-          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60 disabled:hover:bg-white'
+          ? 'border-accent-border bg-elevated font-semibold text-ink shadow-card'
+          : 'border-edge bg-surface text-ink-secondary hover:border-edge-strong hover:bg-subtle hover:text-ink disabled:opacity-60 disabled:hover:bg-surface'
       }`}
     >
       {children}
@@ -118,7 +110,7 @@ export function ChipToggle({
 }
 
 // ---------------------------------------------------------------------------
-// Segmented control and tabs
+// RTL-safe sliding SegmentedControl & TabList
 // ---------------------------------------------------------------------------
 
 export interface SegmentOption<T extends string> {
@@ -128,7 +120,10 @@ export interface SegmentOption<T extends string> {
   count?: number
 }
 
-/** Pick one of a few options. Each option is a pressed/unpressed button. */
+/**
+ * Recessed stone/graphite segmented track using equal-width CSS Grid columns in RTL so every option
+ * stays 100% centered and flush with zero `translateX` offset bugs.
+ */
 export function SegmentedControl<T extends string>({
   label,
   options,
@@ -146,7 +141,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={`${isFullWidth ? 'flex w-full' : 'inline-flex'} rounded-lg bg-slate-200/60 p-0.5`}
+      className={`${isFullWidth ? 'grid w-full auto-cols-fr grid-flow-col' : 'inline-grid auto-cols-max grid-flow-col'} items-stretch gap-0.5 rounded-lg border border-edge bg-recessed p-1`}
     >
       {options.map((option) => {
         const isSelected = option.value === value
@@ -157,20 +152,24 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={isSelected}
             onClick={() => onChange(option.value)}
-            className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-sm transition-colors disabled:cursor-not-allowed sm:min-h-9 ${
-              isFullWidth ? 'py-1.5 text-center leading-5' : 'whitespace-nowrap'
+            className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2.5 text-center text-xs transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.98] disabled:cursor-not-allowed sm:min-h-8 sm:px-3 sm:text-[13px] ${
+              isFullWidth ? 'py-1 leading-5' : 'whitespace-nowrap'
             } ${
               isSelected
-                ? 'bg-indigo-600 font-semibold text-white shadow-xs'
-                : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 disabled:opacity-60 disabled:hover:bg-transparent'
+                ? 'seg-thumb font-semibold text-ink'
+                : 'border-transparent font-medium text-ink-muted hover:text-ink-secondary disabled:opacity-60'
             }`}
           >
-            {Icon && <Icon aria-hidden className="size-4" />}
-            {option.label}
+            {Icon && (
+              <Icon aria-hidden className={`size-3.5 shrink-0 ${isSelected ? 'text-accent-text' : ''}`} />
+            )}
+            <span>{option.label}</span>
             {option.count !== undefined && (
               <span
-                className={`rounded-full px-1.5 text-xs tabular-nums ${
-                  isSelected ? 'bg-white/20 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                className={`rounded-full border px-1.5 text-[11px] leading-4 tabular-nums ${
+                  isSelected
+                    ? 'border-accent-border bg-accent-soft text-accent-text'
+                    : 'border-edge bg-surface/80 text-ink-muted'
                 }`}
               >
                 {toPersianDigits(option.count)}
@@ -224,14 +223,12 @@ export function TabList<T extends string>({
   }
 
   return (
-    // The baseline is an inset shadow, not a border, so the active underline can sit on top of it without
-    // a negative margin. Vertical overflow is hidden and the scrollbar is invisible: no stray ▲ ● ▼ on Windows.
     <div
       ref={listRef}
       role="tablist"
       aria-label={label}
       onKeyDown={handleKeyDown}
-      className="-mx-4 flex items-stretch gap-1 overflow-x-auto overflow-y-hidden px-4 shadow-[inset_0_-1px_0_var(--color-slate-200)] [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+      className="-mx-4 flex items-stretch gap-1 overflow-x-auto overflow-y-hidden px-4 shadow-[inset_0_-1px_0_var(--border-edge)] [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
     >
       {tabs.map((tab) => {
         const isSelected = tab.value === value
@@ -246,18 +243,24 @@ export function TabList<T extends string>({
             aria-controls={tabPanelId(idPrefix, tab.value)}
             tabIndex={isSelected ? 0 : -1}
             onClick={() => onChange(tab.value)}
-            className={`inline-flex min-h-12 shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors focus-visible:outline-offset-[-2px] ${
+            className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-sm whitespace-nowrap transition-[color,border-color] duration-180 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring focus-visible:ring-inset ${
               isSelected
-                ? 'border-indigo-600 font-semibold text-slate-900'
-                : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800'
+                ? 'border-accent font-semibold text-ink'
+                : 'border-transparent text-ink-muted hover:border-edge-strong hover:text-ink-secondary'
             }`}
           >
             {Icon && (
-              <Icon aria-hidden className={`size-4 ${isSelected ? 'text-indigo-600' : ''}`} />
+              <Icon aria-hidden className={`size-4 ${isSelected ? 'text-accent-text' : ''}`} />
             )}
             {tab.label}
             {tab.count !== undefined && (
-              <span className="rounded-full bg-slate-100 px-1.5 text-xs text-slate-600 tabular-nums">
+              <span
+                className={`rounded-full border px-1.5 text-[11px] leading-4 tabular-nums ${
+                  isSelected
+                    ? 'border-accent-border bg-accent-soft text-accent-text'
+                    : 'border-edge bg-subtle text-ink-muted'
+                }`}
+              >
                 {toPersianDigits(tab.count)}
               </span>
             )}
@@ -284,13 +287,17 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center px-4 py-10 text-center">
-      <span className="flex size-11 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+    <div className="relative flex flex-col items-center overflow-hidden px-4 py-12 text-center">
+      <div
+        aria-hidden
+        className="build-plate-grid pointer-events-none absolute inset-x-0 top-0 h-32 opacity-70 [mask-image:radial-gradient(ellipse_55%_75%_at_50%_40%,black,transparent)]"
+      />
+      <span className="studio-keycap relative flex size-12 items-center justify-center rounded-xl border border-edge-strong bg-surface text-ink-muted">
         <Icon aria-hidden className="size-5" />
       </span>
-      <p className="mt-3 text-sm font-semibold text-slate-800">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-xs leading-6 text-slate-500">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <p className="relative mt-3.5 text-sm font-semibold text-ink">{title}</p>
+      {description && <p className="relative mt-1 max-w-sm text-xs leading-6 text-ink-muted">{description}</p>}
+      {action && <div className="relative mt-4">{action}</div>}
     </div>
   )
 }

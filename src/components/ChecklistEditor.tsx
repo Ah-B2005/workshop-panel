@@ -28,7 +28,7 @@ export function ChecklistEditor({ label, items, onChange, emptyText }: Checklist
   return (
     <div>
       {items.length > 0 ? (
-        <ul aria-label={label} className="divide-y divide-slate-100">
+        <ul aria-label={label} className="divide-y divide-edge-subtle">
           {items.map((item) => (
             <li key={item.id} className="group flex items-center gap-2 py-1.5">
               <button
@@ -47,17 +47,17 @@ export function ChecklistEditor({ label, items, onChange, emptyText }: Checklist
                 className="flex size-10 shrink-0 items-center justify-center rounded-lg"
               >
                 <span
-                  className={`flex size-5 items-center justify-center rounded-md border ${
+                  className={`flex size-5 items-center justify-center rounded-md border transition-[background-color,border-color,color,transform] duration-150 ${
                     item.isDone
-                      ? 'border-emerald-600 bg-emerald-600 text-white'
-                      : 'border-slate-300 bg-white hover:border-indigo-500'
+                      ? 'border-check-border bg-check-bg text-check-ink motion-safe:animate-check-pop'
+                      : 'border-edge-strong bg-surface hover:border-accent'
                   }`}
                 >
-                  {item.isDone && <Check aria-hidden className="size-3.5" strokeWidth={3} />}
+                  {item.isDone && <Check aria-hidden className="size-3.5" strokeWidth={2.75} />}
                 </span>
               </button>
               <span
-                className={`min-w-0 flex-1 text-sm break-words ${item.isDone ? 'text-slate-400 line-through' : 'text-slate-800'}`}
+                className={`min-w-0 flex-1 text-sm break-words ${item.isDone ? 'text-ink-muted line-through' : 'text-ink'}`}
               >
                 {item.title}
               </span>
@@ -70,7 +70,7 @@ export function ChecklistEditor({ label, items, onChange, emptyText }: Checklist
                     `«${item.title}» حذف شد`,
                   )
                 }
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-rose-50 hover:text-rose-600"
+                className="flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-tone-crimson-bg hover:text-tone-crimson-text"
               >
                 <X aria-hidden className="size-4" />
               </button>
@@ -78,7 +78,7 @@ export function ChecklistEditor({ label, items, onChange, emptyText }: Checklist
           ))}
         </ul>
       ) : (
-        <p className="py-2 text-sm text-slate-400">{emptyText}</p>
+        <p className="py-2 text-sm text-ink-muted">{emptyText}</p>
       )}
 
       <form onSubmit={handleAdd} className="mt-2 flex gap-2">

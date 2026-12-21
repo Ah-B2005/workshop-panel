@@ -63,10 +63,10 @@ export const CALENDAR_CATEGORY_TONES: Record<CalendarCategory, PillTone> = {
 
 /** Small colored dot beside a category, in a filter pill or a mobile day cell. */
 export const CALENDAR_DOT_CLASSES: Record<CalendarCategory, string> = {
-  content: 'bg-indigo-500',
-  sales: 'bg-emerald-500',
-  website: 'bg-sky-500',
-  general: 'bg-amber-500',
+  content: 'bg-accent',
+  sales: 'bg-tone-emerald-dot',
+  website: 'bg-tone-sky-dot',
+  general: 'bg-tone-amber-dot',
 }
 
 export type CalendarEventKind =

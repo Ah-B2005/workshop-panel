@@ -66,7 +66,7 @@ export function SiteTicketCreateForm({ onDone, onCreated }: { onDone: () => void
       <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
         {siteSourceOptions.length > 1 && source && (
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-700">منبع</p>
+            <p className="mb-1.5 text-sm font-medium text-ink-secondary">منبع</p>
             <SegmentedControl
               label="منبع"
               isFullWidth
@@ -97,7 +97,7 @@ export function SiteTicketCreateForm({ onDone, onCreated }: { onDone: () => void
           />
         </Field>
         <div>
-          <p className="mb-1.5 text-sm font-medium text-slate-700">دسته</p>
+          <p className="mb-1.5 text-sm font-medium text-ink-secondary">دسته</p>
           <div role="group" aria-label="دسته" className="flex flex-wrap gap-1.5">
             {SITE_TICKET_CATEGORIES.map((category) => (
               <ChipToggle key={category} isSelected={draft.category === category} onClick={() => set('category', category)}>
@@ -107,7 +107,7 @@ export function SiteTicketCreateForm({ onDone, onCreated }: { onDone: () => void
           </div>
         </div>
         <div>
-          <p className="mb-1.5 text-sm font-medium text-slate-700">اولویت</p>
+          <p className="mb-1.5 text-sm font-medium text-ink-secondary">اولویت</p>
           <SegmentedControl
             label="اولویت"
             isFullWidth
@@ -116,7 +116,7 @@ export function SiteTicketCreateForm({ onDone, onCreated }: { onDone: () => void
             options={SITE_TICKET_PRIORITIES.map((value) => ({ value, label: SITE_TICKET_PRIORITY_LABELS[value] }))}
           />
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-4">
           <MemberPicker
             label="مسئول انجام"
             options={SITE_EXECUTOR_IDS}
@@ -133,9 +133,12 @@ export function SiteTicketCreateForm({ onDone, onCreated }: { onDone: () => void
             error={errors.dueDate}
           />
         </div>
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-6 text-amber-900">{WEBSITE_SECURITY_NOTICE}</p>
+        <p className="relative overflow-hidden rounded-lg border border-edge bg-subtle/60 px-3 py-2 ps-4 text-xs leading-6 text-ink-secondary">
+          <span aria-hidden className="absolute inset-y-1.5 start-0 w-[3px] rounded-full bg-tone-amber-dot" />
+          {WEBSITE_SECURITY_NOTICE}
+        </p>
       </div>
-      <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+      <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
         <button type="button" onClick={onDone} className={buttonClass('ghost')}>
           انصراف
         </button>

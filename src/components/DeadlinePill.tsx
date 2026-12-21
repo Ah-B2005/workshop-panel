@@ -27,7 +27,7 @@ export function DeadlinePill({
   const Icon = isLate ? CalendarX : CalendarClock
 
   return (
-    <StatusPill tone={isLate ? 'rose' : isSoon ? 'amber' : 'slate'}>
+    <StatusPill tone={isLate ? 'rose' : isSoon ? 'amber' : 'slate'} isPulsing={isLate}>
       <Icon aria-hidden className="size-3" />
       {prefix && `${prefix}: `}
       {when}

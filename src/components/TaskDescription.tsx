@@ -1,21 +1,18 @@
 import { useId, useState } from 'react'
 import { isLongDescription } from '../utils/tasks'
 
-/**
- * A general task's description under its title (week view, day drawer, dashboard, Wednesday lists; never a
- * month cell). A long one is cut to two lines with `نمایش بیشتر`. The toggle never reaches the row it sits
- * in, so it can live inside a clickable row without opening or ticking anything.
- */
-export function TaskDescription({ text }: { text: string }) {
+export function TaskDescription({ text, isCompact = false }: { text: string; isCompact?: boolean }) {
   const id = useId()
   const [isOpen, setIsOpen] = useState(false)
-  const isLong = isLongDescription(text)
+  const isLong = isLongDescription(text) || (isCompact && text.trim().length > 68)
 
   return (
     <div className="mt-0.5">
       <p
         id={id}
-        className={`text-xs leading-5 break-words whitespace-pre-line text-slate-500 ${isLong && !isOpen ? 'line-clamp-2' : ''}`}
+        className={`text-xs leading-5 break-words whitespace-pre-line text-ink-muted ${
+          isLong && !isOpen ? (isCompact ? 'line-clamp-1' : 'line-clamp-2') : ''
+        }`}
       >
         {text}
       </p>
@@ -28,7 +25,7 @@ export function TaskDescription({ text }: { text: string }) {
             event.stopPropagation()
             setIsOpen((current) => !current)
           }}
-          className="inline-flex min-h-8 items-center rounded text-xs font-medium text-indigo-600 hover:text-indigo-800"
+          className="inline-flex min-h-8 items-center rounded text-xs font-medium text-accent-text hover:underline"
         >
           {isOpen ? 'بستن' : 'نمایش بیشتر'}
         </button>

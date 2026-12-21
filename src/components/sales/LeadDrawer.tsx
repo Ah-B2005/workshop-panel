@@ -431,25 +431,25 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
           {lead && lostInfo && (
             <section
               aria-labelledby={`${id}-lost`}
-              className="space-y-2 rounded-xl border border-rose-200 bg-rose-50/50 p-4"
+              className="space-y-2 rounded-xl border border-tone-crimson-border bg-tone-crimson-bg p-4"
             >
-              <h3 id={`${id}-lost`} className="flex items-center gap-2 text-sm font-semibold text-rose-900">
-                <Archive aria-hidden className="size-4 text-rose-500" />
+              <h3 id={`${id}-lost`} className="flex items-center gap-2 text-sm font-semibold text-tone-crimson-text">
+                <Archive aria-hidden className="size-4 text-tone-crimson-dot" />
                 {LOST_ARCHIVE_LABEL}
               </h3>
               <div className="flex flex-wrap items-center gap-1.5">
                 <LostReasonPill reason={lostInfo.reason} />
-                {lostInfo.lostAt && <span className="text-xs text-slate-600">{formatJalali(lostInfo.lostAt, 'long')}</span>}
+                {lostInfo.lostAt && <span className="text-xs text-ink-secondary">{formatJalali(lostInfo.lostAt, 'long')}</span>}
                 {lostInfo.isRejectedCompany ? (
-                  <span className="text-xs text-slate-600">{`رد شده در ${SALES_TAB_LABELS.inbox}`}</span>
+                  <span className="text-xs text-ink-secondary">{`رد شده در ${SALES_TAB_LABELS.inbox}`}</span>
                 ) : (
                   lostInfo.fromStage &&
                   isSalesStage(lostInfo.fromStage) && (
-                    <span className="text-xs text-slate-600">{`از «${SALES_STAGE_STEP_LABELS[lostInfo.fromStage]}»`}</span>
+                    <span className="text-xs text-ink-secondary">{`از «${SALES_STAGE_STEP_LABELS[lostInfo.fromStage]}»`}</span>
                   )
                 )}
               </div>
-              {lostInfo.note && <p className="text-sm leading-6 break-words text-rose-950">{lostInfo.note}</p>}
+              {lostInfo.note && <p className="text-sm leading-6 break-words text-tone-crimson-text">{lostInfo.note}</p>}
               {lostRestore.canRestore(lead, lostInfo) && (
                 <button
                   type="button"
@@ -468,31 +468,31 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
           {hasPriorContext && lead && (
             <section
               aria-labelledby={`${id}-prior-context`}
-              className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4"
+              className="space-y-2 rounded-xl border border-tone-amber-border bg-tone-amber-bg p-4"
             >
-              <h3 id={`${id}-prior-context`} className="flex items-center gap-2 text-sm font-semibold text-amber-900">
-                <Info aria-hidden className="size-4 text-amber-600" />
+              <h3 id={`${id}-prior-context`} className="flex items-center gap-2 text-sm font-semibold text-tone-amber-text">
+                <Info aria-hidden className="size-4 text-tone-amber-dot" />
                 سابقه کارگاه و استعلام قبلی
                 <ReQuoteBadge count={lead.reQuoteCount} />
               </h3>
               {lead.missingInfoNote?.trim() && (
-                <p className="text-sm leading-6 break-words text-amber-950">
+                <p className="text-sm leading-6 break-words text-tone-amber-text">
                   <span className="font-medium">{SALES_MISSING_INFO_LABEL}:</span> {lead.missingInfoNote.trim()}
                 </p>
               )}
               {lead.workshopSummary?.trim() && (
-                <p className="text-xs leading-5 break-words text-slate-700">
+                <p className="text-xs leading-5 break-words text-ink-secondary">
                   <span className="font-medium">{SALES_WORKSHOP_SUMMARY_LABEL}:</span> {lead.workshopSummary.trim()}
                 </p>
               )}
               {lead.estimatedValue !== null && (
-                <p className="text-xs leading-5 text-slate-700 tabular-nums">
+                <p className="text-xs leading-5 text-ink-secondary tabular-nums">
                   <span className="font-medium">قیمت قبلی (مرجع):</span> {formatToman(lead.estimatedValue)} ·{' '}
                   {PRINT_CATEGORY_RATE_LABELS[lead.printCategory === 'metal' ? 'metal' : 'standard']}
                 </p>
               )}
               {lead.quoteNote?.trim() && (
-                <p className="text-xs leading-5 break-words text-slate-700">
+                <p className="text-xs leading-5 break-words text-ink-secondary">
                   <span className="font-medium">{SALES_QUOTE_NOTE_LABEL}:</span> {lead.quoteNote.trim()}
                 </p>
               )}
@@ -502,18 +502,18 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
           {isStage2 && lead && (lead.workshopSummary?.trim() || lead.reQuoteReason?.trim()) && (
             <section
               aria-labelledby={`${id}-workshop-context`}
-              className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4"
+              className="space-y-2 rounded-xl border border-tone-amber-border bg-tone-amber-bg p-4"
             >
-              <h3 id={`${id}-workshop-context`} className="flex items-center gap-2 text-sm font-semibold text-amber-900">
-                <Factory aria-hidden className="size-4 text-amber-600" />
+              <h3 id={`${id}-workshop-context`} className="flex items-center gap-2 text-sm font-semibold text-tone-amber-text">
+                <Factory aria-hidden className="size-4 text-tone-amber-dot" />
                 اطلاعات ارسالی به کارگاه
                 <ReQuoteBadge count={lead.reQuoteCount} />
               </h3>
               {lead.workshopSummary?.trim() && (
-                <p className="text-sm leading-6 break-words text-slate-800">{lead.workshopSummary.trim()}</p>
+                <p className="text-sm leading-6 break-words text-ink">{lead.workshopSummary.trim()}</p>
               )}
               {lead.reQuoteReason?.trim() && (
-                <p className="text-xs leading-5 break-words text-amber-950">
+                <p className="text-xs leading-5 break-words text-tone-amber-text">
                   <span className="font-medium">{SALES_REQUOTE_REASON_LABEL}:</span> {lead.reQuoteReason.trim()}
                 </p>
               )}
@@ -524,7 +524,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
           <fieldset disabled={isReadOnly} className="m-0 min-w-0 space-y-5 border-0 p-0">
             {!isEdit && (
               <div>
-                <p className="mb-1.5 text-sm font-medium text-slate-700">نوع</p>
+                <p className="mb-1.5 text-sm font-medium text-ink-secondary">نوع</p>
                 <SegmentedControl
                   label="نوع"
                   isFullWidth
@@ -614,8 +614,8 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
             </Field>
 
             <div>
-              <p className="mb-1.5 text-sm font-medium text-slate-700">
-                منبع فروش<span className="ms-1 text-rose-600">*</span>
+              <p className="mb-1.5 text-sm font-medium text-ink-secondary">
+                منبع فروش<span className="ms-1 text-tone-crimson-text">*</span>
               </p>
               <div role="group" aria-label="منبع فروش" className="flex flex-wrap gap-1.5">
                 {SOURCES.map((source) => (
@@ -625,7 +625,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
                 ))}
               </div>
               {errors.source && (
-                <p role="alert" className="mt-1.5 text-xs text-rose-700">
+                <p role="alert" className="mt-1.5 text-xs text-tone-crimson-text">
                   {errors.source}
                 </p>
               )}
@@ -633,9 +633,9 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
 
             <section
               aria-label="اثبات پورسانت"
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-accent-border bg-accent-soft p-3"
             >
-              <button type="button" onClick={handleCopyReferral} className={buttonClass('primary')}>
+              <button type="button" onClick={handleCopyReferral} className={buttonClass('tonal')}>
                 <ClipboardCopy aria-hidden className="size-4" />
                 کپی کارت ارجاع برای کارفرما
               </button>
@@ -645,7 +645,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
                   ارجاع‌شده در {formatJalali(draft.referredAt, 'long')}
                 </StatusPill>
               ) : (
-                <p className="min-w-0 flex-1 text-xs leading-5 text-slate-600">
+                <p className="min-w-0 flex-1 text-xs leading-5 text-ink-secondary">
                   کارت را پیش از پیگیری برای کارفرما بفرستید تا پورسانت این مشتری ثبت شود.
                 </p>
               )}
@@ -671,7 +671,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
                   }}
                 />
                 {isStage2 && (
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-ink-muted">
                     در مرحله کارگاه مسئول فعلی «بیک‌محمدلو» می‌ماند؛ تغییر مسئول تماس هنگام بازگشت اعمال می‌شود.
                   </p>
                 )}
@@ -679,8 +679,8 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
             ) : (
               contactOwnerUser && (
                 <div>
-                  <p className="mb-1.5 text-sm font-medium text-slate-700">{SALES_CONTACT_OWNER_LABEL}</p>
-                  <span className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700">
+                  <p className="mb-1.5 text-sm font-medium text-ink-secondary">{SALES_CONTACT_OWNER_LABEL}</p>
+                  <span className="inline-flex items-center gap-2 rounded-lg border border-edge bg-subtle px-3 py-1.5 text-sm text-ink-secondary">
                     <UserAvatar user={contactOwnerUser} size="sm" isDecorative />
                     {contactOwnerUser.name}
                   </span>
@@ -691,7 +691,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
             {isEdit && lead && storedStage && showStages && (
               <div className="space-y-3">
                 <div>
-                  <p id={`${id}-stage`} className="mb-1.5 text-sm font-medium text-slate-700">
+                  <p id={`${id}-stage`} className="mb-1.5 text-sm font-medium text-ink-secondary">
                     مرحله
                   </p>
                   <fieldset
@@ -715,7 +715,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
                     ))}
                   </fieldset>
                   {isLocked && (
-                    <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-slate-500">
+                    <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-ink-muted">
                       <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
                       {SETTLED_ORDER_TEXT}
                     </p>
@@ -842,16 +842,16 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
               <section
               aria-labelledby={`${id}-order`}
               className={`space-y-4 rounded-xl border p-4 ${
-                isOrder ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50/60'
+                isOrder ? 'border-tone-emerald-border bg-tone-emerald-bg' : 'border-edge bg-subtle/70'
               }`}
             >
-              <h3 id={`${id}-order`} className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-                <Receipt aria-hidden className={`size-4 ${isOrder ? 'text-emerald-600' : 'text-slate-400'}`} />
+              <h3 id={`${id}-order`} className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <Receipt aria-hidden className={`size-4 ${isOrder ? 'text-tone-emerald-dot' : 'text-ink-muted'}`} />
                 {isOrder ? 'سفارش قطعی و پورسانت' : 'سفارش و نوع پرینت'}
               </h3>
 
               <fieldset disabled={isLocked} className="m-0 min-w-0 border-0 p-0">
-                <legend className="mb-1.5 text-sm font-medium text-slate-700">نوع پرینت</legend>
+                <legend className="mb-1.5 text-sm font-medium text-ink-secondary">نوع پرینت</legend>
                 <SegmentedControl
                   label="نوع پرینت"
                   isFullWidth
@@ -893,9 +893,9 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
                       disabled={isLocked || isReadOnly}
                       error={errors.confirmedAt}
                     />
-                    <div className="self-start rounded-lg bg-white px-3 py-2.5 ring-1 ring-emerald-200">
-                      <p className="text-xs text-slate-500">سهم پورسانت تیم (نرخ قرارداد)</p>
-                      <p className="mt-0.5 text-lg font-bold text-emerald-700 tabular-nums" aria-live="polite">
+                    <div className="self-start rounded-lg bg-surface px-3 py-2.5 ring-1 ring-tone-emerald-border">
+                      <p className="text-xs text-ink-muted">سهم پورسانت تیم (نرخ قرارداد)</p>
+                      <p className="mt-0.5 text-lg font-bold text-tone-emerald-text tabular-nums" aria-live="polite">
                         {formatToman(commission)}
                       </p>
                     </div>
@@ -903,7 +903,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
 
                   <div className="space-y-3">
                     <div>
-                      <p className="mb-1.5 text-sm font-medium text-slate-700">پرداخت مشتری</p>
+                      <p className="mb-1.5 text-sm font-medium text-ink-secondary">پرداخت مشتری</p>
                       <SegmentedControl
                         label="پرداخت مشتری"
                         isFullWidth
@@ -941,7 +941,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
                   </div>
 
                   <div>
-                    <p className="mb-1.5 text-sm font-medium text-slate-700">تسویه کارفرما با تیم</p>
+                    <p className="mb-1.5 text-sm font-medium text-ink-secondary">تسویه کارفرما با تیم</p>
                     {permissions.canSettle ? (
                       <SegmentedControl
                         label="تسویه کارفرما با تیم"
@@ -985,7 +985,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
                       <button type="button" onClick={setReminderInThirtyDays} className={buttonClass('secondary', 'sm')}>
                         {toPersianDigits(`تنظیم برای ${REORDER_REMINDER_DAYS} روز بعد`)}
                       </button>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-ink-muted">
                         {draft.reorderDismissed && draft.reorderReminderDate
                           ? 'این یادآور بسته شده است؛ با تنظیم دوباره فعال می‌شود.'
                           : draft.deliveryDate
@@ -1023,7 +1023,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
           {lead && <LeadHistory lead={lead} />}
 
           {lead && !isReadOnly && (
-            <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4">
+            <div className="flex flex-wrap gap-2 border-t border-edge pt-4">
               {canMove && !isLocked && permissions.canTransitionLead(lead, 'lost') && (
                 <button
                   type="button"
@@ -1048,10 +1048,10 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
           <div
             role="alertdialog"
             aria-label="تغییرات ذخیره نشده"
-            className="flex flex-wrap items-center gap-2 border-t border-amber-200 bg-amber-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+            className="flex flex-wrap items-center gap-2 border-t border-tone-amber-border bg-tone-amber-bg px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
           >
-            <AlertTriangle aria-hidden className="size-4 text-amber-600" />
-            <p className="flex-1 text-sm text-amber-900">تغییرات ذخیره نشده‌اند.</p>
+            <AlertTriangle aria-hidden className="size-4 text-tone-amber-dot" />
+            <p className="flex-1 text-sm text-tone-amber-text">تغییرات ذخیره نشده‌اند.</p>
             <button
               type="button"
               onClick={() => setIsConfirmingClose(false)}
@@ -1064,7 +1064,7 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
             </button>
           </div>
         ) : (
-          <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             {isReadOnly ? (
               <button type="button" onClick={onClose} className={buttonClass('secondary')}>
                 بستن
@@ -1089,15 +1089,15 @@ function LeadForm({ lead, track, onClose }: { lead: Lead | null; track: LeadTrac
 function LeadHistory({ lead }: { lead: Lead }) {
   const entries = [...lead.activityLog].reverse()
   return (
-    <section aria-labelledby={`history-${lead.id}`} className="rounded-xl border border-slate-200">
+    <section aria-labelledby={`history-${lead.id}`} className="rounded-xl border border-edge">
       <h3
         id={`history-${lead.id}`}
-        className="flex items-center gap-2 border-b border-slate-100 px-3 py-2.5 text-sm font-semibold text-slate-800"
+        className="flex items-center gap-2 border-b border-edge-subtle px-3 py-2.5 text-sm font-semibold text-ink"
       >
-        <History aria-hidden className="size-4 text-slate-400" />
+        <History aria-hidden className="size-4 text-ink-muted" />
         تاریخچه تغییرات
       </h3>
-      <ol className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
+      <ol className="max-h-64 divide-y divide-edge-subtle overflow-y-auto">
         {entries.map((log) => {
           const detail =
             log.action === 'stage_changed'
@@ -1107,10 +1107,10 @@ function LeadHistory({ lead }: { lead: Lead }) {
               : (log.detail ?? null)
           return (
             <li key={log.id} className="px-3 py-2">
-              <p className="text-sm leading-6 text-slate-600">
+              <p className="text-sm leading-6 text-ink-secondary">
                 <ActivitySentence log={log} detail={detail} />
               </p>
-              <time dateTime={log.timestamp} className="text-xs text-slate-400">
+              <time dateTime={log.timestamp} className="text-xs text-ink-muted">
                 {formatJalaliDateTime(log.timestamp)}
               </time>
             </li>

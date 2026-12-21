@@ -1,11 +1,12 @@
-import { ArrowLeft, ChevronsLeftRight, ChevronsRightLeft } from 'lucide-react'
-import { Fragment, useState, type DragEvent } from 'react'
+import { ChevronsLeftRight, ChevronsRightLeft, Inbox } from 'lucide-react'
+import { useState, type DragEvent } from 'react'
 import { SALES_STAGE_STEP_LABELS, SALES_STAGES } from '../../constants/labels'
 import type { ISODate, Lead, SalesStage } from '../../types'
 import { getOrderDay } from '../../utils/financeSelectors'
 import { toPersianDigits } from '../../utils/format'
 import { isAllowedLeadTransition } from '../../utils/permissions'
 import { salesStageOf, salesStepOf } from '../../utils/salesWorkflow'
+import { EmptyState } from '../ui'
 import { LeadCard, type LeadCardHandlers } from './LeadCard'
 import { SALES_STAGE_THEMES } from './salesStageTheme'
 
@@ -63,7 +64,7 @@ export function PipelineBoard({
 
   return (
     <div className="thin-scrollbar -mx-4 snap-x snap-proximity overflow-x-auto overscroll-x-contain px-4 pb-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-      <div className="flex items-start gap-1">
+      <div className="flex items-start gap-3">
         {SALES_STAGES.map((stage, index) => {
           const columnLeads = sortColumn(
             stage,
@@ -75,97 +76,96 @@ export function PipelineBoard({
           const step = salesStepOf(stage)
           const isCollapsed = stage === 'won' && isWonCollapsed
           const isDropTarget = overStage === stage
-          const dropRing = isDropTarget ? 'ring-2 ring-indigo-500/60 ring-offset-2 ring-offset-slate-100' : ''
-          const connector =
-            index > 0 ? (
-              <div aria-hidden className="flex h-12 w-5 shrink-0 items-center justify-center">
-                <ArrowLeft className="size-4 text-slate-400" />
-              </div>
-            ) : null
+          const dropRing = isDropTarget ? 'ring-2 ring-accent-ring ring-offset-2 ring-offset-canvas' : ''
+          const staggerStyle = index < 6 ? { animationDelay: `${index * 50}ms` } : undefined
 
           if (isCollapsed) {
             return (
-              <Fragment key={stage}>
-                {connector}
-                <section aria-label={label} className="shrink-0 snap-start" {...dropHandlers(stage)}>
-                  <button
-                    type="button"
-                    aria-expanded={false}
-                    onClick={() => setIsWonCollapsed(false)}
-                    className={`flex min-h-48 w-12 flex-col items-center gap-3 rounded-xl border py-3 transition-colors hover:bg-white ${theme.body} ${dropRing}`}
+              <section
+                key={stage}
+                aria-label={label}
+                style={staggerStyle}
+                className="shrink-0 snap-start motion-safe:animate-card-in"
+                {...dropHandlers(stage)}
+              >
+                <button
+                  type="button"
+                  aria-expanded={false}
+                  onClick={() => setIsWonCollapsed(false)}
+                  className={`flex min-h-48 w-12 flex-col items-center gap-3 overflow-hidden rounded-xl border pb-3 transition-colors hover:bg-surface ${theme.body} ${dropRing}`}
+                >
+                  <div aria-hidden className={`h-[2px] w-full ${theme.topBar}`} />
+                  <span
+                    aria-hidden
+                    className={`flex size-6 items-center justify-center rounded-full text-xs font-bold tabular-nums ${theme.badge}`}
                   >
-                    <span
-                      aria-hidden
-                      className={`flex size-6 items-center justify-center rounded-full text-xs font-bold ${theme.badge}`}
-                    >
-                      {toPersianDigits(step)}
-                    </span>
-                    <Icon aria-hidden className={`size-4 ${theme.iconColor}`} />
-                    <span className="text-xs font-semibold text-slate-800 [writing-mode:vertical-rl]">{label}</span>
-                    <span className={`rounded-full px-1.5 text-xs ring-1 tabular-nums ${theme.count}`}>
-                      {toPersianDigits(columnLeads.length)}
-                    </span>
-                    <ChevronsLeftRight aria-hidden className="size-4 text-slate-500" />
-                    <span className="sr-only">باز کردن ستون</span>
-                  </button>
-                </section>
-              </Fragment>
+                    {toPersianDigits(step)}
+                  </span>
+                  <Icon aria-hidden className={`size-4 ${theme.iconColor}`} />
+                  <span className="text-xs font-semibold text-ink [writing-mode:vertical-rl]">{label}</span>
+                  <span className={`rounded-full border px-1.5 text-xs tabular-nums ${theme.count}`}>
+                    {toPersianDigits(columnLeads.length)}
+                  </span>
+                  <ChevronsLeftRight aria-hidden className="size-4 text-ink-muted" />
+                  <span className="sr-only">باز کردن ستون</span>
+                </button>
+              </section>
             )
           }
 
           return (
-            <Fragment key={stage}>
-              {connector}
-              <section
-                aria-label={label}
-                className={`flex w-72 shrink-0 snap-start flex-col overflow-hidden rounded-xl border transition-shadow ${theme.body} ${dropRing}`}
-                {...dropHandlers(stage)}
-              >
-                <header className={`flex min-h-12 items-center gap-2 border-b px-3 py-2 ${theme.header}`}>
-                  <span
-                    aria-hidden
-                    className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${theme.badge}`}
+            <section
+              key={stage}
+              aria-label={label}
+              style={staggerStyle}
+              className={`flex w-72 shrink-0 snap-start flex-col overflow-hidden rounded-xl border transition-shadow motion-safe:animate-card-in ${theme.body} ${dropRing}`}
+              {...dropHandlers(stage)}
+            >
+              <div aria-hidden className={`h-[2px] w-full ${theme.topBar}`} />
+              <header className={`flex min-h-12 items-center gap-2 border-b px-3 py-2 ${theme.header}`}>
+                <span
+                  aria-hidden
+                  className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${theme.badge}`}
+                >
+                  {toPersianDigits(step)}
+                </span>
+                <Icon aria-hidden className={`size-4 shrink-0 ${theme.iconColor}`} />
+                <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{label}</h3>
+                <span className={`rounded-full border px-2 text-xs font-medium tabular-nums ${theme.count}`}>
+                  {toPersianDigits(columnLeads.length)}
+                  <span className="sr-only"> مورد</span>
+                </span>
+                {stage === 'won' && (
+                  <button
+                    type="button"
+                    aria-expanded
+                    aria-label="جمع کردن ستون"
+                    onClick={() => setIsWonCollapsed(true)}
+                    className="-me-1.5 flex size-8 items-center justify-center rounded-md text-ink-muted hover:bg-surface/70 hover:text-ink"
                   >
-                    {toPersianDigits(step)}
-                  </span>
-                  <Icon aria-hidden className={`size-4 shrink-0 ${theme.iconColor}`} />
-                  <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{label}</h3>
-                  <span className={`rounded-full px-2 text-xs font-medium ring-1 tabular-nums ${theme.count}`}>
-                    {toPersianDigits(columnLeads.length)}
-                    <span className="sr-only"> مورد</span>
-                  </span>
-                  {stage === 'won' && (
-                    <button
-                      type="button"
-                      aria-expanded
-                      aria-label="جمع کردن ستون"
-                      onClick={() => setIsWonCollapsed(true)}
-                      className="-me-1.5 flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-white/70 hover:text-slate-800"
-                    >
-                      <ChevronsRightLeft aria-hidden className="size-4" />
-                    </button>
-                  )}
-                </header>
-                <div className="flex min-h-24 flex-col gap-2 p-2">
-                  {columnLeads.length > 0 ? (
-                    columnLeads.map((lead) => (
-                      <LeadCard
-                        key={lead.id}
-                        lead={lead}
-                        today={today}
-                        {...handlers}
-                        onDragStart={(dragged) => setDragging({ id: dragged.id, from: salesStageOf(dragged) as SalesStage })}
-                        onDragEnd={endDrag}
-                      />
-                    ))
-                  ) : (
-                    <p className="rounded-lg border border-dashed border-slate-300/70 px-3 py-6 text-center text-xs text-slate-500">
-                      موردی در این مرحله نیست
-                    </p>
-                  )}
-                </div>
-              </section>
-            </Fragment>
+                    <ChevronsRightLeft aria-hidden className="size-4" />
+                  </button>
+                )}
+              </header>
+              <div className="flex min-h-24 flex-col gap-2.5 px-2 pt-2.5 pb-2">
+                {columnLeads.length > 0 ? (
+                  columnLeads.map((lead) => (
+                    <LeadCard
+                      key={lead.id}
+                      lead={lead}
+                      today={today}
+                      {...handlers}
+                      onDragStart={(dragged) => setDragging({ id: dragged.id, from: salesStageOf(dragged) as SalesStage })}
+                      onDragEnd={endDrag}
+                    />
+                  ))
+                ) : (
+                  <div className="rounded-lg border border-dashed border-edge-strong/60">
+                    <EmptyState icon={Inbox} title="موردی در این مرحله نیست" />
+                  </div>
+                )}
+              </div>
+            </section>
           )
         })}
       </div>

@@ -30,12 +30,12 @@ export function ExpenseTrash({ entries }: { entries: readonly ExpenseEntry[] }) 
   }
 
   return (
-    <ul className="divide-y divide-slate-100 border-t border-slate-100">
+    <ul className="divide-y divide-edge-subtle border-t border-edge-subtle">
       {rows.map((entry) => (
         <li key={entry.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium break-words text-slate-800">{entry.title}</p>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="text-sm font-medium break-words text-ink">{entry.title}</p>
+            <p className="mt-0.5 text-xs text-ink-muted">
               {formatToman(entry.amount)}
               {entry.deletedAt && ` · حذف در ${formatJalaliDateTime(entry.deletedAt, 'short')}`}
             </p>
@@ -43,7 +43,7 @@ export function ExpenseTrash({ entries }: { entries: readonly ExpenseEntry[] }) 
           {canMutateExpense(entry) &&
             (confirmingId === entry.id ? (
               <div role="alertdialog" aria-label="حذف دائمی" className="flex flex-wrap items-center gap-2">
-                <p className="text-xs text-rose-800">برای همیشه حذف شود؟ بازگشت ندارد.</p>
+                <p className="text-xs text-tone-crimson-text">برای همیشه حذف شود؟ بازگشت ندارد.</p>
                 <button
                   type="button"
                   onClick={async () => {

@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Factory,
   Hourglass,
+  Inbox,
   LifeBuoy,
   Users,
   X,
@@ -71,14 +72,18 @@ function StepSectionCard({
 }) {
   return (
     <section aria-label={title} className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-700 ring-1 ring-indigo-100 ring-inset tabular-nums">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-tone-cobalt-text ring-1 ring-accent-border ring-inset tabular-nums">
             {toPersianDigits(stepNumber)}
           </span>
-          <Icon aria-hidden className="size-4 shrink-0 text-indigo-600" />
-          <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-          {duration && <span className="text-xs text-slate-500">{toPersianDigits(`(${duration})`)}</span>}
+          <Icon aria-hidden className="size-4 shrink-0 text-accent-text" />
+          <h3 className="text-sm font-semibold text-ink">{title}</h3>
+          {duration && (
+            <span className="rounded-md border border-edge bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary tabular-nums">
+              {toPersianDigits(duration)}
+            </span>
+          )}
         </div>
         {aside}
       </div>
@@ -100,7 +105,8 @@ function MeetingDatePill({
 }) {
   const badge = formatMeetingDateBadge(dateISO, today, meetingDateISO, isArchived)
   if (!badge) return null
-  return <StatusPill tone={badge.tone}>{badge.label}</StatusPill>
+  const label = badge.label.replace(' (روز جلسه)', '')
+  return <StatusPill tone={badge.tone}>{label}</StatusPill>
 }
 
 // ---------------------------------------------------------------------------
@@ -158,19 +164,20 @@ export function Step1ReviewSection({
       aside={isArchivedSession && <StatusPill tone="slate">محدود به بازه این جلسه</StatusPill>}
     >
       <div className={`grid grid-cols-1 gap-4 p-4 ${reviews.length > 1 ? 'lg:grid-cols-3' : ''}`}>
-        {reviews.map((review) => {
+        {reviews.map((review, index) => {
           const user = findUser(review.userId)
           const doneCount = review.doneTasks.length
           const openCount = review.openTasks.length
           return (
             <div
               key={review.userId}
-              className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/40 p-3.5"
+              style={index < 6 ? { animationDelay: `${index * 50}ms` } : undefined}
+              className="studio-card-hover flex min-w-0 flex-col gap-3 rounded-xl border border-edge bg-subtle/60 p-3.5 motion-safe:animate-card-in"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-2">
                   {user && <UserAvatar user={user} size="sm" isDecorative />}
-                  <span className="truncate text-sm font-semibold text-slate-900">{user?.name}</span>
+                  <span className="truncate text-sm font-semibold text-ink">{user?.name}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   <StatusPill tone="emerald">{toPersianDigits(`${doneCount} انجام`)}</StatusPill>
@@ -181,9 +188,12 @@ export function Step1ReviewSection({
               </div>
 
               <div>
-                <p className="mb-1.5 text-xs font-semibold text-emerald-800">انجام‌شده این هفته</p>
+                <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
+                  <span aria-hidden className="size-1.5 rounded-full bg-tone-emerald-dot" />
+                  انجام‌شده این هفته
+                </p>
                 {doneCount === 0 ? (
-                  <p className="text-xs text-slate-500">کاری در این بازه تکمیل نشده است.</p>
+                  <p className="text-xs text-ink-muted">کاری در این بازه تکمیل نشده است.</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {review.doneTasks.map((task) => {
@@ -192,7 +202,7 @@ export function Step1ReviewSection({
                       return (
                         <li
                           key={`dt-${task.id}`}
-                          className="flex items-start gap-1.5 rounded-lg bg-white px-2 py-1.5 text-xs ring-1 ring-slate-200/70"
+                          className="studio-row-hover flex items-start gap-1.5 rounded-lg border border-edge bg-surface px-2 py-1.5 text-xs"
                         >
                           <TaskCheckbox
                             shape="circle"
@@ -203,12 +213,12 @@ export function Step1ReviewSection({
                             onToggle={() => void toggleTask(task)}
                             className="-my-1 size-7"
                           />
-                          <span className="min-w-0 flex-1 pt-0.5 break-words text-slate-600 line-through">
+                          <span className="min-w-0 flex-1 pt-0.5 break-words text-ink-secondary line-through">
                             {task.title}
                           </span>
                           {doneDay && (
                             <span className="shrink-0">
-                              <StatusPill tone="emerald">{`انجام: ${formatJalali(doneDay, 'short')}`}</StatusPill>
+                              <StatusPill tone="slate" variant="ghost">{`انجام: ${formatJalali(doneDay, 'short')}`}</StatusPill>
                             </span>
                           )}
                         </li>
@@ -219,9 +229,12 @@ export function Step1ReviewSection({
               </div>
 
               <div>
-                <p className="mb-1.5 text-xs font-semibold text-amber-800">انجام‌نشده و عقب‌افتاده</p>
+                <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink-secondary">
+                  <span aria-hidden className="size-1.5 rounded-full bg-tone-amber-dot" />
+                  انجام‌نشده و عقب‌افتاده
+                </p>
                 {openCount === 0 ? (
-                  <p className="text-xs text-slate-500">کار باز یا معوقه‌ای نیست.</p>
+                  <p className="text-xs text-ink-muted">کار باز یا معوقه‌ای نیست.</p>
                 ) : (
                   <ul className="space-y-1.5">
                     {review.openTasks.map((task) => {
@@ -229,7 +242,7 @@ export function Step1ReviewSection({
                       return (
                         <li
                           key={`ot-${task.id}`}
-                          className="flex flex-wrap items-start gap-1.5 rounded-lg bg-white px-2 py-1.5 text-xs ring-1 ring-slate-200/70"
+                          className="studio-row-hover flex flex-wrap items-start gap-1.5 rounded-lg border border-edge bg-surface px-2 py-1.5 text-xs"
                         >
                           <TaskCheckbox
                             shape="circle"
@@ -240,7 +253,7 @@ export function Step1ReviewSection({
                             onToggle={() => void toggleTask(task)}
                             className="-my-1 size-7"
                           />
-                          <span className="min-w-0 flex-1 pt-0.5 break-words text-slate-800">{task.title}</span>
+                          <span className="min-w-0 flex-1 pt-0.5 break-words text-ink">{task.title}</span>
                           <MeetingDatePill
                             dateISO={task.dueDate}
                             today={today}
@@ -275,22 +288,22 @@ export function Step2ScenariosSection({
   return (
     <StepSectionCard stepNumber={2} icon={Clapperboard} title="سناریوها و برنامه آفیش" duration="۲۵ دقیقه">
       <div className="space-y-4 p-4">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div className="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-200/80 ring-inset">
-            <p className="text-xs text-slate-500">آفیش بعدی کارگاه</p>
-            <p className="mt-0.5 text-sm font-semibold text-slate-900">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <div className="studio-keycap rounded-lg border border-edge bg-subtle/70 px-3 py-2.5">
+            <p className="text-xs text-ink-muted">آفیش بعدی کارگاه</p>
+            <p className="mt-0.5 text-sm font-semibold text-ink tabular-nums">
               {scenarios.nextShootDate ? formatJalali(scenarios.nextShootDate, 'long') : 'تاریخ آفیش ثبت نشده'}
             </p>
           </div>
-          <div className="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-200/80 ring-inset">
-            <p className="text-xs text-slate-500">سناریو آماده آفیش</p>
-            <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
+          <div className="studio-keycap rounded-lg border border-edge bg-subtle/70 px-3 py-2.5">
+            <p className="text-xs text-ink-muted">سناریو آماده آفیش</p>
+            <p className="mt-0.5 text-sm font-semibold text-ink tabular-nums">
               {toPersianDigits(scenarios.readyScriptsCount)}
             </p>
           </div>
-          <div className="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-200/80 ring-inset">
-            <p className="text-xs text-slate-500">ریلز منتشرشده این ماه</p>
-            <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
+          <div className="studio-keycap rounded-lg border border-edge bg-subtle/70 px-3 py-2.5">
+            <p className="text-xs text-ink-muted">ریلز منتشرشده این ماه</p>
+            <p className="mt-0.5 text-sm font-semibold text-ink tabular-nums">
               {toPersianDigits(`${scenarios.reelsPublished} از ${scenarios.reelsQuotaMin} تا ${scenarios.reelsQuotaMax}`)}
             </p>
           </div>
@@ -300,16 +313,18 @@ export function Step2ScenariosSection({
           {scenarios.groups.map((group) => {
             const creator = findUser(group.creatorId)
             return (
-              <div key={group.creatorId} className="rounded-xl border border-slate-200 p-3">
+              <div key={group.creatorId} className="studio-card-hover flex flex-col rounded-xl border border-edge bg-surface p-3 shadow-card">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                  <span className="flex items-center gap-2 text-xs font-semibold text-ink">
                     {creator && <UserAvatar user={creator} size="sm" isDecorative />}
                     {creator?.name}
                   </span>
-                  <StatusPill tone="slate">{toPersianDigits(group.items.length)}</StatusPill>
+                  <span className="rounded-full border border-edge bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary tabular-nums">
+                    {toPersianDigits(group.items.length)}
+                  </span>
                 </div>
                 {group.items.length === 0 ? (
-                  <p className="text-xs text-slate-500">سناریویی در این بازه ثبت نشده است.</p>
+                  <EmptyState icon={Inbox} title="سناریویی ثبت نشده" />
                 ) : (
                   <ul className="space-y-1.5">
                     {group.items.map((item) => (
@@ -317,13 +332,13 @@ export function Step2ScenariosSection({
                         <button
                           type="button"
                           onClick={() => onOpenContent(item.id)}
-                          className="flex w-full flex-col items-start gap-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-start transition-colors hover:bg-indigo-50"
+                          className="flex w-full flex-col items-start gap-1.5 rounded-lg bg-subtle px-2.5 py-2 text-start transition-colors hover:bg-accent-soft"
                         >
-                          <span className="w-full text-xs leading-5 font-medium break-words text-slate-900">
+                          <span className="w-full text-xs leading-5 font-medium break-words text-ink">
                             {item.title}
                           </span>
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex w-fit items-center rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-slate-200 ring-inset">
+                            <span className="inline-flex w-fit items-center rounded-full bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-secondary ring-1 ring-edge ring-inset">
                               {contentKindBadgeLabel(item)}
                             </span>
                             <span className="inline-flex w-fit items-center">
@@ -331,7 +346,7 @@ export function Step2ScenariosSection({
                                 {getStageLabel(item.track, item.stage)}
                               </StatusPill>
                             </span>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-[11px] text-ink-muted">
                               {formatJalali(item.createdAt, 'short')}
                             </span>
                           </span>
@@ -393,25 +408,30 @@ export function Step3SalesSection({
     >
       <div className="space-y-4 p-4">
         <div>
-          <h4 className="mb-2 text-xs font-semibold text-slate-700">{PENDING_COMPANIES_TITLE}</h4>
+          <h4 className="mb-2 text-xs font-semibold text-ink-secondary">{PENDING_COMPANIES_TITLE}</h4>
           {isCurrent ? (
             report.inbox.length > 0 ? (
-              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-                {report.inbox.map((lead) => (
+              <ul className="divide-y divide-edge-subtle rounded-xl border border-edge">
+                {report.inbox.map((lead) => {
+                  const suggester = findUser(lead.suggestedBy)
+                  return (
                   <li
                     key={lead.id}
-                    className="flex flex-col gap-3 px-3.5 py-3 lg:flex-row lg:items-start lg:justify-between"
+                    className="studio-row-hover flex flex-col gap-3 px-3.5 py-3 lg:flex-row lg:items-start lg:justify-between"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold break-words text-slate-900">
+                      <p className="text-sm font-semibold break-words text-ink">
                         {lead.companyName.trim() || 'بدون نام'}
                       </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        {lead.industry.trim() && <StatusPill tone="slate">{lead.industry.trim()}</StatusPill>}
-                        <span>{`معرفی‌شده توسط: ${getUserName(lead.suggestedBy)}`}</span>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                        {lead.industry.trim() && <StatusPill tone="slate" variant="ghost">{lead.industry.trim()}</StatusPill>}
+                        <span className="inline-flex items-center gap-1.5">
+                          {suggester && <UserAvatar user={suggester} size="xs" isDecorative />}
+                          {`معرفی‌شده توسط: ${getUserName(lead.suggestedBy)}`}
+                        </span>
                       </div>
                       {lead.request.trim() && (
-                        <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-600">{lead.request.trim()}</p>
+                        <p className="mt-1 line-clamp-2 text-xs leading-5 text-ink-secondary">{lead.request.trim()}</p>
                       )}
                     </div>
                     {canTriage ? (
@@ -419,7 +439,7 @@ export function Step3SalesSection({
                         <button
                           type="button"
                           onClick={() => setApproving(lead)}
-                          className={buttonClass('primary', 'sm')}
+                          className={buttonClass('tonal', 'sm')}
                         >
                           <Check aria-hidden className="size-3.5" />
                           {APPROVE_COMPANY_LABEL}
@@ -427,7 +447,7 @@ export function Step3SalesSection({
                         <button
                           type="button"
                           onClick={() => setRejecting(lead)}
-                          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap text-rose-700 transition-colors hover:bg-rose-50 sm:min-h-8"
+                          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-edge px-3 text-xs font-medium whitespace-nowrap text-tone-crimson-text transition-[background-color,border-color,color] duration-150 hover:border-tone-crimson-border hover:bg-tone-crimson-bg/60 sm:min-h-8"
                         >
                           <X aria-hidden className="size-3.5" />
                           رد کردن
@@ -440,7 +460,8 @@ export function Step3SalesSection({
                       </StatusPill>
                     )}
                   </li>
-                ))}
+                  )
+                })}
               </ul>
             ) : (
               <EmptyState
@@ -452,13 +473,13 @@ export function Step3SalesSection({
           ) : null}
 
           {(approved.length > 0 || rejected.length > 0 || !isCurrent) && (
-            <div className="mt-3 grid grid-cols-1 gap-3 rounded-xl bg-slate-50/70 p-3 ring-1 ring-slate-200/70 md:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-3 rounded-xl bg-subtle/70 p-3 ring-1 ring-edge md:grid-cols-2">
               <div>
-                <p className="text-xs font-semibold text-emerald-800">
+                <p className="text-xs font-semibold text-tone-emerald-text">
                   {toPersianDigits(`تایید شده در این جلسه (${approved.length})`)}
                 </p>
                 <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                  {approved.length === 0 && <li className="text-xs text-slate-500">—</li>}
+                  {approved.length === 0 && <li className="text-xs text-ink-muted">—</li>}
                   {approved.map((company) => (
                     <li key={company.leadId}>
                       <StatusPill tone="emerald">{company.companyName}</StatusPill>
@@ -467,13 +488,13 @@ export function Step3SalesSection({
                 </ul>
               </div>
               <div>
-                <p className="text-xs font-semibold text-rose-800">
+                <p className="text-xs font-semibold text-tone-crimson-text">
                   {toPersianDigits(`رد شده در این جلسه (${rejected.length})`)}
                 </p>
                 <ul className="mt-1.5 space-y-1">
-                  {rejected.length === 0 && <li className="text-xs text-slate-500">—</li>}
+                  {rejected.length === 0 && <li className="text-xs text-ink-muted">—</li>}
                   {rejected.map((company) => (
-                    <li key={company.leadId} className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+                    <li key={company.leadId} className="flex flex-wrap items-center gap-1.5 text-xs text-ink-secondary">
                       <StatusPill tone="rose">{company.companyName}</StatusPill>
                       {company.reason && <span>{company.reason}</span>}
                     </li>
@@ -486,11 +507,11 @@ export function Step3SalesSection({
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div>
-            <h4 className="mb-2 text-xs font-semibold text-slate-700">
+            <h4 className="mb-2 text-xs font-semibold text-ink-secondary">
               {toPersianDigits(`پیگیری‌های فعال و عقب‌افتاده هفته (${report.activeFollowUps.length})`)}
             </h4>
             {report.activeFollowUps.length === 0 ? (
-              <p className="text-xs text-slate-500">پیگیری فعالی در مرحله ۱ یا ۳ نیست.</p>
+              <p className="text-xs text-ink-muted">پیگیری فعالی در مرحله ۱ یا ۳ نیست.</p>
             ) : (
               <ul className="space-y-1.5">
                 {report.activeFollowUps.map((lead) => (
@@ -507,12 +528,12 @@ export function Step3SalesSection({
             )}
           </div>
           <div>
-            <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <Factory aria-hidden className="size-3.5 text-amber-600" />
+            <h4 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
+              <Factory aria-hidden className="size-3.5 text-tone-amber-dot" />
               {toPersianDigits(`در انتظار قیمت کارگاه (${report.awaitingWorkshop.length})`)}
             </h4>
             {report.awaitingWorkshop.length === 0 ? (
-              <p className="text-xs text-slate-500">موردی در انتظار قیمت کارگاه نیست.</p>
+              <p className="text-xs text-ink-muted">موردی در انتظار قیمت کارگاه نیست.</p>
             ) : (
               <ul className="space-y-1.5">
                 {report.awaitingWorkshop.map((lead) => (
@@ -577,13 +598,13 @@ function SalesLeadRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-start transition-colors hover:bg-slate-50"
+        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-edge bg-surface px-3 py-2 text-start transition-colors hover:bg-subtle"
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold break-words text-slate-900">
+          <span className="block text-xs font-semibold break-words text-ink">
             {getLeadName(lead) || 'بدون نام'}
           </span>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] text-ink-muted">
             {`${salesStageLabel(lead.stage)} · ${getUserName(lead.assigneeId)}`}
           </span>
         </span>
@@ -615,15 +636,15 @@ export function Step4SocialSection({
     <StepSectionCard stepNumber={4} icon={BarChart3} title="آمار سوشال و تحلیل پست‌ها" duration="۲۵ دقیقه">
       <div className="space-y-4 p-4">
         <div>
-          <h4 className="mb-2 text-xs font-semibold text-slate-700">
+          <h4 className="mb-2 text-xs font-semibold text-ink-secondary">
             {toPersianDigits(`پست‌های منتشرشده این هفته (${social.publishedPosts.length})`)}
           </h4>
           {social.publishedPosts.length === 0 ? (
-            <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
+            <p className="rounded-lg bg-subtle px-3 py-2.5 text-xs text-ink-muted">
               در بازه این جلسه پستی منتشر نشده است.
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+            <ul className="divide-y divide-edge-subtle rounded-xl border border-edge">
               {social.publishedPosts.map((post) => {
                 const publishedDay = getPublishedDay(post)
                 const safeLinks = getPublishLinks(post).flatMap((link) => {
@@ -635,7 +656,7 @@ export function Step4SocialSection({
                   <li
                     key={post.id}
                     onClick={() => onOpenContent(post.id)}
-                    className="flex cursor-pointer flex-col gap-2 px-3.5 py-3 transition-colors hover:bg-slate-50 sm:flex-row sm:items-center sm:justify-between"
+                    className="studio-row-hover flex cursor-pointer flex-col gap-2 px-3.5 py-3 transition-colors sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 flex-1">
                       <button
@@ -644,11 +665,11 @@ export function Step4SocialSection({
                           event.stopPropagation()
                           onOpenContent(post.id)
                         }}
-                        className="text-start text-sm font-medium break-words text-slate-900 hover:text-indigo-700"
+                        className="text-start text-sm font-medium break-words text-ink hover:text-tone-cobalt-text"
                       >
                         {post.title}
                       </button>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
                         <span className="inline-flex w-fit items-center">
                           <StatusPill tone="indigo">{contentKindBadgeLabel(post)}</StatusPill>
                         </span>
@@ -729,11 +750,11 @@ export function Step5SiteSection({
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div>
-            <h4 className="mb-2 text-xs font-semibold text-slate-700">
+            <h4 className="mb-2 text-xs font-semibold text-ink-secondary">
               {toPersianDigits(`درخواست‌های باز و معوق (${siteCheck.openTickets.length})`)}
             </h4>
             {siteCheck.openTickets.length === 0 ? (
-              <p className="text-xs text-slate-500">درخواست بازی در دست تیم نیست.</p>
+              <p className="text-xs text-ink-muted">درخواست بازی در دست تیم نیست.</p>
             ) : (
               <ul className="space-y-1.5">
                 {siteCheck.openTickets.map((ticket) => (
@@ -741,9 +762,9 @@ export function Step5SiteSection({
                     <button
                       type="button"
                       onClick={() => onOpenSite(ticket.id)}
-                      className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-start hover:bg-sky-50"
+                      className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-edge bg-surface px-3 py-2 text-start hover:bg-tone-sky-bg"
                     >
-                      <span className="min-w-0 flex-1 text-xs font-medium break-words text-slate-900">
+                      <span className="min-w-0 flex-1 text-xs font-medium break-words text-ink">
                         {ticket.title}
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5">
@@ -764,11 +785,11 @@ export function Step5SiteSection({
             )}
           </div>
           <div>
-            <h4 className="mb-2 text-xs font-semibold text-slate-700">
+            <h4 className="mb-2 text-xs font-semibold text-ink-secondary">
               {toPersianDigits(`در انتظار تایید کارفرما (${siteCheck.awaitingClientTickets.length})`)}
             </h4>
             {siteCheck.awaitingClientTickets.length === 0 ? (
-              <p className="text-xs text-slate-500">موردی منتظر تایید کارفرما نیست.</p>
+              <p className="text-xs text-ink-muted">موردی منتظر تایید کارفرما نیست.</p>
             ) : (
               <ul className="space-y-1.5">
                 {siteCheck.awaitingClientTickets.map((ticket) => {
@@ -778,12 +799,14 @@ export function Step5SiteSection({
                       <button
                         type="button"
                         onClick={() => onOpenSite(ticket.id)}
-                        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-start hover:bg-sky-50"
+                        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-edge bg-surface px-3 py-2 text-start hover:bg-tone-sky-bg"
                       >
-                        <span className="min-w-0 flex-1 text-xs font-medium break-words text-slate-900">
+                        <span className="min-w-0 flex-1 text-xs font-medium break-words text-ink">
                           {ticket.title}
                         </span>
-                        <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
+                        <StatusPill tone={pill.tone === 'sky' ? 'slate' : pill.tone} variant={pill.tone === 'sky' ? 'ghost' : 'tonal'}>
+                          {pill.label}
+                        </StatusPill>
                       </button>
                     </li>
                   )

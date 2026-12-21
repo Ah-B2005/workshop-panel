@@ -65,15 +65,15 @@ export function MeetingScheduleHeader({
 
   return (
     <>
-      <div className={`${CARD} flex flex-col gap-3 p-4`}>
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className={`${CARD} flex flex-col gap-3.5 p-4 sm:p-5`}>
+        <div className="flex flex-col gap-3.5 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 ring-inset">
+            <span className="studio-keycap flex size-10 shrink-0 items-center justify-center rounded-lg border border-tone-cobalt-border bg-tone-cobalt-bg text-tone-cobalt-text">
               <CalendarDays aria-hidden className="size-5" />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900">
+                <h2 className="text-base font-semibold text-ink tabular-nums">
                   {`${WEDNESDAY_MEETING_TITLE}، ${formatJalali(schedule.dateISO, 'full')}`}
                 </h2>
                 {schedule.isRescheduled && (
@@ -83,22 +83,22 @@ export function MeetingScheduleHeader({
                   <StatusPill tone="slate">{MEETING_ARCHIVED_BADGE}</StatusPill>
                 )}
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary tabular-nums sm:text-sm">
                 <span className="inline-flex items-center gap-1.5">
-                  <Clock aria-hidden className="size-3.5 text-slate-400" />
+                  <Clock aria-hidden className="size-3.5 text-ink-muted" />
                   {`ساعت ${toPersianDigits(schedule.time)}`}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin aria-hidden className="size-3.5 text-slate-400" />
+                  <MapPin aria-hidden className="size-3.5 text-ink-muted" />
                   {schedule.location}
                 </span>
-                <span className="text-slate-500">{when}</span>
+                <span className="text-ink-muted">{when}</span>
               </div>
             </div>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <div className="w-full sm:w-60">
+            <div className="w-full sm:w-48">
               <label htmlFor={pickerId} className="sr-only">
                 انتخاب جلسه
               </label>
@@ -246,7 +246,7 @@ function ScheduleOverrideModal({
             </button>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onClose} className={buttonClass('ghost')}>
             انصراف
           </button>

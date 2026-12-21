@@ -205,7 +205,14 @@ function ProposalForm({ lead, onClose }: { lead: B2BLead | null; onClose: () => 
                 className={TEXTAREA}
               />
             </Field>
-            <Field label="یادداشت" htmlFor={`${id}-note`} hint="اختیاری">
+            <Field
+              label={
+                <span>
+                  یادداشت <span className="font-normal text-ink-muted">(اختیاری)</span>
+                </span>
+              }
+              htmlFor={`${id}-note`}
+            >
               <textarea
                 id={`${id}-note`}
                 rows={2}
@@ -216,7 +223,7 @@ function ProposalForm({ lead, onClose }: { lead: B2BLead | null; onClose: () => 
             </Field>
           </fieldset>
           {lead && !isReadOnly && (
-            <div className="border-t border-slate-200 pt-4">
+            <div className="border-t border-edge pt-4">
               <button type="button" onClick={() => handleDelete(lead)} className={buttonClass('ghost', 'sm')}>
                 <Trash2 aria-hidden className="size-3.5" />
                 انتقال به سطل زباله
@@ -224,7 +231,7 @@ function ProposalForm({ lead, onClose }: { lead: B2BLead | null; onClose: () => 
             </div>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           {isReadOnly ? (
             <button type="button" onClick={onClose} className={buttonClass('secondary')}>
               بستن

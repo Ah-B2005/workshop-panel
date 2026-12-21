@@ -84,7 +84,7 @@ export function LostArchive({ leads, onOpen }: { leads: readonly Lead[]; onOpen:
           <label htmlFor={searchId} className="sr-only">
             جستجو در بایگانی ناموفق
           </label>
-          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
           <input
             id={searchId}
             type="search"
@@ -106,34 +106,37 @@ export function LostArchive({ leads, onOpen }: { leads: readonly Lead[]; onOpen:
         ))}
       </div>
 
-      <section aria-label={LOST_ARCHIVE_LABEL} className={CARD}>
-        <div className="flex items-center border-b border-slate-100 px-4 py-2.5">
-          <p className="ms-auto text-xs text-slate-500">{toPersianDigits(`${rows.length} مورد`)}</p>
+      <section aria-label={LOST_ARCHIVE_LABEL} className={`${CARD} overflow-hidden`}>
+        <div className="flex items-center justify-between border-b border-edge-subtle px-4 py-2.5">
+          <span className="text-xs font-medium text-ink-secondary">{LOST_ARCHIVE_LABEL}</span>
+          <p className="rounded-full border border-edge bg-subtle px-2.5 py-0.5 text-xs font-medium text-ink-secondary tabular-nums">
+            {toPersianDigits(`${rows.length} مورد`)}
+          </p>
         </div>
         {rows.length > 0 ? (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-edge-subtle">
             {rows.map(({ lead, info }) => {
               const assignee = findUser(lead.assigneeId)
               const origin = originText(info)
               return (
-                <li key={lead.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
+                <li key={lead.id} className="studio-row-hover flex flex-wrap items-start gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <TrackPill track={lead.track} />
                       <LostReasonPill reason={info.reason} />
                       {info.lostAt && (
-                        <span className="text-xs text-slate-500">{formatJalali(info.lostAt, 'long')}</span>
+                        <span className="text-xs text-ink-muted">{formatJalali(info.lostAt, 'long')}</span>
                       )}
                     </div>
                     <button
                       type="button"
                       onClick={() => onOpen(lead)}
-                      className="mt-1.5 block text-start text-sm font-semibold break-words text-slate-900 hover:text-indigo-700"
+                      className="mt-1.5 block text-start text-sm font-semibold break-words text-ink hover:text-tone-cobalt-text"
                     >
                       {getLeadName(lead) || 'بدون نام'}
                     </button>
-                    {info.note && <p className="mt-0.5 text-xs leading-5 break-words text-slate-600">{info.note}</p>}
-                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                    {info.note && <p className="mt-0.5 text-xs leading-5 break-words text-ink-secondary">{info.note}</p>}
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
                       {origin && <span>{origin}</span>}
                       {assignee && (
                         <span className="inline-flex items-center gap-1">

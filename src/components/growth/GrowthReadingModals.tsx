@@ -103,12 +103,12 @@ export function OffCycleReadingModal({ onClose }: { onClose: () => void }) {
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
           <JalaliDatePicker label="تاریخ آمار" value={date} onChange={changeDate} max={today} error={errors.date} />
           {existing && (
-            <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900 ring-1 ring-amber-200 ring-inset">
+            <p role="status" className="rounded-lg bg-tone-amber-bg px-3 py-2 text-sm leading-6 text-tone-amber-text ring-1 ring-tone-amber-border ring-inset">
               {`برای ${formatJalali(existing.date, 'long')} آمار ثبت شده است؛ ذخیره، همان را به‌روز می‌کند.`}
             </p>
           )}
           <ChannelCountFields inputs={inputs} errors={errors} deltas={preview?.deltas} onChange={setCount} />
-          {preview && <p className="text-xs text-slate-500">{growthReferenceText(preview.reference)}</p>}
+          {preview && <p className="text-xs text-ink-muted">{growthReferenceText(preview.reference)}</p>}
           <Field label="یادداشت" htmlFor={`${id}-note`}>
             <textarea
               id={`${id}-note`}
@@ -119,12 +119,12 @@ export function OffCycleReadingModal({ onClose }: { onClose: () => void }) {
             />
           </Field>
           {errors.form && (
-            <p role="alert" className="text-xs text-rose-700">
+            <p role="alert" className="text-xs text-tone-crimson-text">
               {errors.form}
             </p>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onClose} className={buttonClass('ghost')}>
             انصراف
           </button>
@@ -217,12 +217,12 @@ export function GrowthBaselineModal({ onClose }: { onClose: () => void }) {
             />
           </Field>
           {errors.form && (
-            <p role="alert" className="text-xs text-rose-700">
+            <p role="alert" className="text-xs text-tone-crimson-text">
               {errors.form}
             </p>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onClose} className={buttonClass('ghost')}>
             انصراف
           </button>

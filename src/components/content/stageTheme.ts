@@ -13,83 +13,94 @@ import {
 import type { ContentStage, ContentTrack } from '../../types'
 import { getTrackStages } from '../../utils/contentWorkflow'
 
-/**
- * How each column of بورد تولید looks: its own colour, icon and step number, so neighbouring stages never blur
- * together. `نیاز به اصلاح` is a side branch (a card only enters it from `تایید بیک‌محمدلو` and goes back there), so it
- * has no step number and no forward arrow out of it. Static class names only: Tailwind must see them whole.
- */
-
 export interface StageTheme {
   icon: LucideIcon
-  /** Column body: a soft tint and a matching border, so white cards stand out. */
   body: string
-  /** Header strip. */
   header: string
-  /** Step number (or return icon) badge. */
+  topBar: string
+  dot: string
   badge: string
-  /** The stage icon. */
   iconColor: string
-  /** Card count. */
   count: string
 }
 
-/** The column palettes, shared with the sales board. */
+/**
+ * Unified calm studio Kanban column palettes shared by content and sales boards.
+ * Neutral recessed column shells with a crisp 2px top stage accent line and subtle header-only tint
+ * so lifted task/lead cards hold primary visual focus in both Light and Dark themes.
+ */
 export const STAGE_PALETTE = {
   slate: {
-    body: 'border-slate-200 bg-slate-50',
-    header: 'border-slate-200 bg-slate-100/80 text-slate-900',
-    badge: 'bg-slate-600 text-white',
-    iconColor: 'text-slate-500',
-    count: 'bg-white text-slate-700 ring-slate-200',
+    body: 'border-edge bg-rail/60',
+    header: 'border-edge-subtle bg-subtle/50 text-ink',
+    topBar: 'bg-tone-neutral-dot',
+    dot: 'bg-tone-neutral-dot',
+    badge: 'border border-edge-strong bg-surface text-ink-secondary',
+    iconColor: 'text-ink-muted',
+    count: 'border-edge bg-subtle text-ink-secondary',
   },
   sky: {
-    body: 'border-sky-200/80 bg-sky-50/60',
-    header: 'border-sky-200/80 bg-sky-100/70 text-sky-950',
-    badge: 'bg-sky-600 text-white',
-    iconColor: 'text-sky-600',
-    count: 'bg-white text-sky-800 ring-sky-200',
+    body: 'border-edge bg-rail/60',
+    header: 'border-edge-subtle bg-tone-sky-bg/45 text-ink',
+    topBar: 'bg-tone-sky-dot',
+    dot: 'bg-tone-sky-dot',
+    badge: 'border border-tone-sky-border bg-tone-sky-bg text-tone-sky-text',
+    iconColor: 'text-tone-sky-text',
+    count: 'border-edge bg-subtle text-ink-secondary',
   },
   indigo: {
-    body: 'border-indigo-200/80 bg-indigo-50/50',
-    header: 'border-indigo-200/80 bg-indigo-100/60 text-indigo-950',
-    badge: 'bg-indigo-600 text-white',
-    iconColor: 'text-indigo-600',
-    count: 'bg-white text-indigo-800 ring-indigo-200',
+    body: 'border-edge bg-rail/60',
+    header: 'border-edge-subtle bg-tone-cobalt-bg/45 text-ink',
+    topBar: 'bg-accent',
+    dot: 'bg-accent',
+    badge: 'border border-tone-cobalt-border bg-tone-cobalt-bg text-accent-text',
+    iconColor: 'text-accent-text',
+    count: 'border-edge bg-subtle text-ink-secondary',
   },
   cyan: {
-    body: 'border-cyan-200/80 bg-cyan-50/60',
-    header: 'border-cyan-200/80 bg-cyan-100/60 text-cyan-950',
-    badge: 'bg-cyan-700 text-white',
-    iconColor: 'text-cyan-700',
-    count: 'bg-white text-cyan-800 ring-cyan-200',
+    body: 'border-edge bg-rail/60',
+    header: 'border-edge-subtle bg-cyan-500/8 text-ink',
+    topBar: 'bg-cyan-600 dark:bg-cyan-400',
+    dot: 'bg-cyan-600 dark:bg-cyan-400',
+    badge: 'border border-cyan-700/20 bg-cyan-500/12 text-cyan-800 dark:border-cyan-400/25 dark:bg-cyan-400/14 dark:text-cyan-300',
+    iconColor: 'text-cyan-700 dark:text-cyan-300',
+    count: 'border-edge bg-subtle text-ink-secondary',
   },
   amber: {
-    body: 'border-amber-200/80 bg-amber-50/60',
-    header: 'border-amber-200/80 bg-amber-100/60 text-amber-950',
-    badge: 'bg-amber-600 text-white',
-    iconColor: 'text-amber-600',
-    count: 'bg-white text-amber-800 ring-amber-200',
+    body: 'border-edge bg-rail/60',
+    header: 'border-edge-subtle bg-tone-amber-bg/45 text-ink',
+    topBar: 'bg-tone-amber-dot',
+    dot: 'bg-tone-amber-dot',
+    badge: 'border border-tone-amber-border bg-tone-amber-bg text-tone-amber-text',
+    iconColor: 'text-tone-amber-text',
+    count: 'border-edge bg-subtle text-ink-secondary',
   },
   rose: {
-    body: 'border-rose-200/80 bg-rose-50/60',
-    header: 'border-rose-200/80 bg-rose-100/60 text-rose-950',
-    badge: 'bg-rose-600 text-white',
-    iconColor: 'text-rose-600',
-    count: 'bg-white text-rose-800 ring-rose-200',
+    body: 'border-tone-rose-border/75 bg-rail/60',
+    header: 'border-edge-subtle bg-tone-crimson-bg/50 text-ink',
+    topBar: 'bg-tone-crimson-dot',
+    dot: 'bg-tone-crimson-dot',
+    badge: 'border border-tone-crimson-border bg-tone-crimson-bg text-tone-crimson-text',
+    iconColor: 'text-tone-crimson-text',
+    count: 'border-tone-crimson-border/60 bg-subtle text-tone-crimson-text',
   },
   teal: {
-    body: 'border-teal-200/80 bg-teal-50/60',
-    header: 'border-teal-200/80 bg-teal-100/60 text-teal-950',
-    badge: 'bg-teal-600 text-white',
-    iconColor: 'text-teal-600',
-    count: 'bg-white text-teal-800 ring-teal-200',
+    body: 'border-edge bg-rail/60',
+    header: 'border-edge-subtle bg-teal-500/8 text-ink',
+    topBar: 'bg-teal-600 dark:bg-teal-400',
+    dot: 'bg-teal-600 dark:bg-teal-400',
+    badge: 'border border-teal-700/20 bg-teal-500/12 text-teal-800 dark:border-teal-400/25 dark:bg-teal-400/14 dark:text-teal-300',
+    iconColor: 'text-teal-700 dark:text-teal-300',
+    count: 'border-edge bg-subtle text-ink-secondary',
   },
   emerald: {
-    body: 'border-emerald-200/80 bg-emerald-50/60',
-    header: 'border-emerald-200/80 bg-emerald-100/60 text-emerald-950',
-    badge: 'bg-emerald-600 text-white',
-    iconColor: 'text-emerald-600',
-    count: 'bg-white text-emerald-800 ring-emerald-200',
+    body: 'border-edge bg-rail/60',
+    header: 'border-edge-subtle bg-tone-emerald-bg/45 text-ink',
+    topBar: 'bg-tone-emerald-dot',
+    dot: 'bg-tone-emerald-dot',
+    badge: 'border border-tone-emerald-border bg-tone-emerald-bg text-tone-emerald-text',
+    iconColor: 'text-tone-emerald-text',
+    count: 'border-edge bg-subtle text-ink-secondary',
   },
 } as const
 
@@ -112,12 +123,10 @@ export function getStageTheme(track: ContentTrack, stage: ContentStage): StageTh
   return (track === 'text' ? TEXT_THEMES[stage] : undefined) ?? REELS_THEMES[stage]
 }
 
-/** A side branch: entered from review and left back to review, never a step on the way to publishing. */
 export function isSideBranchStage(stage: ContentStage): boolean {
   return stage === 'needs_revision'
 }
 
-/** The 1-based step of a stage on its track's main line, or `null` for the side branch. */
 export function getStageStep(track: ContentTrack, stage: ContentStage): number | null {
   if (isSideBranchStage(stage)) return null
   const mainLine = getTrackStages(track).filter((candidate) => !isSideBranchStage(candidate))
@@ -125,10 +134,6 @@ export function getStageStep(track: ContentTrack, stage: ContentStage): number |
   return index === -1 ? null : index + 1
 }
 
-/**
- * What sits between a column and the next one: a forward arrow on the main line, a return mark before the
- * side branch, and nothing after it (it does not lead to the next column).
- */
 export type StageConnector = 'forward' | 'return' | 'none'
 
 export function getStageConnector(current: ContentStage, next: ContentStage): StageConnector {

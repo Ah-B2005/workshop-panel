@@ -81,9 +81,9 @@ function ContactOwnerSelector({
   const id = useId()
   return (
     <div>
-      <p id={`${id}-label`} className="mb-1.5 text-sm font-medium text-slate-700">
+      <p id={`${id}-label`} className="mb-1.5 text-sm font-medium text-ink-secondary">
         {SALES_CONTACT_OWNER_LABEL}
-        <span className="ms-1 text-rose-600">*</span>
+        <span className="ms-1 text-tone-crimson-text">*</span>
       </p>
       <div role="group" aria-labelledby={`${id}-label`} className="flex flex-wrap gap-2">
         {SALES_CONTACT_OWNER_IDS.map((memberId) => {
@@ -157,7 +157,7 @@ export function ApproveCompanyModal({
             error={error}
           />
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
             انصراف
           </button>
@@ -246,20 +246,20 @@ export function ToWorkshopModal({
             error={errors.followUpDate}
           />
 
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-700">
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-edge bg-subtle/70 px-3 py-2.5 text-sm text-ink-secondary">
             <input
               type="checkbox"
               checked={referralCardSent}
               onChange={(event) => setReferralCardSent(event.target.checked)}
-              className="mt-1 size-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              className="mt-1 size-4 shrink-0 rounded border-edge-strong text-accent-text focus:ring-accent-ring"
             />
             <span>
               {SALES_REFERRAL_SENT_LABEL}
-              <span className="mt-0.5 block text-xs text-slate-500">یادآور اختیاری برای ثبت اثبات پورسانت</span>
+              <span className="mt-0.5 block text-xs text-ink-muted">یادآور اختیاری برای ثبت اثبات پورسانت</span>
             </span>
           </label>
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
             انصراف
           </button>
@@ -324,8 +324,8 @@ export function QuoteGateModal({
       <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-700">
-              نوع پرینت<span className="ms-1 text-rose-600">*</span>
+            <p className="mb-1.5 text-sm font-medium text-ink-secondary">
+              نوع پرینت<span className="ms-1 text-tone-crimson-text">*</span>
             </p>
             <SegmentedControl
               label="نوع پرینت"
@@ -381,12 +381,12 @@ export function QuoteGateModal({
             error={errors.followUpDate}
           />
 
-          <p className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
-            <Info aria-hidden className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+          <p className="flex items-start gap-2 rounded-lg bg-subtle px-3 py-2 text-xs leading-5 text-ink-secondary">
+            <Info aria-hidden className="mt-0.5 size-3.5 shrink-0 text-ink-muted" />
             مبلغ اعلامی تا زمان ثبت «۴. سفارش قطعی» وارد جمع‌های مالی و پورسانت نمی‌شود.
           </p>
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
             انصراف
           </button>
@@ -475,7 +475,7 @@ export function MissingInfoModal({
             error={errors.followUpDate}
           />
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
             انصراف
           </button>
@@ -534,9 +534,9 @@ export function ReQuoteModal({
       <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
           {lead.estimatedValue !== null && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
+            <div className="rounded-lg border border-edge bg-subtle px-3 py-2 text-xs leading-5 text-ink-secondary">
               قیمت و نوع پرینت قبلی به‌عنوان مرجع حفظ می‌شوند:{' '}
-              <span className="font-semibold text-slate-800 tabular-nums">{formatToman(lead.estimatedValue)}</span>
+              <span className="font-semibold text-ink tabular-nums">{formatToman(lead.estimatedValue)}</span>
               {' · '}
               <span>{PRINT_CATEGORY_RATE_LABELS[lead.printCategory === 'metal' ? 'metal' : 'standard']}</span>
             </div>
@@ -572,7 +572,7 @@ export function ReQuoteModal({
             error={errors.followUpDate}
           />
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
             انصراف
           </button>
@@ -641,13 +641,13 @@ export function ReopenLeadModal({
             error={error}
           />
           {lead.hasWorkshopHistory && (
-            <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
-              <Info aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
+            <p className="flex items-start gap-2 rounded-lg bg-tone-amber-bg px-3 py-2 text-xs leading-5 text-tone-amber-text">
+              <Info aria-hidden className="mt-0.5 size-3.5 shrink-0 text-tone-amber-dot" />
               سابقه کارگاه این سرنخ حفظ می‌شود.
             </p>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
             انصراف
           </button>

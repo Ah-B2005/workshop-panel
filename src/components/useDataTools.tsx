@@ -182,7 +182,7 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
           onConfirm={() => confirmReplace('demo')}
         >
           <p>همه داده‌های فعلی پنل با داده‌های نمونه آزمایشی جایگزین می‌شود:</p>
-          <ul className="list-disc space-y-1 ps-5 text-slate-600">
+          <ul className="list-disc space-y-1 ps-5 text-ink-secondary">
             <li>
               {canAccessSite
                 ? `محتوا، سرنخ‌ها و سفارش‌ها، مالی، کارها، جلسه‌ها، پایگاه دانش و ${SITE_SUPPORT_TITLE}`
@@ -190,7 +190,7 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
             </li>
             <li>تاریخ‌های نمونه نسبت به امروز چیده می‌شوند</li>
           </ul>
-          <p className="text-slate-600">حساب فعلی وارد می‌ماند.</p>
+          <p className="text-ink-secondary">حساب فعلی وارد می‌ماند.</p>
         </ReplaceDialog>
       )}
       {replaceKind === 'clean' && canBackup && (
@@ -203,12 +203,12 @@ export function useDataTools(): { actions: DataToolActions; dialogs: ReactNode }
           onConfirm={() => confirmReplace('clean')}
         >
           <p>همه داده‌های آزمایشی پاک می‌شود تا تیم کار واقعی را از صفر ثبت کند:</p>
-          <ul className="list-disc space-y-1 ps-5 text-slate-600">
+          <ul className="list-disc space-y-1 ps-5 text-ink-secondary">
             <li>محتوا، سرنخ‌ها و سفارش‌ها، هزینه‌ها، حق‌الزحمه‌های ثبت‌شده، کارها، جلسه‌ها و آمار</li>
             <li>روز آفیش بدون تاریخ و عنوان می‌ماند، با چک‌لیست استاندارد تیک‌نخورده</li>
             {canAccessSite && <li>{SITE_SUPPORT_TITLE} خالی می‌شود: درخواست‌ها، آرشیو و وضعیت سایت</li>}
           </ul>
-          <p className="text-slate-600">
+          <p className="text-ink-secondary">
             می‌ماند: سه عضو تیم، حق‌الزحمه ثابت قرارداد و یادداشت «خلاصه تعهدات قرارداد». حساب فعلی هم وارد می‌ماند.
           </p>
         </ReplaceDialog>

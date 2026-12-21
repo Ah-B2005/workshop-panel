@@ -37,7 +37,7 @@ export function ReferralsTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-ink-secondary">
           {toPersianDigits(`مشتریانی که از پیج و پیام‌رسان معرفی کرده‌اید (${referrals.length})`)}
         </p>
         <button type="button" onClick={() => setIsAdding(true)} className={buttonClass('primary')}>
@@ -48,17 +48,17 @@ export function ReferralsTab() {
 
       <section aria-label="مشتریان معرفی‌شده" className={CARD}>
         {referrals.length > 0 ? (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-edge-subtle">
             {referrals.map((lead) => {
               const status = referralStatusOf(lead)
               return (
                 <li key={lead.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold break-words text-slate-900">{getLeadName(lead) || 'بدون نام'}</p>
+                    <p className="text-sm font-semibold break-words text-ink">{getLeadName(lead) || 'بدون نام'}</p>
                     {lead.request.trim() && (
-                      <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-slate-600">{lead.request.trim()}</p>
+                      <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-ink-secondary">{lead.request.trim()}</p>
                     )}
-                    <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                       <SourcePill source={lead.source} />
                       <span className="inline-flex items-center gap-1">
                         <CalendarDays aria-hidden className="size-3.5" />

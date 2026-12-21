@@ -7,7 +7,6 @@ interface MemberPickerProps<T extends UserId> {
   options: readonly T[]
   value: T | null
   onChange: (value: T | null) => void
-  /** Adds an option that clears the choice. */
   noneLabel?: string
   isLabelHidden?: boolean
 }
@@ -23,7 +22,7 @@ export function MemberPicker<T extends UserId>({
 }: MemberPickerProps<T>) {
   return (
     <div role="group" aria-label={label}>
-      {!isLabelHidden && <p className="mb-1.5 text-sm font-medium text-slate-700">{label}</p>}
+      {!isLabelHidden && <p className="mb-1.5 text-xs font-medium text-ink-secondary">{label}</p>}
       <div className="flex flex-wrap gap-1.5">
         {options.map((id) => {
           const user = findUser(id)
@@ -35,13 +34,13 @@ export function MemberPicker<T extends UserId>({
               type="button"
               aria-pressed={isSelected}
               onClick={() => onChange(id)}
-              className={`inline-flex min-h-10 items-center gap-2 rounded-full border ps-1 pe-3 text-sm transition-colors disabled:cursor-not-allowed sm:min-h-9 ${
+              className={`inline-flex min-h-10 items-center gap-2 rounded-full border ps-1 pe-3 text-sm transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed sm:min-h-9 ${
                 isSelected
-                  ? 'border-indigo-600 bg-indigo-600 font-medium text-white shadow-xs'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60 disabled:hover:bg-white'
+                  ? 'border-accent bg-accent-soft font-semibold text-ink shadow-card'
+                  : 'border-edge bg-surface text-ink-secondary hover:border-edge-strong hover:bg-subtle hover:text-ink disabled:opacity-60 disabled:hover:bg-surface'
               }`}
             >
-              <UserAvatar user={user} size="sm" tone={isSelected ? 'inverted' : 'default'} isDecorative />
+              <UserAvatar user={user} size="sm" isDecorative />
               {user.name}
             </button>
           )
@@ -51,10 +50,10 @@ export function MemberPicker<T extends UserId>({
             type="button"
             aria-pressed={value === null}
             onClick={() => onChange(null)}
-            className={`inline-flex min-h-10 items-center rounded-full border px-3 text-sm transition-colors disabled:cursor-not-allowed sm:min-h-9 ${
+            className={`inline-flex min-h-10 items-center rounded-full border px-3 text-sm transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed sm:min-h-9 ${
               value === null
-                ? 'border-indigo-600 bg-indigo-600 font-medium text-white shadow-xs'
-                : 'border-dashed border-slate-300 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-60 disabled:hover:bg-white'
+                ? 'border-accent-border bg-elevated font-semibold text-ink shadow-card'
+                : 'border-dashed border-edge-strong bg-surface text-ink-muted hover:bg-subtle hover:text-ink disabled:opacity-60 disabled:hover:bg-surface'
             }`}
           >
             {noneLabel}

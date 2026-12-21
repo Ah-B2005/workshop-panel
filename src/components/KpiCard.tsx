@@ -1,15 +1,15 @@
 import type { LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { CARD } from './ui'
+import type { CSSProperties, ReactNode } from 'react'
+import { useSpotlight } from '../hooks/useSpotlight'
 
 export type KpiTone = 'indigo' | 'emerald' | 'amber' | 'sky' | 'rose'
 
 const ICON_TONES: Record<KpiTone, string> = {
-  indigo: 'bg-indigo-50 text-indigo-600 ring-indigo-100',
-  emerald: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
-  amber: 'bg-amber-50 text-amber-600 ring-amber-100',
-  sky: 'bg-sky-50 text-sky-600 ring-sky-100',
-  rose: 'bg-rose-50 text-rose-600 ring-rose-100',
+  indigo: 'bg-tone-cobalt-bg text-tone-cobalt-text border-tone-cobalt-border',
+  emerald: 'bg-tone-emerald-bg text-tone-emerald-text border-tone-emerald-border',
+  amber: 'bg-tone-amber-bg text-tone-amber-text border-tone-amber-border',
+  sky: 'bg-tone-sky-bg text-tone-sky-text border-tone-sky-border',
+  rose: 'bg-tone-crimson-bg text-tone-crimson-text border-tone-crimson-border',
 }
 
 interface KpiCardProps {
@@ -17,37 +17,62 @@ interface KpiCardProps {
   tone: KpiTone
   label: ReactNode
   value: ReactNode
-  /** Shown smaller beside the value, e.g. `تومان`. */
   unit?: string
   hint?: ReactNode
-  /** At most one or two pills, kept beside the label. */
   badge?: ReactNode
-  /** Progress bar or extra detail under the figure. */
   children?: ReactNode
+  staggerIndex?: number
+  isHighlighted?: boolean
 }
 
-export function KpiCard({ icon: Icon, tone, label, value, unit, hint, badge, children }: KpiCardProps) {
+export function KpiCard({
+  icon: Icon,
+  tone,
+  label,
+  value,
+  unit,
+  hint,
+  badge,
+  children,
+  staggerIndex,
+  isHighlighted = false,
+}: KpiCardProps) {
+  const spotlight = useSpotlight()
+  const delayMs = staggerIndex !== undefined ? Math.min(staggerIndex, 6) * 65 : 0
+  const style: CSSProperties | undefined =
+    staggerIndex !== undefined ? { animationDelay: `${delayMs}ms` } : undefined
+  const figureStyle: CSSProperties = { animationDelay: `${delayMs + 120}ms` }
+
   return (
-    <div className={`${CARD} flex flex-col p-4`}>
-      <div className="flex items-start justify-between gap-2">
+    <div
+      style={style}
+      {...spotlight}
+      className={`studio-kpi-card spotlight-surface flex flex-col overflow-hidden p-4 sm:p-5 ${
+        isHighlighted ? 'hero-studio-wash border-accent/35' : ''
+      } ${staggerIndex !== undefined ? 'animate-card-in' : ''}`}
+    >
+      {isHighlighted && (
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-accent" />
+      )}
+      <div className="relative z-[1] flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <span
-            className={`flex size-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${ICON_TONES[tone]}`}
+            className={`studio-keycap flex size-8.5 shrink-0 items-center justify-center rounded-lg border ${ICON_TONES[tone]}`}
           >
-            <Icon aria-hidden className="size-4.5" />
+            <Icon aria-hidden className="size-4" />
           </span>
-          <p className="text-sm font-medium text-slate-600">{label}</p>
+          <p className="text-xs font-medium text-ink-muted">{label}</p>
         </div>
         {badge}
       </div>
-      <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-2xl font-bold whitespace-nowrap text-slate-900 tabular-nums">
+      <p style={figureStyle} className="kpi-figure-in relative z-[1] mt-4 flex flex-wrap items-baseline gap-x-1.5">
+        <span className="text-[26px] leading-none font-semibold whitespace-nowrap text-ink tabular-nums">
           {value}
         </span>
-        {unit && <span className="text-sm text-slate-500">{unit}</span>}
+        {unit && <span className="text-xs font-normal text-ink-muted">{unit}</span>}
       </p>
-      {hint && <div className="mt-1 text-xs leading-5 text-slate-500">{hint}</div>}
-      {children && <div className="mt-3">{children}</div>}
+      {hint && <div className="relative z-[1] mt-2 text-xs leading-5 text-ink-secondary">{hint}</div>}
+      {children && <div className="relative z-[1] mt-3.5">{children}</div>}
     </div>
   )
 }
@@ -55,11 +80,13 @@ export function KpiCard({ icon: Icon, tone, label, value, unit, hint, badge, chi
 interface MeterSegment {
   value: number
   className: string
+  /** Add slow specular shimmer sweep for completed/published fill segments. */
+  shimmer?: boolean
 }
 
 /**
- * Thin bar of one or more segments, filling from the start edge. `markerAt` draws a tick, e.g. a minimum
- * target. `label` is what a screen reader hears instead of the bar.
+ * Precision 8px layered graduated track, filling from inline-start with a 700ms mount reveal.
+ * Supports solid shimmering completed segments and 45° diagonal 3D-infill hatch for in-progress work.
  */
 export function MeterBar({
   segments,
@@ -76,15 +103,20 @@ export function MeterBar({
   const scale = Math.max(max, total, 1)
 
   return (
-    <div role="img" aria-label={label} className="relative h-2 w-full rounded-full bg-slate-100">
-      <div className="flex h-full gap-0.5">
+    <div role="img" aria-label={label} className="meter-track-layered relative h-2.5 w-full rounded-full">
+      <div className="flex h-full gap-0.5 overflow-hidden rounded-full p-[1.5px]">
         {segments.map(
           (segment, index) =>
             segment.value > 0 && (
               <span
                 key={index}
-                className={`h-full rounded-full ${segment.className}`}
-                style={{ width: `${(segment.value / scale) * 100}%` }}
+                className={`relative h-full overflow-hidden rounded-full transition-[width] duration-300 meter-fill-reveal ${
+                  segment.shimmer ? 'meter-shimmer-sweep' : ''
+                } ${segment.className}`}
+                style={{
+                  width: `${(segment.value / scale) * 100}%`,
+                  animationDelay: `${140 + index * 110}ms`,
+                }}
               />
             ),
         )}
@@ -92,7 +124,7 @@ export function MeterBar({
       {markerAt !== undefined && markerAt > 0 && (
         <span
           aria-hidden
-          className="absolute -inset-y-1 w-0.5 rounded-full bg-slate-400"
+          className="absolute -inset-y-1 w-[2px] rounded-full bg-ink-secondary shadow-[0_0_0_1px_var(--surface-card)]"
           style={{ insetInlineStart: `${(markerAt / scale) * 100}%` }}
         />
       )}

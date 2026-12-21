@@ -96,7 +96,13 @@ export function SalesFinancePage() {
         onChange={setRequestedTab}
       />
 
-      <div role="tabpanel" id={tabPanelId(ID_PREFIX, tab)} aria-labelledby={tabId(ID_PREFIX, tab)}>
+      <div
+        key={tab}
+        role="tabpanel"
+        id={tabPanelId(ID_PREFIX, tab)}
+        aria-labelledby={tabId(ID_PREFIX, tab)}
+        className="motion-safe:animate-view-in"
+      >
         {tab === 'inbox' && (
           <B2BInboxTab key={linkVisit} onOpen={openLead} onCreate={() => setProposal({ mode: 'create' })} />
         )}

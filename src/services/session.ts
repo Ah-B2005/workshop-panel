@@ -12,6 +12,39 @@ import { toEnglishDigits } from '../utils/format'
 /** Exported so other open tabs can follow a sign-out or a member switch (`storage` events). */
 export const SESSION_KEY = 'workshop-panel:session'
 
+/** Standalone UI theme key, kept outside app state and JSON backups. Default is light. */
+export const THEME_KEY = 'ui-theme'
+export type UiTheme = 'light' | 'dark'
+
+export function readStoredTheme(): UiTheme {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
+export function saveStoredTheme(theme: UiTheme): void {
+  try {
+    localStorage.setItem(THEME_KEY, theme)
+  } catch {
+    // Storage is blocked: keep theme in memory for this session only.
+  }
+}
+
+export function applyTheme(theme: UiTheme): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.classList.toggle('dark', theme === 'dark')
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (meta) meta.content = theme === 'dark' ? '#0e0e0d' : '#f3f2ee'
+}
+
+export function initTheme(): UiTheme {
+  const theme = readStoredTheme()
+  applyTheme(theme)
+  return theme
+}
+
 /** Shared demo passcode for local testing, shown openly on the login screen. */
 export const DEMO_PASSCODE = '1234'
 

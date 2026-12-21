@@ -14,10 +14,10 @@ export function PlatformBadges({ item }: { item: Pick<ContentItem, 'track' | 'pl
       {getContentPlatforms(item).map((platform) => (
         <span
           key={platform}
-          className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] leading-4 font-medium text-slate-600"
+          className="inline-flex items-center rounded-md bg-subtle px-1.5 py-0.5 text-[11px] leading-4 font-medium text-ink-secondary"
         >
           {PLATFORM_LABELS[platform]}
-          {isStoryPlatform(item, platform) && <span className="ms-1 text-slate-500">(استوری)</span>}
+          {isStoryPlatform(item, platform) && <span className="ms-1 text-ink-muted">(استوری)</span>}
         </span>
       ))}
     </span>
@@ -36,7 +36,7 @@ export function LinkChip({ url, label, accessibleLabel }: { url: string | undefi
       href={href}
       {...EXTERNAL_LINK_PROPS}
       aria-label={accessibleLabel ?? `باز کردن ${label}`}
-      className="relative z-10 inline-flex min-h-8 items-center gap-1 rounded-full border border-indigo-200 bg-white px-2.5 text-xs font-medium text-indigo-700 transition-colors hover:bg-indigo-50 hover:text-indigo-900"
+      className="relative z-10 inline-flex min-h-8 items-center gap-1 rounded-full border border-accent-border bg-surface px-2.5 text-xs font-medium text-tone-cobalt-text transition-colors hover:bg-accent-soft hover:text-tone-cobalt-text"
     >
       <ExternalLink aria-hidden className="size-3" />
       {label}

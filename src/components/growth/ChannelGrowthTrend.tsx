@@ -1,5 +1,5 @@
 import { CalendarClock, Eye, LineChart, Plus, Send, Trash2, Users, type LucideIcon } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import {
   CHANNEL_COUNT_LABELS,
   GROWTH_BASELINE_LABEL,
@@ -31,6 +31,7 @@ import {
   type GrowthRange,
   type GrowthRangePreset,
 } from '../../utils/channelGrowth'
+import { formatChannelDelta } from '../../utils/channelGrowth'
 import { formatJalali } from '../../utils/jalali'
 import { channelGrowthReadOnlyText } from '../../utils/permissions'
 import { JalaliDatePicker } from '../JalaliDatePicker'
@@ -41,10 +42,184 @@ import { GrowthDeltaPill } from './GrowthFields'
 import { GrowthBaselineModal, OffCycleReadingModal } from './GrowthReadingModals'
 import { useChannelGrowthActions } from './useChannelGrowthActions'
 
-const PLATFORM_TILES: Record<ContentPlatform, { icon: LucideIcon; tone: KpiTone }> = {
-  instagram: { icon: Users, tone: 'rose' },
-  telegram: { icon: Send, tone: 'sky' },
-  bale: { icon: Users, tone: 'emerald' },
+const PLATFORM_TILES: Record<ContentPlatform, { icon: LucideIcon; tone: KpiTone; stroke: string }> = {
+  instagram: { icon: Users, tone: 'rose', stroke: 'var(--tone-crimson-dot)' },
+  telegram: { icon: Send, tone: 'sky', stroke: 'var(--tone-sky-dot)' },
+  bale: { icon: Users, tone: 'emerald', stroke: 'var(--tone-emerald-dot)' },
+}
+
+interface SparkPoint {
+  date: ISODate
+  value: number
+  delta: number | null
+}
+
+/**
+ * Full-width, taller (`h-12`) pure-SVG growth chart with:
+ * - One-time `IntersectionObserver` (`threshold: 0.2`) draw-in animation via `pathLength="100"`
+ * - Interactive RTL-safe hover crosshair (`getBoundingClientRect().left` because SVG X always runs LTR)
+ * - Live readout callback reporting the hovered week's exact date, count, and delta
+ */
+function GrowthSparkline({
+  points: data,
+  color,
+  isVisible,
+  staggerMs,
+  onHover,
+}: {
+  points: readonly SparkPoint[]
+  color: string
+  isVisible: boolean
+  staggerMs: number
+  onHover: (point: SparkPoint | null) => void
+}) {
+  const uid = useId().replace(/:/g, '')
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [activeIdx, setActiveIdx] = useState<number | null>(null)
+  if (data.length < 2) return null
+
+  const values = data.map((d) => d.value)
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const span = max - min
+  const width = 240
+  const height = 48
+  const padX = 6
+  const padY = 8
+  const coords = data.map((d, idx) => {
+    const x = padX + (idx / (data.length - 1)) * (width - padX * 2)
+    const y = span === 0 ? height / 2 : padY + (1 - (d.value - min) / span) * (height - padY * 2)
+    return { x, y }
+  })
+  const linePath = coords.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+  const areaPath = `${linePath} L${coords[coords.length - 1].x.toFixed(1)} ${height} L${coords[0].x.toFixed(1)} ${height}Z`
+  const last = coords[coords.length - 1]
+  const activeCoord = activeIdx !== null ? coords[activeIdx] : null
+
+  const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    const svg = svgRef.current
+    if (!svg) return
+    const rect = svg.getBoundingClientRect()
+    if (rect.width <= 0) return
+    // SVG X coordinate always runs left-to-right regardless of document dir="rtl"
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+    const idx = Math.round(ratio * (data.length - 1))
+    setActiveIdx(idx)
+    onHover(data[idx] ?? null)
+  }
+
+  const handlePointerLeave = () => {
+    setActiveIdx(null)
+    onHover(null)
+  }
+
+  return (
+    <svg
+      ref={svgRef}
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      aria-hidden="true"
+      className="h-12 w-full cursor-crosshair overflow-visible"
+    >
+      <defs>
+        <linearGradient id={`${uid}-sp`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor={color} stopOpacity="0.24" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path
+        d={areaPath}
+        fill={`url(#${uid}-sp)`}
+        className={isVisible ? 'spark-area-drawn' : 'spark-area-hidden'}
+        style={isVisible ? { animationDelay: `${staggerMs + 220}ms` } : undefined}
+      />
+      <path
+        d={linePath}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        pathLength={100}
+        className={isVisible ? 'spark-line-drawn' : 'spark-line-hidden'}
+        style={isVisible ? { animationDelay: `${staggerMs}ms` } : undefined}
+      />
+      {activeCoord ? (
+        <>
+          <line
+            x1={activeCoord.x}
+            y1={2}
+            x2={activeCoord.x}
+            y2={height}
+            stroke={color}
+            strokeOpacity="0.45"
+            strokeWidth="1"
+            strokeDasharray="2 2"
+          />
+          <circle cx={activeCoord.x} cy={activeCoord.y} r="4.5" fill={color} fillOpacity="0.24" />
+          <circle cx={activeCoord.x} cy={activeCoord.y} r="2.8" fill={color} />
+        </>
+      ) : (
+        <circle
+          cx={last.x}
+          cy={last.y}
+          r="2.8"
+          fill={color}
+          className={isVisible ? 'spark-area-drawn' : 'spark-area-hidden'}
+          style={isVisible ? { animationDelay: `${staggerMs + 680}ms` } : undefined}
+        />
+      )}
+    </svg>
+  )
+}
+
+function GrowthPlatformCard({
+  platform,
+  latest,
+  latestDate,
+  net,
+  series,
+  isVisible,
+  staggerIndex,
+}: {
+  platform: ContentPlatform
+  latest: number | null
+  latestDate: ISODate | null
+  net: number | null
+  series: readonly SparkPoint[]
+  isVisible: boolean
+  staggerIndex: number
+}) {
+  const [hovered, setHovered] = useState<SparkPoint | null>(null)
+  const displayValue = hovered ? formatChannelCount(hovered.value) : formatChannelCount(latest)
+  const displayDelta = hovered ? hovered.delta : net
+  const hintText = hovered
+    ? `${formatJalali(hovered.date, 'long')}${hovered.delta !== null ? ` · تغییر: ${formatChannelDelta(hovered.delta)}` : ''}`
+    : latestDate
+      ? `آخرین ثبت: ${formatJalali(latestDate, 'long')} · رشد خالص در بازه`
+      : 'در این بازه ثبت نشده'
+
+  return (
+    <KpiCard
+      icon={PLATFORM_TILES[platform].icon}
+      tone={PLATFORM_TILES[platform].tone}
+      staggerIndex={staggerIndex}
+      label={CHANNEL_COUNT_LABELS[platform]}
+      value={displayValue}
+      badge={<GrowthDeltaPill delta={displayDelta} />}
+      hint={<span className="tabular-nums">{hintText}</span>}
+    >
+      <GrowthSparkline
+        points={series}
+        color={PLATFORM_TILES[platform].stroke}
+        isVisible={isVisible}
+        staggerMs={staggerIndex * 120}
+        onHover={setHovered}
+      />
+    </KpiCard>
+  )
 }
 
 const PRESET_OPTIONS: readonly { value: GrowthRangePreset; label: string }[] = [
@@ -71,7 +246,28 @@ export function ChannelGrowthTrend() {
   const [customFrom, setCustomFrom] = useState<ISODate | null>(null)
   const [customTo, setCustomTo] = useState<ISODate | null>(null)
   const [dialog, setDialog] = useState<'offCycle' | 'baseline' | null>(null)
+  const [chartsVisible, setChartsVisible] = useState(
+    () => typeof IntersectionObserver !== 'function',
+  )
+  const chartsRef = useRef<HTMLDivElement>(null)
   const isDeleting = useRef(false)
+
+  useEffect(() => {
+    if (chartsVisible) return
+    const node = chartsRef.current
+    if (!node) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setChartsVisible(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.2 },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [chartsVisible])
 
   const baseline = getGrowthBaseline(data.settings)
   const timeline = buildGrowthTimeline(baseline, getGrowthSnapshots(data.settings))
@@ -108,13 +304,13 @@ export function ChannelGrowthTrend() {
 
   return (
     <section aria-labelledby={titleId} className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge-subtle px-4 py-3">
         <div className="min-w-0">
-          <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <LineChart aria-hidden className="size-4 text-indigo-600" />
+          <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <LineChart aria-hidden className="size-4 text-accent-text" />
             {GROWTH_TREND_TITLE}
           </h3>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-ink-muted">
             هر تغییر نسبت به آمار پیش از خودش سنجیده می‌شود، حتی وقتی آن آمار بیرون از بازه انتخابی است.
           </p>
         </div>
@@ -139,9 +335,9 @@ export function ChannelGrowthTrend() {
         {!canLogGrowth && (
           <p
             role="note"
-            className="flex items-start gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm leading-6 text-sky-900 ring-1 ring-sky-200 ring-inset"
+            className="flex items-start gap-2 rounded-lg bg-tone-sky-bg px-3 py-2 text-sm leading-6 text-tone-sky-text ring-1 ring-tone-sky-border ring-inset"
           >
-            <Eye aria-hidden className="mt-1 size-4 shrink-0 text-sky-600" />
+            <Eye aria-hidden className="mt-1 size-4 shrink-0 text-tone-sky-dot" />
             {channelGrowthReadOnlyText()}
           </p>
         )}
@@ -172,9 +368,9 @@ export function ChannelGrowthTrend() {
           )}
         </div>
         {isRangeValid ? (
-          <p className="text-xs text-slate-500">{`بازه: ${growthRangeLabel(range)}`}</p>
+          <p className="text-xs text-ink-muted">{`بازه: ${growthRangeLabel(range)}`}</p>
         ) : (
-          <p role="alert" className="text-xs text-rose-700">
+          <p role="alert" className="text-xs text-tone-crimson-text">
             ابتدای بازه باید پیش از پایان آن باشد.
           </p>
         )}
@@ -187,31 +383,44 @@ export function ChannelGrowthTrend() {
           />
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {GROWTH_PLATFORMS.map((platform) => {
+            <div ref={chartsRef} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {GROWTH_PLATFORMS.map((platform, idx) => {
                 const entry = summary[platform]
+                const series: SparkPoint[] = [
+                  ...(baseline && typeof baseline.counts[platform] === 'number'
+                    ? [{ date: baseline.date, value: baseline.counts[platform]!, delta: null }]
+                    : []),
+                  ...rows.flatMap((row) =>
+                    typeof row.snapshot.counts[platform] === 'number'
+                      ? [
+                          {
+                            date: row.snapshot.date,
+                            value: row.snapshot.counts[platform]!,
+                            delta: row.deltas[platform],
+                          },
+                        ]
+                      : [],
+                  ),
+                ]
                 return (
-                  <KpiCard
+                  <GrowthPlatformCard
                     key={platform}
-                    icon={PLATFORM_TILES[platform].icon}
-                    tone={PLATFORM_TILES[platform].tone}
-                    label={CHANNEL_COUNT_LABELS[platform]}
-                    value={formatChannelCount(entry.latest)}
-                    badge={<GrowthDeltaPill delta={entry.net} />}
-                    hint={
-                      entry.latestDate
-                        ? `آخرین ثبت: ${formatJalali(entry.latestDate, 'long')} · رشد خالص در بازه`
-                        : 'در این بازه ثبت نشده'
-                    }
+                    platform={platform}
+                    latest={entry.latest}
+                    latestDate={entry.latestDate}
+                    net={entry.net}
+                    series={series}
+                    isVisible={chartsVisible}
+                    staggerIndex={idx}
                   />
                 )
               })}
             </div>
 
-            <div className="overflow-x-auto rounded-lg ring-1 ring-slate-200 ring-inset">
+            <div className="overflow-x-auto rounded-lg ring-1 ring-edge ring-inset">
               <table className="w-full min-w-[46rem] text-sm">
                 <caption className="sr-only">{GROWTH_TREND_TITLE}</caption>
-                <thead className="bg-slate-50 text-xs text-slate-600">
+                <thead className="bg-subtle text-xs text-ink-secondary">
                   <tr>
                     <th scope="col" className="px-3 py-2.5 text-start font-medium">
                       تاریخ
@@ -234,17 +443,24 @@ export function ChannelGrowthTrend() {
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-edge-subtle">
                   {baseline && (
-                    <tr className="bg-indigo-50/60 text-indigo-950">
-                      <td className="px-3 py-2.5 whitespace-nowrap">{formatJalali(baseline.date, 'long')}</td>
-                      <td className="px-3 py-2.5 font-medium">{GROWTH_BASELINE_LABEL}</td>
+                    <tr className="relative bg-subtle/80 text-ink">
+                      <td className="relative px-3 py-2.5 ps-4 whitespace-nowrap font-medium">
+                        <span aria-hidden className="absolute inset-y-1.5 start-0 w-[2px] rounded-full bg-accent" />
+                        {formatJalali(baseline.date, 'long')}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className="inline-flex items-center rounded-full border border-accent-border bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text">
+                          {GROWTH_BASELINE_LABEL}
+                        </span>
+                      </td>
                       {GROWTH_PLATFORMS.map((platform) => (
-                        <td key={platform} className="px-3 py-2.5 font-semibold tabular-nums">
+                        <td key={platform} className="px-3 py-2.5 font-semibold text-ink tabular-nums">
                           {formatChannelCount(baseline.counts[platform])}
                         </td>
                       ))}
-                      <td className="px-3 py-2.5 text-xs leading-6 text-indigo-900/80">
+                      <td className="px-3 py-2.5 text-xs leading-6 text-ink-secondary">
                         {baseline.note ? `${baseline.note} — ` : ''}
                         {`تنظیم: ${getUserName(baseline.setBy)}`}
                       </td>
@@ -252,26 +468,28 @@ export function ChannelGrowthTrend() {
                     </tr>
                   )}
                   {rows.map((row) => (
-                    <tr key={row.snapshot.id} className="align-top">
-                      <td className="px-3 py-2.5 whitespace-nowrap text-slate-900">
+                    <tr key={row.snapshot.id} className="studio-row-hover group align-top">
+                      <td className="px-3 py-2.5 whitespace-nowrap text-ink">
                         {formatJalali(row.snapshot.date, 'long')}
                       </td>
-                      <td className="px-3 py-2.5 text-slate-600">
+                      <td className="px-3 py-2.5 text-ink-secondary">
                         {row.snapshot.sessionKey ? GROWTH_READING_KIND_LABELS.session : GROWTH_READING_KIND_LABELS.offCycle}
                       </td>
                       {GROWTH_PLATFORMS.map((platform) => (
                         <td key={platform} className="px-3 py-2.5">
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-slate-900 tabular-nums">
+                            <span className="font-semibold text-ink tabular-nums">
                               {formatChannelCount(row.snapshot.counts[platform])}
                             </span>
-                            <GrowthDeltaPill delta={row.deltas[platform]} />
+                            {row.snapshot.counts[platform] !== null && row.deltas[platform] !== null && (
+                              <GrowthDeltaPill delta={row.deltas[platform]} />
+                            )}
                           </span>
                         </td>
                       ))}
-                      <td className="max-w-64 px-3 py-2.5 text-xs leading-6 whitespace-pre-line text-slate-600">
+                      <td className="max-w-64 px-3 py-2.5 text-xs leading-6 whitespace-pre-line text-ink-secondary">
                         {row.snapshot.note || '—'}
-                        <span className="block text-slate-400">{`ثبت: ${getUserName(row.snapshot.recordedBy)}`}</span>
+                        <span className="block text-ink-muted">{`ثبت: ${getUserName(row.snapshot.recordedBy)}`}</span>
                       </td>
                       {canDeleteGrowthSnapshot && (
                         <td className="px-3 py-1.5 text-end">
@@ -280,7 +498,7 @@ export function ChannelGrowthTrend() {
                             onClick={() => handleDelete(row.snapshot)}
                             aria-label={`حذف آمار ${formatJalali(row.snapshot.date, 'long')}`}
                             title="حذف آمار"
-                            className="inline-flex size-11 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            className="quiet-action inline-flex size-10 items-center justify-center rounded-lg text-ink-muted hover:bg-tone-crimson-bg hover:text-tone-crimson-text"
                           >
                             <Trash2 aria-hidden className="size-4" />
                           </button>
@@ -290,7 +508,7 @@ export function ChannelGrowthTrend() {
                   ))}
                   {rows.length === 0 && (
                     <tr>
-                      <td colSpan={canDeleteGrowthSnapshot ? 7 : 6} className="px-3 py-6 text-center text-sm text-slate-500">
+                      <td colSpan={canDeleteGrowthSnapshot ? 7 : 6} className="px-3 py-6 text-center text-sm text-ink-muted">
                         در این بازه آماری ثبت نشده است.
                       </td>
                     </tr>

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, FileSearch } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, FileSearch } from 'lucide-react'
 import { useState } from 'react'
 import { LEAD_SOURCE_LABELS } from '../../constants/labels'
 import { findUser } from '../../constants/team'
@@ -76,15 +76,15 @@ export function LeadTable({
       <th
         scope="col"
         aria-sort={isSorted ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
-        className={`px-3 py-2 text-start text-xs font-medium text-slate-500 ${className}`}
+        className={`px-3 py-2 text-start text-xs font-medium text-ink-muted ${className}`}
       >
         <button
           type="button"
           onClick={() => toggleSort(key)}
-          className="-mx-1 inline-flex min-h-8 items-center gap-1 rounded px-1 hover:text-slate-900"
+          className="-mx-1 inline-flex min-h-8 items-center gap-1 rounded px-1 hover:text-ink"
         >
           {SORT_LABELS[key]}
-          <Icon aria-hidden className={`size-3 ${isSorted ? 'text-indigo-600' : 'text-slate-300'}`} />
+          <Icon aria-hidden className={`size-3 ${isSorted ? 'text-accent-text' : 'text-ink-muted'}`} />
         </button>
       </th>
     )
@@ -92,54 +92,57 @@ export function LeadTable({
 
   return (
     <section className={CARD}>
-      <div className="flex items-center border-b border-slate-100 px-3 py-2.5">
-        <p className="ms-auto text-xs text-slate-500">{toPersianDigits(`${rows.length} مورد`)}</p>
+      <div className="flex items-center justify-between border-b border-edge-subtle px-3 py-2.5">
+        <span className="text-xs font-medium text-ink-secondary">فهرست سرنخ‌ها و سفارش‌ها</span>
+        <p className="rounded-full border border-edge bg-subtle px-2.5 py-0.5 text-xs font-medium text-ink-secondary tabular-nums">
+          {toPersianDigits(`${rows.length} مورد`)}
+        </p>
       </div>
       {rows.length > 0 ? (
         <table className="w-full table-fixed text-sm">
-          <thead className="border-b border-slate-100 bg-slate-50/60">
+          <thead className="border-b border-edge-subtle bg-subtle/70">
             <tr>
-              <th scope="col" className="w-auto px-3 py-2 text-start text-xs font-medium text-slate-500">
+              <th scope="col" className="w-auto px-3 py-2 text-start text-xs font-medium text-ink-muted">
                 نام
               </th>
-              <th scope="col" className="w-36 px-3 py-2 text-start text-xs font-medium text-slate-500 sm:w-44">
+              <th scope="col" className="w-36 px-3 py-2 text-start text-xs font-medium text-ink-muted sm:w-44">
                 مرحله
               </th>
               <th
                 scope="col"
-                className="hidden w-32 px-3 py-2 text-start text-xs font-medium text-slate-500 md:table-cell"
+                className="hidden w-32 px-3 py-2 text-start text-xs font-medium text-ink-muted md:table-cell"
               >
                 مسئول
               </th>
               {sortableHeader('followUp', 'hidden w-36 sm:table-cell')}
               {sortableHeader('amount', 'hidden w-40 lg:table-cell')}
               {sortableHeader('updated', 'hidden w-32 xl:table-cell')}
+              <th scope="col" className="w-9 px-2 py-2">
+                <span className="sr-only">مشاهده</span>
+              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-edge-subtle">
             {rows.map((lead) => {
               const assignee = findUser(lead.assigneeId)
               return (
-                <tr key={lead.id} className="hover:bg-slate-50">
+                <tr key={lead.id} className="studio-row-hover group">
                   <td className="px-3 py-2.5">
-                    <button
-                      type="button"
-                      onClick={() => onOpen(lead)}
-                      className="block w-full text-start font-medium break-words text-slate-900 hover:text-indigo-700"
-                    >
-                      {getLeadName(lead) || 'بدون نام'}
-                    </button>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => onOpen(lead)}
+                        className="text-start font-medium break-words text-ink hover:text-tone-cobalt-text"
+                      >
+                        {getLeadName(lead) || 'بدون نام'}
+                      </button>
                       <TrackPill track={lead.track} />
+                      {lead.referredAt && <span className="text-[11px] font-medium text-tone-emerald-text">ارجاع شد</span>}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-muted">
                       <span>{LEAD_SOURCE_LABELS[lead.source]}</span>
-                      {lead.referredAt && <span className="text-emerald-700">ارجاع شد</span>}
-                    </span>
-                    {lead.phone.trim() && (
-                      // min-w-0 + the chip's max-w-full: a long link truncates inside the fixed-layout cell.
-                      <div className="mt-1.5 flex min-w-0">
-                        <ContactChip value={lead.phone} />
-                      </div>
-                    )}
+                      {lead.phone.trim() && <ContactChip value={lead.phone} />}
+                    </div>
                   </td>
                   <td className="px-3 py-2.5">
                     <span className="flex flex-wrap items-center gap-1">
@@ -150,7 +153,7 @@ export function LeadTable({
                   </td>
                   <td className="hidden px-3 py-2.5 md:table-cell">
                     {assignee && (
-                      <span className="flex items-center gap-1.5 text-xs text-slate-700">
+                      <span className="flex items-center gap-1.5 text-xs text-ink-secondary">
                         <UserAvatar user={assignee} size="sm" isDecorative />
                         <span className="truncate">{assignee.name}</span>
                       </span>
@@ -160,21 +163,24 @@ export function LeadTable({
                     {isOpenSalesLead(lead) && lead.followUpDate ? (
                       <DeadlinePill date={lead.followUpDate} today={today} />
                     ) : (
-                      <span className="text-slate-300">—</span>
+                      <span className="text-ink-muted">—</span>
                     )}
                   </td>
                   <td className="hidden px-3 py-2.5 lg:table-cell">
                     {lead.estimatedValue !== null && salesStageOf(lead) !== 'call_queue' ? (
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs text-slate-700 tabular-nums">{formatToman(lead.estimatedValue)}</span>
+                        <span className="text-xs text-ink-secondary tabular-nums">{formatToman(lead.estimatedValue)}</span>
                         <PrintCategoryPill category={lead.printCategory} />
                       </span>
                     ) : (
-                      <span className="text-slate-300">—</span>
+                      <span className="text-ink-muted">—</span>
                     )}
                   </td>
-                  <td className="hidden px-3 py-2.5 text-xs text-slate-500 xl:table-cell">
+                  <td className="hidden px-3 py-2.5 text-xs text-ink-muted xl:table-cell">
                     {formatRelativeDay(lead.updatedAt, today)}
+                  </td>
+                  <td className="px-2 py-2.5 text-end">
+                    <ChevronLeft aria-hidden className="studio-chevron inline-block size-4 text-ink-muted group-hover:text-ink" />
                   </td>
                 </tr>
               )

@@ -11,13 +11,12 @@ import {
   PERSIAN_WEEKDAYS_SHORT,
 } from '../../utils/jalali'
 import { StatusPill } from '../StatusPill'
-import { buttonClass, CARD } from '../ui'
+import { CARD } from '../ui'
 import { isCalendarEventOverdue, type CalendarEvent, type DateRange } from './calendarEvents'
 import { CalendarEventRow } from './CalendarEventRow'
 
 const NO_EVENTS: readonly CalendarEvent[] = []
 
-/** Week view: a 7-day jump strip, then one card per day with every event in full. */
 export function CalendarWeekView({
   range,
   eventsByDate,
@@ -52,7 +51,9 @@ export function CalendarWeekView({
     <div className="space-y-4">
       <nav aria-label="روزهای هفته" className={`${CARD} grid grid-cols-7 gap-1 p-1.5`}>
         {days.map((date) => {
-          const count = (eventsByDate.get(date) ?? NO_EVENTS).length
+          const dayEvents = eventsByDate.get(date) ?? NO_EVENTS
+          const count = dayEvents.length
+          const hasOverdue = dayEvents.some((event) => isCalendarEventOverdue(event, today))
           const weekday = persianWeekdayIndex(date)
           const isToday = date === today
           const isSelected = date === selectedDate
@@ -63,29 +64,37 @@ export function CalendarWeekView({
               aria-current={isToday ? 'date' : undefined}
               aria-label={toPersianDigits(`${formatJalali(date, 'full')}، ${count} مورد`)}
               onClick={() => jumpTo(date)}
-              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-xs transition-colors ${
+              className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg border text-xs transition-[background-color,border-color,color,box-shadow] duration-150 ${
                 isToday
-                  ? 'bg-indigo-600 text-white'
+                  ? 'border-accent-border bg-elevated font-semibold text-ink shadow-card'
                   : isSelected
-                    ? 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200 ring-inset'
-                    : 'text-slate-600 hover:bg-slate-50'
+                    ? 'border-accent-border/70 bg-accent-soft/60 text-accent-text'
+                    : 'border-transparent text-ink-secondary hover:bg-hover hover:text-ink'
               }`}
             >
-              <span className={isToday ? 'text-indigo-100' : 'text-slate-400'}>
+              {isToday && (
+                <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-accent" />
+              )}
+              <span className={isToday ? 'text-accent-text' : 'text-ink-muted'}>
                 <span className="sm:hidden">{PERSIAN_WEEKDAYS_SHORT[weekday]}</span>
                 <span className="hidden sm:inline">{PERSIAN_WEEKDAYS[weekday]}</span>
               </span>
-              <span className="text-sm font-bold tabular-nums">{toPersianDigits(isoToJalali(date)?.jd ?? '')}</span>
-              <span
-                className={`min-w-5 rounded-full px-1 text-[10px] leading-4 tabular-nums ${
-                  count === 0
-                    ? 'opacity-0'
-                    : isToday
-                      ? 'bg-white/20 text-white'
-                      : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {toPersianDigits(count)}
+              <span className="text-sm font-semibold tabular-nums">{toPersianDigits(isoToJalali(date)?.jd ?? '')}</span>
+              <span className="flex items-center gap-1">
+                <span
+                  className={`min-w-5 rounded-full border px-1.5 text-[10px] leading-4 tabular-nums ${
+                    count === 0
+                      ? 'border-edge/50 bg-transparent text-ink-muted/60'
+                      : isToday
+                        ? 'border-accent-border bg-accent-soft text-accent-text'
+                        : 'border-edge bg-subtle text-ink-secondary'
+                  }`}
+                >
+                  {toPersianDigits(count)}
+                </span>
+                {hasOverdue && (
+                  <span aria-hidden className="size-[5px] shrink-0 rounded-full bg-tone-crimson-dot" />
+                )}
               </span>
             </button>
           )
@@ -93,7 +102,7 @@ export function CalendarWeekView({
       </nav>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {days.map((date) => {
+        {days.map((date, index) => {
           const events = eventsByDate.get(date) ?? NO_EVENTS
           const overdue = events.filter((event) => isCalendarEventOverdue(event, today)).length
           const isToday = date === today
@@ -102,29 +111,39 @@ export function CalendarWeekView({
               key={date}
               id={dayCardId(date)}
               aria-labelledby={`${dayCardId(date)}-title`}
-              className={`${CARD} flex scroll-mt-20 flex-col ${isToday ? 'ring-2 ring-indigo-400' : ''}`}
+              style={index < 6 ? { animationDelay: `${index * 50}ms` } : undefined}
+              className={`studio-card-hover relative flex scroll-mt-20 flex-col overflow-hidden rounded-xl border bg-surface shadow-card motion-safe:animate-card-in ${
+                isToday ? 'border-accent-border' : 'border-edge'
+              }`}
             >
-              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-                <h2 id={`${dayCardId(date)}-title`} className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              {isToday && (
+                <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-accent" />
+              )}
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-edge px-4 py-3">
+                <h2 id={`${dayCardId(date)}-title`} className="flex items-center gap-2 text-sm font-semibold text-ink tabular-nums">
                   {formatJalali(date, 'full')}
                   {isToday && <StatusPill tone="indigo">امروز</StatusPill>}
                 </h2>
-                <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                <span className="flex items-center gap-1.5 text-xs text-ink-muted tabular-nums">
                   {toPersianDigits(`${events.length} مورد`)}
                   {overdue > 0 && <StatusPill tone="rose">{toPersianDigits(`${overdue} معوقه`)}</StatusPill>}
                 </span>
               </header>
               {events.length > 0 ? (
-                <ul className="flex-1 divide-y divide-slate-100">
+                <ul className="flex-1 divide-y divide-edge-subtle">
                   {events.map((event) => (
                     <CalendarEventRow key={event.key} event={event} today={today} onEditTask={onEditTask} />
                   ))}
                 </ul>
               ) : (
-                <p className="flex-1 px-4 py-5 text-sm text-slate-400">کاری برای این روز ثبت نشده است.</p>
+                <p className="flex-1 px-4 py-5 text-sm text-ink-muted">کاری برای این روز ثبت نشده است.</p>
               )}
-              <div className="border-t border-slate-100 px-3 py-2">
-                <button type="button" onClick={() => onAddTask(date)} className={buttonClass('ghost', 'sm')}>
+              <div className="border-t border-edge-subtle px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => onAddTask(date)}
+                  className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-edge-strong bg-transparent px-3 text-xs font-medium text-ink-muted transition-[background-color,border-color,color] duration-150 hover:border-accent-border hover:bg-accent-soft/45 hover:text-ink sm:min-h-8"
+                >
                   <Plus aria-hidden className="size-3.5" />
                   افزودن کار
                 </button>

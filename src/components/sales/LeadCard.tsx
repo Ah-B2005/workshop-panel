@@ -9,7 +9,7 @@ import { orderCommission } from '../../utils/financeSelectors'
 import { formatToman } from '../../utils/format'
 import { isOpenSalesLead, salesStageOf } from '../../utils/salesWorkflow'
 import { DeadlinePill } from '../DeadlinePill'
-import { buttonClass, CARD } from '../ui'
+import { buttonClass } from '../ui'
 import { UserAvatar } from '../UserAvatar'
 import { ContactChip } from './ContactChip'
 import {
@@ -95,18 +95,18 @@ export function LeadCard({
       draggable={canMove && Boolean(onDragStart)}
       onDragStart={canMove ? handleDragStart : undefined}
       onDragEnd={onDragEnd}
-      className={`${CARD} relative p-3 focus-within:ring-2 focus-within:ring-indigo-500/30 ${canMove && onDragStart ? 'cursor-grab active:cursor-grabbing' : ''}`}
+      className={`studio-card-hover relative rounded-xl border border-edge bg-surface p-3 shadow-card focus-within:ring-2 focus-within:ring-accent-ring ${canMove && onDragStart ? 'cursor-grab active:cursor-grabbing' : ''}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <TrackPill track={lead.track} />
         <SourcePill source={lead.source} />
         <PrintCategoryPill category={lead.printCategory} />
         {canMove && onDragStart && (
-          <GripVertical aria-hidden className="ms-auto hidden size-4 text-slate-300 sm:block" />
+          <GripVertical aria-hidden className="ms-auto hidden size-4 text-ink-muted sm:block" />
         )}
       </div>
 
-      <h4 className="mt-2 text-sm leading-6 font-semibold break-words text-slate-900">
+      <h4 className="mt-2 text-sm leading-6 font-semibold break-words text-ink">
         <button
           type="button"
           onClick={() => onOpen(lead)}
@@ -115,7 +115,7 @@ export function LeadCard({
           {name}
         </button>
       </h4>
-      {detail && <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{detail}</p>}
+      {detail && <p className="mt-0.5 line-clamp-1 text-xs text-ink-muted">{detail}</p>}
       {lead.phone.trim() && (
         // The chip sits above the card's click layer (`relative z-10`), so it calls, mails or copies.
         <div className="mt-2 flex min-w-0">
@@ -132,21 +132,25 @@ export function LeadCard({
           />
         )}
         <ReQuoteBadge count={lead.reQuoteCount} />
-        {stage === 'won' && <PaymentPill status={lead.paymentStatus} />}
-        {stage === 'won' && lead.clientSettled && <SettledOrderMark />}
         {lead.estimatedValue !== null && stage !== 'call_queue' && (
-          <span className="text-xs font-medium text-slate-700 tabular-nums">{formatToman(lead.estimatedValue)}</span>
+          <span className="text-xs font-medium text-ink-secondary tabular-nums">{formatToman(lead.estimatedValue)}</span>
         )}
       </div>
       {stage === 'won' && (
-        <p className="mt-1.5 text-xs text-emerald-700 tabular-nums">
-          سهم پورسانت تیم: {formatToman(orderCommission(lead))}
-        </p>
+        <div className="mt-2 rounded-lg border border-edge-subtle bg-subtle/60 px-2.5 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <PaymentPill status={lead.paymentStatus} />
+            {lead.clientSettled && <SettledOrderMark />}
+          </div>
+          <p className="mt-1.5 text-xs font-medium text-tone-emerald-text tabular-nums">
+            سهم پورسانت تیم: {formatToman(orderCommission(lead))}
+          </p>
+        </div>
       )}
 
       <div className="mt-3 flex items-center gap-2">
         {assignee && (
-          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-slate-600">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-ink-secondary">
             <UserAvatar user={assignee} size="sm" isDecorative />
             <span className="truncate">{assignee.name}</span>
           </span>
@@ -155,99 +159,113 @@ export function LeadCard({
       </div>
 
       {hasActions && (
-        <div className="relative z-10 mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-          {stage === 'call_queue' && (
-            <>
-              {canToWorkshop && (
-                <button
-                  type="button"
-                  onClick={() => onMove(lead, 'awaiting_workshop')}
-                  className={`${buttonClass('primary', 'sm')} flex-1`}
-                >
-                  {SALES_RELAY_ACTION_LABELS.toWorkshop}
-                </button>
-              )}
-              {canDirectQuote && (
-                <button
-                  type="button"
-                  onClick={() => onMove(lead, 'pricing')}
-                  className={buttonClass('secondary', 'sm')}
-                >
-                  {SALES_RELAY_ACTION_LABELS.directQuote}
-                </button>
-              )}
-            </>
-          )}
-          {stage === 'awaiting_workshop' && (
-            <>
-              {canSubmitQuote && (
-                <button
-                  type="button"
-                  onClick={() => onMove(lead, 'pricing')}
-                  className={`${buttonClass('primary', 'sm')} flex-1`}
-                >
-                  {SALES_RELAY_ACTION_LABELS.submitQuote}
-                </button>
-              )}
-              {canNeedInfo && (
-                <button
-                  type="button"
-                  onClick={() => onMove(lead, 'call_queue')}
-                  className={buttonClass('secondary', 'sm')}
-                >
-                  {SALES_RELAY_ACTION_LABELS.needMoreInfo}
-                </button>
-              )}
-              {canCantProduce && (
-                <button
-                  type="button"
-                  onClick={() => onArchive(lead, 'beyond_capacity')}
-                  className={buttonClass('danger', 'sm')}
-                >
-                  {SALES_RELAY_ACTION_LABELS.cantProduce}
-                </button>
-              )}
-            </>
-          )}
-          {stage === 'pricing' && (
-            <>
-              {canConfirmOrder && (
-                <button
-                  type="button"
-                  onClick={() => onMove(lead, 'won')}
-                  className={`${buttonClass('primary', 'sm')} flex-1`}
-                >
-                  {SALES_RELAY_ACTION_LABELS.confirmOrder}
-                </button>
-              )}
-              {canReQuote && (
-                <button
-                  type="button"
-                  onClick={() => onMove(lead, 'awaiting_workshop')}
-                  className={buttonClass('secondary', 'sm')}
-                >
-                  <RotateCcw aria-hidden className="size-3.5" />
-                  {SALES_RELAY_ACTION_LABELS.reQuote}
-                </button>
-              )}
-              {canArchive && (
-                <button type="button" onClick={() => onArchive(lead)} className={`${buttonClass('danger', 'sm')} flex-1`}>
-                  <Archive aria-hidden className="size-3.5" />
-                  {SALES_RELAY_ACTION_LABELS.archive}
-                </button>
-              )}
-            </>
-          )}
-          {canAct && REFERRAL_STAGES.has(stage) && (
+        <div className="relative z-10 mt-3 space-y-1.5 border-t border-edge-subtle pt-3">
+          {stage === 'call_queue' && canToWorkshop && (
             <button
               type="button"
-              onClick={() => onCopyReferral(lead)}
-              className={`${buttonClass('ghost', 'sm')} ${stage === 'won' ? 'flex-1' : ''}`}
+              onClick={() => onMove(lead, 'awaiting_workshop')}
+              className={`${buttonClass('tonal', 'sm')} w-full`}
             >
-              <ClipboardCopy aria-hidden className="size-3.5" />
-              کپی کارت ارجاع
+              {SALES_RELAY_ACTION_LABELS.toWorkshop}
             </button>
           )}
+          {stage === 'awaiting_workshop' && canSubmitQuote && (
+            <button
+              type="button"
+              onClick={() => onMove(lead, 'pricing')}
+              className={`${buttonClass('tonal', 'sm')} w-full`}
+            >
+              {SALES_RELAY_ACTION_LABELS.submitQuote}
+            </button>
+          )}
+          {stage === 'pricing' && canConfirmOrder && (
+            <button
+              type="button"
+              onClick={() => onMove(lead, 'won')}
+              className={`${buttonClass('tonal', 'sm')} w-full`}
+            >
+              {SALES_RELAY_ACTION_LABELS.confirmOrder}
+            </button>
+          )}
+          <div className="flex flex-wrap gap-1.5">
+            {stage === 'call_queue' && canDirectQuote && (
+              <button
+                type="button"
+                onClick={() => onMove(lead, 'pricing')}
+                className={`${buttonClass('secondary', 'sm')} flex-1`}
+              >
+                {SALES_RELAY_ACTION_LABELS.directQuote}
+              </button>
+            )}
+            {stage === 'awaiting_workshop' && (
+              <>
+                {canNeedInfo && (
+                  <button
+                    type="button"
+                    onClick={() => onMove(lead, 'call_queue')}
+                    className={`${buttonClass('secondary', 'sm')} flex-1`}
+                  >
+                    {SALES_RELAY_ACTION_LABELS.needMoreInfo}
+                  </button>
+                )}
+                {canCantProduce && (
+                  <button
+                    type="button"
+                    onClick={() => onArchive(lead, 'beyond_capacity')}
+                    className={buttonClass('danger', 'sm')}
+                  >
+                    {SALES_RELAY_ACTION_LABELS.cantProduce}
+                  </button>
+                )}
+              </>
+            )}
+            {stage === 'pricing' && (
+              <div className="flex w-full flex-nowrap items-center gap-1">
+                {canReQuote && (
+                  <button
+                    type="button"
+                    onClick={() => onMove(lead, 'awaiting_workshop')}
+                    className={`${buttonClass('secondary', 'sm')} min-w-0 flex-1 px-2 text-[11px]`}
+                  >
+                    <RotateCcw aria-hidden className="size-3 shrink-0" />
+                    <span className="truncate">{SALES_RELAY_ACTION_LABELS.reQuote}</span>
+                  </button>
+                )}
+                {canAct && REFERRAL_STAGES.has(stage) && (
+                  <button
+                    type="button"
+                    onClick={() => onCopyReferral(lead)}
+                    aria-label="کپی کارت ارجاع"
+                    title="کپی کارت ارجاع"
+                    className={`${buttonClass('ghost', 'sm')} shrink-0 px-2 text-[11px]`}
+                  >
+                    <ClipboardCopy aria-hidden className="size-3.5" />
+                  </button>
+                )}
+                {canArchive && (
+                  <button
+                    type="button"
+                    onClick={() => onArchive(lead)}
+                    aria-label={SALES_RELAY_ACTION_LABELS.archive}
+                    title={SALES_RELAY_ACTION_LABELS.archive}
+                    className={`${buttonClass('danger', 'sm')} shrink-0 px-2 text-[11px]`}
+                  >
+                    <Archive aria-hidden className="size-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+            {stage !== 'pricing' && canAct && REFERRAL_STAGES.has(stage) && (
+              <button
+                type="button"
+                onClick={() => onCopyReferral(lead)}
+                className={`${buttonClass('ghost', 'sm')} ${stage === 'won' ? 'w-full' : ''}`}
+              >
+                <ClipboardCopy aria-hidden className="size-3.5" />
+                کپی کارت ارجاع
+              </button>
+            )}
+          </div>
         </div>
       )}
     </article>

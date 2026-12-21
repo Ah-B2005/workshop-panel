@@ -12,16 +12,16 @@ export function ActivitySentence({ log, detail }: { log: ActivityLog; detail: st
 
   return (
     <>
-      <span className="font-semibold text-slate-900">{actorName}</span>{' '}
+      <span className="font-semibold text-ink">{actorName}</span>{' '}
       {log.action === 'stage_changed' && detail ? (
         <>
-          به <span className="font-medium text-slate-900">«{detail}»</span> {ACTIVITY_VERBS.stage_changed}
-          {log.note && <span className="text-slate-500"> ({log.note})</span>}
+          به <span className="font-medium text-ink">«{detail}»</span> {ACTIVITY_VERBS.stage_changed}
+          {log.note && <span className="text-ink-muted"> ({log.note})</span>}
         </>
       ) : (
         <>
           {log.action === 'stage_changed' ? ACTIVITY_VERBS.updated : ACTIVITY_VERBS[log.action]}
-          {detail && <span className="text-slate-500">: {detail}</span>}
+          {detail && <span className="text-ink-muted">: {detail}</span>}
         </>
       )}
     </>

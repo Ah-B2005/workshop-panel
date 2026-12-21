@@ -12,11 +12,12 @@ interface ShellProps {
   labelledBy: string
   /** Called for Escape, backdrop click and the close button. The caller decides whether to really close. */
   onRequestClose: () => void
+  maxWidthClass?: string
   children: ReactNode
 }
 
 /** Centered dialog on larger screens, bottom sheet on phones. */
-export function Modal({ labelledBy, onRequestClose, children }: ShellProps) {
+export function Modal({ labelledBy, onRequestClose, maxWidthClass = 'sm:max-w-lg', children }: ShellProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   useOverlay(panelRef, { onClose: onRequestClose, lockScroll: true })
 
@@ -25,14 +26,14 @@ export function Modal({ labelledBy, onRequestClose, children }: ShellProps) {
       <div
         aria-hidden
         onClick={onRequestClose}
-        className="absolute inset-0 bg-slate-950/50 motion-safe:animate-fade-in"
+        className="absolute inset-0 bg-backdrop backdrop-blur-[2px] motion-safe:animate-fade-in"
       />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl motion-safe:animate-sheet-in sm:max-w-lg sm:rounded-2xl sm:motion-safe:animate-modal-in"
+        className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl border border-edge-strong bg-elevated text-ink shadow-elevated motion-safe:animate-sheet-in ${maxWidthClass} sm:rounded-xl sm:motion-safe:animate-modal-in`}
       >
         {children}
       </div>
@@ -51,14 +52,14 @@ export function SlideOver({ labelledBy, onRequestClose, children }: ShellProps) 
       <div
         aria-hidden
         onClick={onRequestClose}
-        className="absolute inset-0 bg-slate-950/40 motion-safe:animate-fade-in"
+        className="absolute inset-0 bg-backdrop backdrop-blur-[2px] motion-safe:animate-fade-in"
       />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className="absolute inset-y-0 end-0 flex w-full flex-col bg-white shadow-2xl motion-safe:animate-drawer-in sm:max-w-xl"
+        className="absolute inset-y-0 end-0 flex w-full flex-col border-s border-edge-strong bg-elevated text-ink shadow-elevated motion-safe:animate-drawer-in sm:max-w-xl"
       >
         {children}
       </div>
@@ -80,20 +81,20 @@ export function DialogHeader({
   onClose: () => void
 }) {
   return (
-    <div className="flex items-start gap-3 border-b border-slate-200 px-5 py-4">
+    <div className="flex items-start gap-3 border-b border-edge px-5 py-4">
       <div className="min-w-0 flex-1">
-        <h2 id={titleId} className="text-base font-bold text-slate-900">
+        <h2 id={titleId} className="text-base font-semibold text-ink">
           {title}
         </h2>
-        {subtitle && <div className="mt-0.5 text-xs text-slate-500">{subtitle}</div>}
+        {subtitle && <div className="mt-0.5 text-xs text-ink-muted">{subtitle}</div>}
       </div>
       <button
         type="button"
         onClick={onClose}
         aria-label="بستن"
-        className="-me-2 -mt-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+        className="-me-2 -mt-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
       >
-        <X aria-hidden className="size-5" />
+        <X aria-hidden className="size-4.5" />
       </button>
     </div>
   )

@@ -75,7 +75,7 @@ export function WednesdayMeetingTab() {
   return (
     <div className="space-y-4">
       {missingDate && (
-        <p role="status" className="rounded-lg bg-white px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200">
+        <p role="status" className="rounded-lg border border-edge bg-surface px-4 py-3 text-sm text-ink-secondary">
           {`برای ${formatJalali(missingDate, 'long')} جلسه‌ای ذخیره نشده است؛ جلسه این هفته باز شد.`}
         </p>
       )}
@@ -262,9 +262,9 @@ function MeetingSession({
       {pendingSwitch && isNotesDirty && (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-xl border border-tone-amber-border bg-tone-amber-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          <p className="text-sm font-medium text-amber-900">یادداشت جلسه ذخیره نشده است.</p>
+          <p className="text-sm font-medium text-tone-amber-text">یادداشت جلسه ذخیره نشده است.</p>
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"

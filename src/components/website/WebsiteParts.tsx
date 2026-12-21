@@ -15,7 +15,7 @@ export const SCROLL_STRIP =
   'flex gap-1.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 
 const ICON_BUTTON =
-  'flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700'
+  'flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-hover hover:text-ink'
 
 /** Two rows on small screens, one on wide ones: filters at the start, actions at the end. */
 export function TabToolbar({ filters, actions }: { filters: ReactNode; actions: ReactNode }) {
@@ -33,7 +33,11 @@ export function TrashToggle({ count, isOpen, onToggle }: { count: number; isOpen
       type="button"
       aria-pressed={isOpen}
       onClick={onToggle}
-      className={buttonClass(isOpen ? 'primary' : 'secondary', 'sm')}
+      className={
+        isOpen
+          ? 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-edge-strong bg-elevated px-3 text-xs font-semibold whitespace-nowrap text-ink shadow-card transition-[background-color,border-color,color] duration-150 sm:min-h-8'
+          : buttonClass('secondary', 'sm')
+      }
     >
       <Trash2 aria-hidden className="size-3.5" />
       {toPersianDigits(`${GLOSSARY.trash} (${count})`)}
@@ -64,13 +68,13 @@ export function TrashList<T extends { id: string; title: string; deletedAt?: str
     )
   }
   return (
-    <ul className={`${CARD} divide-y divide-slate-100`}>
+    <ul className={`${CARD} divide-y divide-edge-subtle`}>
       {items.map((item) => (
         <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium break-words text-slate-800">{item.title}</p>
+            <p className="text-sm font-medium break-words text-ink">{item.title}</p>
             {item.deletedAt && (
-              <p className="mt-0.5 text-xs text-slate-500">{`حذف در ${formatJalaliDateTime(item.deletedAt, 'short')}`}</p>
+              <p className="mt-0.5 text-xs text-ink-muted">{`حذف در ${formatJalaliDateTime(item.deletedAt, 'short')}`}</p>
             )}
           </div>
           {!isReadOnly && canRestore(item) && (
@@ -88,14 +92,14 @@ export function TrashList<T extends { id: string; title: string; deletedAt?: str
 export function ItemActions({ title, onEdit, onDelete }: { title: string; onEdit: () => void; onDelete: () => void }) {
   return (
     <span className="flex shrink-0 gap-0.5">
-      <button type="button" onClick={onEdit} aria-label={`ویرایش ${title}`} className={ICON_BUTTON}>
+      <button type="button" onClick={onEdit} aria-label={`ویرایش ${title}`} className={`${ICON_BUTTON} quiet-action`}>
         <Pencil aria-hidden className="size-4" />
       </button>
       <button
         type="button"
         onClick={onDelete}
         aria-label={`انتقال ${title} به سطل زباله`}
-        className={`${ICON_BUTTON} hover:bg-rose-50 hover:text-rose-700`}
+        className={`${ICON_BUTTON} quiet-action hover:bg-tone-crimson-bg hover:text-tone-crimson-text`}
       >
         <Trash2 aria-hidden className="size-4" />
       </button>
@@ -120,7 +124,7 @@ export function ExternalLinkChip({ url, label }: { url: string; label: string })
     <a
       href={href}
       {...EXTERNAL_LINK_PROPS}
-      className="inline-flex min-h-8 items-center gap-1 rounded-md text-xs font-medium text-indigo-700 hover:text-indigo-900 hover:underline"
+      className="inline-flex min-h-8 items-center gap-1 rounded-md text-xs font-medium text-tone-cobalt-text hover:text-tone-cobalt-text hover:underline"
     >
       <ExternalLink aria-hidden className="size-3.5" />
       {label}
@@ -133,7 +137,7 @@ export function MemberChip({ userId }: { userId: UserId }) {
   const user = findUser(userId)
   if (!user) return null
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+    <span className="inline-flex items-center gap-1.5 text-xs text-ink-secondary">
       <UserAvatar user={user} size="sm" isDecorative />
       <span className="sr-only">مسئول: </span>
       {user.name}
@@ -150,7 +154,7 @@ export function MemberEmblem({ userId }: { userId: UserId }) {
 /** Shown when the tab has items but none match the filters. */
 export function NoMatch() {
   return (
-    <p role="status" className={`${CARD} px-4 py-6 text-center text-sm text-slate-500`}>
+    <p role="status" className={`${CARD} px-4 py-6 text-center text-sm text-ink-muted`}>
       موردی با این فیلترها پیدا نشد.
     </p>
   )

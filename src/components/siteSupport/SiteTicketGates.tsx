@@ -28,7 +28,7 @@ import { buttonClass, ChipToggle, Field, INPUT, TEXTAREA } from '../ui'
 
 function GateFooter({ isSaving, submitLabel, onCancel }: { isSaving: boolean; submitLabel: string; onCancel: () => void }) {
   return (
-    <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+    <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
       <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
         انصراف
       </button>
@@ -102,7 +102,7 @@ export function SiteDeliveryGateModal({
               data-autofocus
             />
           </Field>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-slate-700">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-ink-secondary">
             <input
               type="checkbox"
               checked={isGlobalChange}
@@ -110,10 +110,10 @@ export function SiteDeliveryGateModal({
                 setIsGlobalChange(event.target.checked)
                 setError(null)
               }}
-              className="size-4 rounded border-slate-300 text-indigo-600 outline-none focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="size-4 rounded border-edge-strong text-accent-text outline-none focus:ring-2 focus:ring-accent-ring focus:outline-none"
             />
             {SITE_GLOBAL_CHANGE_LABEL}
-            <span className="text-xs text-slate-500">(بدون لینک صفحه)</span>
+            <span className="text-xs text-ink-muted">(بدون لینک صفحه)</span>
           </label>
         </div>
         <GateFooter isSaving={isSaving} submitLabel="ارسال برای تایید" onCancel={onCancel} />
@@ -164,8 +164,8 @@ export function SiteRevisionModal({
       <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="space-y-4 overflow-y-auto px-5 py-5">
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-700">
-              منبع بازنگری<span className="ms-1 text-rose-600">*</span>
+            <p className="mb-1.5 text-sm font-medium text-ink-secondary">
+              منبع بازنگری<span className="ms-1 text-tone-crimson-text">*</span>
             </p>
             {/* No source is picked in advance: who asked for the round is a conscious choice. */}
             <div role="group" aria-label="منبع بازنگری" className="flex flex-wrap gap-1.5">
@@ -183,7 +183,7 @@ export function SiteRevisionModal({
               ))}
             </div>
             {errors.source && (
-              <p role="alert" className="mt-1.5 text-xs text-rose-700">
+              <p role="alert" className="mt-1.5 text-xs text-tone-crimson-text">
                 {errors.source}
               </p>
             )}

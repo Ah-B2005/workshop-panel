@@ -133,23 +133,24 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
       <DialogHeader titleId={titleId} title={article ? 'ویرایش یادداشت' : 'یادداشت جدید'} onClose={onClose} />
       <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
-          <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs leading-6 text-amber-900 ring-1 ring-amber-600/20 ring-inset">
-            <ShieldAlert aria-hidden className="mt-1 size-3.5 shrink-0" />
+          <p className="relative overflow-hidden rounded-lg border border-edge bg-subtle/60 px-3 py-2 ps-4 text-xs leading-6 text-ink-secondary">
+            <span aria-hidden className="absolute inset-y-1.5 start-0 w-[3px] rounded-full bg-tone-amber-dot" />
+            <ShieldAlert aria-hidden className="me-1.5 inline-block size-3.5 align-[-3px] text-tone-amber-dot" />
             {wikiSecurityNoticeFor(currentUser)}
           </p>
 
           {showCredentialWarning && (
             <p
               role="status"
-              className="flex items-start gap-2 rounded-lg bg-amber-100/80 px-3 py-2 text-xs leading-5 font-medium text-amber-950 ring-1 ring-amber-400/50 ring-inset"
+              className="flex items-start gap-2 rounded-lg bg-tone-amber-bg px-3 py-2 text-xs leading-5 font-medium text-tone-amber-text ring-1 ring-amber-400/50 ring-inset"
             >
-              <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-700" />
+              <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-tone-amber-text" />
               {wikiCredentialWarningFor(currentUser)}
             </p>
           )}
 
           {errors.permission && (
-            <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-600/20 ring-inset">
+            <p role="alert" className="rounded-lg bg-tone-crimson-bg px-3 py-2 text-sm text-tone-crimson-text ring-1 ring-tone-crimson-border ring-inset">
               {errors.permission}
             </p>
           )}
@@ -170,7 +171,7 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
           </Field>
 
           <div role="group" aria-label="دسته">
-            <p className="mb-1.5 text-sm font-medium text-slate-700">دسته</p>
+            <p className="mb-1.5 text-sm font-medium text-ink-secondary">دسته</p>
             <div className="flex flex-wrap gap-1.5">
               {allowedCategories.map((option) => (
                 <ChipToggle key={option} isSelected={category === option} onClick={() => changeCategory(option)}>
@@ -181,7 +182,7 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
           </div>
 
           <div role="group" aria-label="سطح دسترسی">
-            <p className="mb-1.5 text-sm font-medium text-slate-700">قابل مشاهده برای</p>
+            <p className="mb-1.5 text-sm font-medium text-ink-secondary">قابل مشاهده برای</p>
             <div className="flex flex-wrap gap-1.5">
               {allowedVisibilities.map((option) => (
                 <ChipToggle
@@ -215,10 +216,10 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
           </Field>
 
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium text-slate-700">لینک‌ها</legend>
+            <legend className="mb-1.5 text-sm font-medium text-ink-secondary">لینک‌ها</legend>
             <ul className="space-y-2">
               {links.map((link, index) => (
-                <li key={link.id} className="flex flex-col gap-2 rounded-lg bg-slate-50 p-2 sm:flex-row sm:items-center">
+                <li key={link.id} className="flex flex-col gap-2 rounded-lg bg-subtle p-2 sm:flex-row sm:items-center">
                   <label htmlFor={`${id}-label-${link.id}`} className="sr-only">
                     {`عنوان لینک ${index + 1}`}
                   </label>
@@ -247,7 +248,7 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
                     type="button"
                     onClick={() => setLinks((current) => current.filter((item) => item.id !== link.id))}
                     aria-label={`حذف لینک ${index + 1}`}
-                    className="flex size-10 shrink-0 items-center justify-center self-end rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 sm:self-auto"
+                    className="flex size-10 shrink-0 items-center justify-center self-end rounded-lg text-ink-muted transition-colors hover:bg-tone-crimson-bg hover:text-tone-crimson-text sm:self-auto"
                   >
                     <Trash2 aria-hidden className="size-4" />
                   </button>
@@ -255,7 +256,7 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
               ))}
             </ul>
             {errors.links && (
-              <p role="alert" className="mt-1.5 text-xs text-rose-700">
+              <p role="alert" className="mt-1.5 text-xs text-tone-crimson-text">
                 {errors.links}
               </p>
             )}
@@ -277,7 +278,7 @@ export function WikiArticleModal({ state, onClose }: { state: WikiModalState; on
           )}
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <button type="button" onClick={onClose} className={buttonClass('ghost')}>
             انصراف
           </button>

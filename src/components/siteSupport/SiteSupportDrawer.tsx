@@ -150,7 +150,7 @@ function SiteTicketForm({ ticket, onClose }: { ticket: SiteTicket; onClose: () =
           {!canEditSpecs && <ReadOnlyBanner assigneeId={siteTicketOwnerId(ticket)} />}
 
           {steps.length > 0 && (
-            <div role="group" aria-label="گام بعدی" className="flex flex-wrap gap-1.5 rounded-xl bg-slate-50 p-2.5">
+            <div role="group" aria-label="گام بعدی" className="flex flex-wrap gap-1.5 rounded-xl bg-subtle p-2.5">
               {steps.map((step) => (
                 <button
                   key={step.label}
@@ -165,12 +165,12 @@ function SiteTicketForm({ ticket, onClose }: { ticket: SiteTicket; onClose: () =
           )}
 
           {(ticket.changedPageUrl || ticket.isGlobalChange) && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 px-3 py-2">
-              <span className="text-xs font-medium text-slate-600">تحویل:</span>
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-edge px-3 py-2">
+              <span className="text-xs font-medium text-ink-secondary">تحویل:</span>
               {ticket.changedPageUrl && <ExternalLinkChip url={ticket.changedPageUrl} label={SITE_CHANGED_PAGE_LABEL} />}
               {ticket.isGlobalChange && <StatusPill tone="sky">{SITE_GLOBAL_CHANGE_LABEL}</StatusPill>}
               {ticket.sentToClientAt && (
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-ink-muted">
                   {`${SITE_TICKET_ACTION_LABELS.sentToClient}: ${formatJalaliDateTime(ticket.sentToClientAt, 'short')}`}
                 </span>
               )}
@@ -198,7 +198,7 @@ function SiteTicketForm({ ticket, onClose }: { ticket: SiteTicket; onClose: () =
               />
             </Field>
             <div>
-              <p className="mb-1.5 text-sm font-medium text-slate-700">دسته</p>
+              <p className="mb-1.5 text-sm font-medium text-ink-secondary">دسته</p>
               <div role="group" aria-label="دسته" className="flex flex-wrap gap-1.5">
                 {SITE_TICKET_CATEGORIES.map((category) => (
                   <ChipToggle
@@ -213,7 +213,7 @@ function SiteTicketForm({ ticket, onClose }: { ticket: SiteTicket; onClose: () =
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <p className="mb-1.5 text-sm font-medium text-slate-700">اولویت</p>
+                <p className="mb-1.5 text-sm font-medium text-ink-secondary">اولویت</p>
                 <SegmentedControl
                   label="اولویت"
                   isFullWidth
@@ -225,7 +225,7 @@ function SiteTicketForm({ ticket, onClose }: { ticket: SiteTicket; onClose: () =
               {/* `درخواست کارفرما` is the project manager's alone: a proposer never sees it as a choice. */}
               {permissions.siteSourceOptions.length > 1 && (
                 <div>
-                  <p className="mb-1.5 text-sm font-medium text-slate-700">منبع</p>
+                  <p className="mb-1.5 text-sm font-medium text-ink-secondary">منبع</p>
                   <SegmentedControl
                     label="منبع"
                     isFullWidth
@@ -269,18 +269,18 @@ function SiteTicketForm({ ticket, onClose }: { ticket: SiteTicket; onClose: () =
             </Field>
           </fieldset>
 
-          <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-6 text-amber-900">{WEBSITE_SECURITY_NOTICE}</p>
+          <p className="rounded-lg bg-tone-amber-bg px-3 py-2 text-xs leading-6 text-tone-amber-text">{WEBSITE_SECURITY_NOTICE}</p>
 
           <TicketHistory ticket={ticket} />
 
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-ink-muted">
             {toPersianDigits(
               `ثبت: ${formatJalali(ticket.requestedAt, 'long')}${executor ? ` · مسئول انجام: ${executor.name}` : ''}`,
             )}
           </p>
 
           {canDelete && (
-            <div className="border-t border-slate-200 pt-4">
+            <div className="border-t border-edge pt-4">
               <button
                 type="button"
                 onClick={() => void actions.trash(ticket, onClose)}
@@ -297,10 +297,10 @@ function SiteTicketForm({ ticket, onClose }: { ticket: SiteTicket; onClose: () =
           <div
             role="alertdialog"
             aria-label="تغییرات ذخیره نشده"
-            className="flex flex-wrap items-center gap-2 border-t border-amber-200 bg-amber-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+            className="flex flex-wrap items-center gap-2 border-t border-tone-amber-border bg-tone-amber-bg px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
           >
-            <AlertTriangle aria-hidden className="size-4 text-amber-600" />
-            <p className="flex-1 text-sm text-amber-900">تغییرات ذخیره نشده‌اند.</p>
+            <AlertTriangle aria-hidden className="size-4 text-tone-amber-dot" />
+            <p className="flex-1 text-sm text-tone-amber-text">تغییرات ذخیره نشده‌اند.</p>
             <button type="button" onClick={() => setIsConfirmingClose(false)} className={buttonClass('secondary', 'sm')}>
               ادامه ویرایش
             </button>
@@ -309,7 +309,7 @@ function SiteTicketForm({ ticket, onClose }: { ticket: SiteTicket; onClose: () =
             </button>
           </div>
         ) : (
-          <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             {isReadOnly ? (
               <button type="button" onClick={onClose} className={buttonClass('secondary')}>
                 بستن
@@ -376,15 +376,15 @@ function TicketHistory({ ticket }: { ticket: SiteTicket }) {
   const id = useId()
   if (ticket.revisionHistory.length === 0) return null
   return (
-    <section aria-labelledby={id} className="rounded-xl border border-slate-200">
-      <h3 id={id} className="flex items-center gap-2 border-b border-slate-100 px-3 py-2.5 text-sm font-semibold text-slate-800">
-        <History aria-hidden className="size-4 text-slate-400" />
+    <section aria-labelledby={id} className="rounded-xl border border-edge">
+      <h3 id={id} className="flex items-center gap-2 border-b border-edge-subtle px-3 py-2.5 text-sm font-semibold text-ink">
+        <History aria-hidden className="size-4 text-ink-muted" />
         سابقه بازنگری‌ها
       </h3>
-      <ol className="divide-y divide-slate-100">
+      <ol className="divide-y divide-edge-subtle">
         {ticket.revisionHistory.map((entry) => (
           <li key={`${entry.round}-${entry.at}`} className="space-y-1 px-3 py-2.5">
-            <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+            <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
               <StatusPill tone="rose">{toPersianDigits(`${SITE_REVISION_ROUND_LABEL} ${entry.round}`)}</StatusPill>
               <span>{SITE_REVISION_SOURCE_LABELS[entry.source]}</span>
               <span>·</span>
@@ -393,7 +393,7 @@ function TicketHistory({ ticket }: { ticket: SiteTicket }) {
               <span>{findUser(entry.by)?.name}</span>
               {entry.deadline && <span>{`· مهلت: ${formatJalali(entry.deadline, 'long')}`}</span>}
             </p>
-            <p className="text-sm leading-6 break-words whitespace-pre-wrap text-slate-700">{entry.note}</p>
+            <p className="text-sm leading-6 break-words whitespace-pre-wrap text-ink-secondary">{entry.note}</p>
           </li>
         ))}
       </ol>

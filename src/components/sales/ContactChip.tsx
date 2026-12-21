@@ -5,7 +5,7 @@ import { parseContact } from '../../utils/contactLink'
 import { EXTERNAL_LINK_PROPS } from '../../utils/url'
 
 const CHIP =
-  'relative z-10 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-xs text-slate-700 transition-colors'
+  'relative z-10 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border border-edge bg-surface px-2.5 text-xs text-ink-secondary transition-colors'
 
 /** A lead's contact as the right action: call, copy a handle, or open a link. Plain text otherwise. */
 export function ContactChip({ value }: { value: string }) {
@@ -16,8 +16,8 @@ export function ContactChip({ value }: { value: string }) {
   switch (contact.kind) {
     case 'phone':
       return (
-        <a href={contact.href} aria-label={`تماس با ${contact.display}`} className={`${CHIP} hover:bg-slate-50`}>
-          <Phone aria-hidden className="size-3.5 shrink-0 text-slate-400" />
+        <a href={contact.href} aria-label={`تماس با ${contact.display}`} className={`${CHIP} hover:bg-subtle`}>
+          <Phone aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
           <bdi dir="ltr" className="truncate tabular-nums">
             {contact.display}
           </bdi>
@@ -25,8 +25,8 @@ export function ContactChip({ value }: { value: string }) {
       )
     case 'email':
       return (
-        <a href={contact.href} aria-label={`ایمیل به ${contact.display}`} className={`${CHIP} hover:bg-slate-50`}>
-          <Mail aria-hidden className="size-3.5 shrink-0 text-slate-400" />
+        <a href={contact.href} aria-label={`ایمیل به ${contact.display}`} className={`${CHIP} hover:bg-subtle`}>
+          <Mail aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
           <bdi dir="ltr" className="truncate">
             {contact.display}
           </bdi>
@@ -42,9 +42,9 @@ export function ContactChip({ value }: { value: string }) {
             if (isCopied) toast.success(`آیدی ${contact.handle} کپی شد.`)
             else toast.error('کپی انجام نشد. دوباره تلاش کنید.')
           }}
-          className={`${CHIP} hover:bg-slate-50`}
+          className={`${CHIP} hover:bg-subtle`}
         >
-          <AtSign aria-hidden className="size-3.5 shrink-0 text-slate-400" />
+          <AtSign aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
           <bdi dir="ltr" className="truncate">
             {contact.handle.slice(1)}
           </bdi>
@@ -56,9 +56,9 @@ export function ContactChip({ value }: { value: string }) {
           href={contact.href}
           {...EXTERNAL_LINK_PROPS}
           aria-label={`باز کردن ${contact.display}`}
-          className={`${CHIP} hover:bg-slate-50`}
+          className={`${CHIP} hover:bg-subtle`}
         >
-          <ExternalLink aria-hidden className="size-3.5 shrink-0 text-slate-400" />
+          <ExternalLink aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
           <bdi dir="ltr" className="truncate">
             {contact.display}
           </bdi>
@@ -67,7 +67,7 @@ export function ContactChip({ value }: { value: string }) {
     case 'text':
       return (
         <span className={CHIP}>
-          <MessageSquareText aria-hidden className="size-3.5 shrink-0 text-slate-400" />
+          <MessageSquareText aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
           <span className="truncate">{contact.display}</span>
         </span>
       )

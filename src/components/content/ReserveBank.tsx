@@ -70,7 +70,7 @@ export function ReserveBank({
           </label>
           <Search
             aria-hidden
-            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
           />
           <input
             id={`${id}-search`}
@@ -85,7 +85,7 @@ export function ReserveBank({
 
       {filtered.length > 0 ? (
         <section aria-label={RESERVE_BANK_LABEL} className={CARD}>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-edge-subtle">
             {filtered.map((item) => (
               <ReserveRow
                 key={item.id}
@@ -130,12 +130,12 @@ function ReserveRow({
   const enteredAt = parseISO(item.stageEnteredAt)
   const approvedDay = enteredAt ? toISODate(enteredAt) : null
   return (
-    <li className="flex flex-wrap items-start gap-3 px-4 py-3">
+    <li className="studio-row-hover flex flex-wrap items-start gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
         <button
           type="button"
           onClick={() => onOpen(item)}
-          className="text-start text-sm font-semibold break-words text-slate-900 hover:text-indigo-700"
+          className="text-start text-sm font-semibold break-words text-ink hover:text-tone-cobalt-text"
         >
           {item.title}
         </button>
@@ -143,7 +143,7 @@ function ReserveRow({
           <StatusPill tone={item.track === 'reels' ? 'indigo' : 'sky'}>{CONTENT_TRACK_LABELS[item.track]}</StatusPill>
           <PlatformBadges item={item} />
           {approvedDay && (
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-ink-muted">
               تایید: <time dateTime={approvedDay}>{formatJalali(approvedDay)}</time>
             </span>
           )}
@@ -159,9 +159,14 @@ function ReserveRow({
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {owner && <UserAvatar user={owner} size="sm" />}
+        {owner && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink-secondary">
+            <UserAvatar user={owner} size="sm" isDecorative />
+            <span className="hidden sm:inline">{owner.name}</span>
+          </span>
+        )}
         {canRelease && (
-          <button type="button" onClick={() => onRelease(item)} className={buttonClass('primary', 'sm')}>
+          <button type="button" onClick={() => onRelease(item)} className={buttonClass('tonal', 'sm')}>
             <Send aria-hidden className="size-3.5" />
             {RELEASE_RESERVE_LABEL}
           </button>

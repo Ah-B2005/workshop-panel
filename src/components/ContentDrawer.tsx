@@ -394,13 +394,13 @@ function ContentForm({
               role="status"
               className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs leading-5 ${
                 syncState.hasConflicts
-                  ? 'border-amber-200 bg-amber-50 text-amber-900'
-                  : 'border-sky-200 bg-sky-50 text-sky-900'
+                  ? 'border-tone-amber-border bg-tone-amber-bg text-tone-amber-text'
+                  : 'border-tone-sky-border bg-tone-sky-bg text-tone-sky-text'
               }`}
             >
               <RefreshCw
                 aria-hidden
-                className={`mt-0.5 size-4 shrink-0 ${syncState.hasConflicts ? 'text-amber-600' : 'text-sky-600'}`}
+                className={`mt-0.5 size-4 shrink-0 ${syncState.hasConflicts ? 'text-tone-amber-dot' : 'text-tone-sky-dot'}`}
               />
               <p>
                 {syncState.hasConflicts
@@ -412,7 +412,7 @@ function ContentForm({
 
           {/* The card's next steps, exactly as on the board; valid edits are saved with the move. */}
           {actions.length > 0 && (
-            <div role="group" aria-label="گام بعدی" className="flex flex-wrap gap-1.5 rounded-xl bg-slate-50 p-2.5">
+            <div role="group" aria-label="گام بعدی" className="flex flex-wrap gap-1.5 rounded-xl bg-subtle p-2.5">
               {actions.map((action) => (
                 <button
                   key={action.label}
@@ -452,7 +452,7 @@ function ContentForm({
 
             {!isEdit && (
               <div>
-                <p className="mb-1.5 text-sm font-medium text-slate-700">مسیر</p>
+                <p className="mb-1.5 text-sm font-medium text-ink-secondary">مسیر</p>
                 <SegmentedControl
                   label="مسیر"
                   isFullWidth
@@ -467,8 +467,8 @@ function ContentForm({
             )}
 
             <div>
-              <p className="mb-1.5 text-sm font-medium text-slate-700">
-                پلتفرم‌ها<span className="ms-1 text-rose-600">*</span>
+              <p className="mb-1.5 text-sm font-medium text-ink-secondary">
+                پلتفرم‌ها<span className="ms-1 text-tone-crimson-text">*</span>
               </p>
               <div role="group" aria-label="پلتفرم‌ها" className="flex flex-wrap gap-1.5">
                 {PLATFORM_ORDER.map((platform) => (
@@ -482,11 +482,11 @@ function ContentForm({
                 ))}
               </div>
               {errors.platforms ? (
-                <p role="alert" className="mt-1.5 text-xs text-rose-700">
+                <p role="alert" className="mt-1.5 text-xs text-tone-crimson-text">
                   {errors.platforms}
                 </p>
               ) : (
-                !isReels && <p className="mt-1.5 text-xs text-slate-500">{STORY_PLATFORM_HINT}</p>
+                !isReels && <p className="mt-1.5 text-xs text-ink-muted">{STORY_PLATFORM_HINT}</p>
               )}
             </div>
 
@@ -515,8 +515,8 @@ function ContentForm({
                   </select>
                 </Field>
                 <div>
-                  <p className="mb-1.5 text-sm font-medium text-slate-700">مسئول فعلی</p>
-                  <p className="flex min-h-11 items-center gap-2 text-sm text-slate-800 sm:min-h-10">
+                  <p className="mb-1.5 text-sm font-medium text-ink-secondary">مسئول فعلی</p>
+                  <p className="flex min-h-11 items-center gap-2 text-sm text-ink sm:min-h-10">
                     {owner && <UserAvatar user={owner} size="sm" isDecorative />}
                     {owner?.name}
                   </p>
@@ -594,7 +594,7 @@ function ContentForm({
             {showRevisionNotes && (
               <div
                 className={`rounded-xl border p-3 ${
-                  item?.stage === 'needs_revision' ? 'border-rose-300 bg-rose-50/70' : 'border-slate-200 bg-slate-50/60'
+                  item?.stage === 'needs_revision' ? 'border-tone-crimson-border bg-tone-crimson-bg' : 'border-edge bg-subtle/70'
                 }`}
               >
                 <Field label="یادداشت اصلاحات" htmlFor={`${id}-revision`}>
@@ -609,12 +609,73 @@ function ContentForm({
               </div>
             )}
 
-            {/* Links appear as the card moves on (`getDraftLinkRules`); `باز کردن` works read-only too. */}
-            <section aria-labelledby={`${id}-links`} className="space-y-3 rounded-xl border border-slate-200 p-3">
-              <h3 id={`${id}-links`} className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-                <Link aria-hidden className="size-4 text-slate-400" />
-                لینک‌ها
-              </h3>
+            {/* Links appear as the card moves on (`getDraftLinkRules`); single reference link sits cleanly unwrapped. */}
+            {linkRules.showRaw || linkRules.showManualHandoff || linkRules.showFinal || linkRules.publish.length > 0 ? (
+              <section aria-labelledby={`${id}-links`} className="space-y-3 rounded-xl border border-edge p-3">
+                <h3 id={`${id}-links`} className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <Link aria-hidden className="size-4 text-ink-muted" />
+                  لینک‌ها
+                </h3>
+                <UrlField
+                  id={`${id}-reference`}
+                  label={REFERENCE_LINK_LABEL}
+                  value={draft.referenceLink}
+                  error={errors.referenceLink}
+                  onChange={(value) => set('referenceLink', value)}
+                />
+                {linkRules.showRaw && (
+                  <UrlField
+                    id={`${id}-raw`}
+                    label={RAW_LINK_LABEL}
+                    value={draft.rawFileUrl}
+                    isRequired={linkRules.rawRequired}
+                    error={errors.rawFileUrl}
+                    onChange={(value) => set('rawFileUrl', value)}
+                  />
+                )}
+                {linkRules.showManualHandoff && (
+                  <ManualHandoffCheckbox
+                    isChecked={draft.rawFileHandedOffManually}
+                    disabled={isReadOnly}
+                    onChange={(value) => {
+                      set('rawFileHandedOffManually', value)
+                      setErrors((current) => ({ ...current, rawFileUrl: undefined }))
+                    }}
+                  />
+                )}
+                {linkRules.showFinal && (
+                  <UrlField
+                    id={`${id}-final`}
+                    label={FINAL_LINK_LABEL}
+                    value={draft.finalFileUrl}
+                    isRequired={linkRules.finalRequired}
+                    error={errors.finalFileUrl}
+                    onChange={(value) => set('finalFileUrl', value)}
+                  />
+                )}
+                {linkRules.publish.length > 0 && (
+                  <div role="group" aria-label="لینک‌های انتشار" className="space-y-3 border-t border-edge-subtle pt-3">
+                    {errors.publishLinks && (
+                      <p role="alert" className="text-xs text-tone-crimson-text">
+                        {errors.publishLinks}
+                      </p>
+                    )}
+                    {linkRules.publish.map(({ platform, isRequired }) => (
+                      <UrlField
+                        key={platform}
+                        id={`${id}-publish-${platform}`}
+                        label={publishLinkLabel(platform)}
+                        value={draft.publishLinks[platform] ?? ''}
+                        isRequired={isRequired}
+                        hint={isStoryPlatform(draft, platform) ? STORY_LINK_HINT : undefined}
+                        error={errors[platform]}
+                        onChange={(value) => setPublishLink(platform, value)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : (
               <UrlField
                 id={`${id}-reference`}
                 label={REFERENCE_LINK_LABEL}
@@ -622,58 +683,7 @@ function ContentForm({
                 error={errors.referenceLink}
                 onChange={(value) => set('referenceLink', value)}
               />
-              {linkRules.showRaw && (
-                <UrlField
-                  id={`${id}-raw`}
-                  label={RAW_LINK_LABEL}
-                  value={draft.rawFileUrl}
-                  isRequired={linkRules.rawRequired}
-                  error={errors.rawFileUrl}
-                  onChange={(value) => set('rawFileUrl', value)}
-                />
-              )}
-              {linkRules.showManualHandoff && (
-                <ManualHandoffCheckbox
-                  isChecked={draft.rawFileHandedOffManually}
-                  disabled={isReadOnly}
-                  onChange={(value) => {
-                    set('rawFileHandedOffManually', value)
-                    setErrors((current) => ({ ...current, rawFileUrl: undefined }))
-                  }}
-                />
-              )}
-              {linkRules.showFinal && (
-                <UrlField
-                  id={`${id}-final`}
-                  label={FINAL_LINK_LABEL}
-                  value={draft.finalFileUrl}
-                  isRequired={linkRules.finalRequired}
-                  error={errors.finalFileUrl}
-                  onChange={(value) => set('finalFileUrl', value)}
-                />
-              )}
-              {linkRules.publish.length > 0 && (
-                <div role="group" aria-label="لینک‌های انتشار" className="space-y-3 border-t border-slate-100 pt-3">
-                  {errors.publishLinks && (
-                    <p role="alert" className="text-xs text-rose-700">
-                      {errors.publishLinks}
-                    </p>
-                  )}
-                  {linkRules.publish.map(({ platform, isRequired }) => (
-                    <UrlField
-                      key={platform}
-                      id={`${id}-publish-${platform}`}
-                      label={publishLinkLabel(platform)}
-                      value={draft.publishLinks[platform] ?? ''}
-                      isRequired={isRequired}
-                      hint={isStoryPlatform(draft, platform) ? STORY_LINK_HINT : undefined}
-                      error={errors[platform]}
-                      onChange={(value) => setPublishLink(platform, value)}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
+            )}
 
             {item?.stage === 'published' && (
               <JalaliDatePicker
@@ -686,7 +696,7 @@ function ContentForm({
             )}
 
             <div>
-              <p className="mb-1.5 text-sm font-medium text-slate-700">وضعیت کاور</p>
+              <p className="mb-1.5 text-sm font-medium text-ink-secondary">وضعیت کاور</p>
               <SegmentedControl
                 label="وضعیت کاور"
                 isFullWidth
@@ -706,7 +716,7 @@ function ContentForm({
                   className={TEXTAREA}
                 />
               </Field>
-              {!isReadOnly && <CopyScriptButton onCopy={handleCopyScript} />}
+              {!isReadOnly && <CopyScriptButton onCopy={handleCopyScript} disabled={!draft.script.trim()} />}
             </div>
 
             {isReels && (
@@ -749,13 +759,13 @@ function ContentForm({
           </fieldset>
 
           {/* Copying sends nothing and changes nothing, so it stays available read-only. */}
-          {isReadOnly && <CopyScriptButton onCopy={handleCopyScript} />}
+          {isReadOnly && <CopyScriptButton onCopy={handleCopyScript} disabled={!draft.script.trim()} />}
 
           {item && <ContentHistory item={item} />}
 
           {/* A stage-1 idea is deleted with `حذف` above (its creator's); later cards go to the trash from here. */}
           {item && !isReadOnly && item.stage !== 'idea' && (
-            <div className="border-t border-slate-200 pt-4">
+            <div className="border-t border-edge pt-4">
               <button type="button" onClick={handleTrash} className={buttonClass('danger', 'sm')}>
                 <Trash2 aria-hidden className="size-3.5" />
                 انتقال به سطل زباله
@@ -768,10 +778,10 @@ function ContentForm({
           <div
             role="alertdialog"
             aria-label="تغییرات ذخیره نشده"
-            className="flex flex-wrap items-center gap-2 border-t border-amber-200 bg-amber-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+            className="flex flex-wrap items-center gap-2 border-t border-tone-amber-border bg-tone-amber-bg px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
           >
-            <AlertTriangle aria-hidden className="size-4 text-amber-600" />
-            <p className="flex-1 text-sm text-amber-900">تغییرات ذخیره نشده‌اند.</p>
+            <AlertTriangle aria-hidden className="size-4 text-tone-amber-dot" />
+            <p className="flex-1 text-sm text-tone-amber-text">تغییرات ذخیره نشده‌اند.</p>
             <button
               type="button"
               onClick={() => setIsConfirmingClose(false)}
@@ -784,7 +794,7 @@ function ContentForm({
             </button>
           </div>
         ) : (
-          <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             {isReadOnly ? (
               <button type="button" onClick={onClose} className={buttonClass('secondary')}>
                 بستن
@@ -810,9 +820,9 @@ function ContentForm({
 /** The plan of a card in flight; locked (read-only) for everyone but the project manager. */
 function PlanSection({ title, isLocked, children }: { title: string; isLocked: boolean; children: ReactNode }) {
   return (
-    <fieldset disabled={isLocked} className="m-0 min-w-0 space-y-4 rounded-xl border border-slate-200 p-3">
-      <legend className="flex items-center gap-1.5 px-1 text-sm font-semibold text-slate-800">
-        <Workflow aria-hidden className="size-4 text-slate-400" />
+    <fieldset disabled={isLocked} className="m-0 min-w-0 space-y-4 rounded-xl border border-edge p-3">
+      <legend className="flex items-center gap-1.5 px-1 text-sm font-semibold text-ink">
+        <Workflow aria-hidden className="size-4 text-ink-muted" />
         {title}
       </legend>
       {children}
@@ -820,9 +830,9 @@ function PlanSection({ title, isLocked, children }: { title: string; isLocked: b
   )
 }
 
-function CopyScriptButton({ onCopy }: { onCopy: () => void }) {
+function CopyScriptButton({ onCopy, disabled = false }: { onCopy: () => void; disabled?: boolean }) {
   return (
-    <button type="button" onClick={onCopy} className={buttonClass('secondary', 'sm')}>
+    <button type="button" disabled={disabled} onClick={onCopy} className={buttonClass('secondary', 'sm')}>
       <ClipboardCopy aria-hidden className="size-3.5" />
       کپی سناریو برای کارفرما
     </button>
@@ -879,15 +889,15 @@ function UrlField({
 function ContentHistory({ item }: { item: ContentItem }) {
   const entries = [...item.activityLog].reverse()
   return (
-    <section aria-labelledby={`history-${item.id}`} className="rounded-xl border border-slate-200">
+    <section aria-labelledby={`history-${item.id}`} className="rounded-xl border border-edge">
       <h3
         id={`history-${item.id}`}
-        className="flex items-center gap-2 border-b border-slate-100 px-3 py-2.5 text-sm font-semibold text-slate-800"
+        className="flex items-center gap-2 border-b border-edge-subtle px-3 py-2.5 text-sm font-semibold text-ink"
       >
-        <History aria-hidden className="size-4 text-slate-400" />
+        <History aria-hidden className="size-4 text-ink-muted" />
         تاریخچه تغییرات
       </h3>
-      <ol className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
+      <ol className="max-h-64 divide-y divide-edge-subtle overflow-y-auto">
         {entries.map((log) => {
           const detail =
             log.action === 'stage_changed'
@@ -897,10 +907,10 @@ function ContentHistory({ item }: { item: ContentItem }) {
               : (log.detail ?? null)
           return (
             <li key={log.id} className="px-3 py-2">
-              <p className="text-sm leading-6 text-slate-600">
+              <p className="text-sm leading-6 text-ink-secondary">
                 <ActivitySentence log={log} detail={detail} />
               </p>
-              <time dateTime={log.timestamp} className="text-xs text-slate-400">
+              <time dateTime={log.timestamp} className="text-xs text-ink-muted">
                 {formatJalaliDateTime(log.timestamp)}
               </time>
             </li>

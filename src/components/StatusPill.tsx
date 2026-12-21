@@ -1,22 +1,76 @@
 import type { ReactNode } from 'react'
 
-export type PillTone = 'emerald' | 'amber' | 'rose' | 'sky' | 'indigo' | 'slate'
+export type PillTone = 'emerald' | 'amber' | 'rose' | 'sky' | 'indigo' | 'teal' | 'slate'
+export type PillVariant = 'tonal' | 'ghost'
 
-const TONES: Record<PillTone, string> = {
-  emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  amber: 'bg-amber-50 text-amber-800 ring-amber-600/20',
-  rose: 'bg-rose-50 text-rose-700 ring-rose-600/20',
-  sky: 'bg-sky-50 text-sky-700 ring-sky-600/20',
-  indigo: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-  slate: 'bg-slate-100 text-slate-600 ring-slate-500/20',
+const TONES: Record<PillTone, { surface: string; ghost: string; dot: string }> = {
+  emerald: {
+    surface: 'bg-tone-emerald-bg text-tone-emerald-text border-tone-emerald-border',
+    ghost: 'bg-transparent text-ink-secondary border-edge-strong/80',
+    dot: 'bg-tone-emerald-dot',
+  },
+  amber: {
+    surface: 'bg-tone-amber-bg text-tone-amber-text border-tone-amber-border',
+    ghost: 'bg-transparent text-ink-secondary border-edge-strong/80',
+    dot: 'bg-tone-amber-dot',
+  },
+  rose: {
+    surface: 'bg-tone-crimson-bg text-tone-crimson-text border-tone-crimson-border',
+    ghost: 'bg-transparent text-ink-secondary border-edge-strong/80',
+    dot: 'bg-tone-crimson-dot',
+  },
+  sky: {
+    surface: 'bg-tone-sky-bg text-tone-sky-text border-tone-sky-border',
+    ghost: 'bg-transparent text-ink-secondary border-edge-strong/80',
+    dot: 'bg-tone-sky-dot',
+  },
+  indigo: {
+    surface: 'bg-tone-cobalt-bg text-tone-cobalt-text border-tone-cobalt-border',
+    ghost: 'bg-transparent text-ink-secondary border-edge-strong/80',
+    dot: 'bg-tone-cobalt-dot',
+  },
+  teal: {
+    surface: 'bg-tone-teal-bg text-tone-teal-text border-tone-teal-border',
+    ghost: 'bg-transparent text-ink-secondary border-edge-strong/80',
+    dot: 'bg-tone-teal-dot',
+  },
+  slate: {
+    surface: 'bg-tone-neutral-bg text-tone-neutral-text border-tone-neutral-border',
+    ghost: 'bg-transparent text-ink-muted border-edge',
+    dot: 'bg-tone-neutral-dot',
+  },
 }
 
-/** Status label. The text must always name the state, so meaning never depends on color alone. */
-export function StatusPill({ tone, children }: { tone: PillTone; children: ReactNode }) {
+/**
+ * Status label with visual role hierarchy:
+ * - `ghost`: quiet outline pill for category tags (`محتوا` / `فروش` / `سایت` / `عمومی`).
+ * - `tonal` (default): soft tinted pill for workflow stages and status badges.
+ * - `isPulsing`: calm breathing halo ONLY for genuinely urgent or live active indicators.
+ */
+export function StatusPill({
+  tone,
+  variant = 'tonal',
+  isPulsing = false,
+  children,
+}: {
+  tone: PillTone
+  variant?: PillVariant
+  isPulsing?: boolean
+  children: ReactNode
+}) {
+  const { surface, ghost, dot } = TONES[tone]
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset ${TONES[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-4 font-medium whitespace-nowrap tabular-nums ${
+        variant === 'ghost' ? ghost : surface
+      }`}
     >
+      <span aria-hidden className="relative flex size-2 shrink-0 items-center justify-center">
+        {isPulsing && (
+          <span className={`absolute inset-0 rounded-full motion-safe:animate-pulse-calm ${dot}`} />
+        )}
+        <span className={`relative size-1.5 rounded-full ${dot}`} />
+      </span>
       {children}
     </span>
   )

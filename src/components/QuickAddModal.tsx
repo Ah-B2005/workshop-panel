@@ -59,7 +59,7 @@ export function QuickAddModal({ onClose }: { onClose: () => void }) {
   const tabs: readonly { value: QuickAddTab; label: string; icon: typeof Building2 }[] = [
     { value: 'company', label: 'معرفی شرکت', icon: Building2 },
     hasSalesAccess
-      ? { value: 'customer', label: 'مشتری فوری (پیج / سایت)', icon: Zap }
+      ? { value: 'customer', label: 'مشتری فوری', icon: Zap }
       : { value: 'customer', label: 'معرفی مشتری', icon: MessagesSquare },
     { value: 'idea', label: 'ایده محتوا', icon: Lightbulb },
     { value: 'task', label: 'کار عمومی', icon: ListTodo },
@@ -68,7 +68,7 @@ export function QuickAddModal({ onClose }: { onClose: () => void }) {
   ]
 
   return (
-    <Modal labelledBy={titleId} onRequestClose={onClose}>
+    <Modal labelledBy={titleId} onRequestClose={onClose} maxWidthClass="sm:max-w-2xl">
       <DialogHeader
         titleId={titleId}
         title="ثبت سریع"
@@ -112,7 +112,7 @@ function FormShell({
   return (
     <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">{children}</div>
-      <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+      <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
         <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
           انصراف
         </button>
@@ -189,7 +189,7 @@ function CompanyForm({ onDone }: { onDone: () => void }) {
       </Field>
 
       <div>
-        <p className="mb-1.5 text-sm font-medium text-slate-700">حوزه فعالیت</p>
+        <p className="mb-1.5 text-sm font-medium text-ink-secondary">حوزه فعالیت</p>
         <div role="group" aria-label="حوزه‌های پیشنهادی" className="flex flex-wrap gap-1.5">
           {B2B_INDUSTRY_SUGGESTIONS.map((option) => (
             <ChipToggle
@@ -333,8 +333,8 @@ function CustomerForm({ onDone }: { onDone: () => void }) {
       <DuplicateWarning name={name} contact={contact} />
 
       <div>
-        <p className="mb-1.5 text-sm font-medium text-slate-700">
-          منبع ورودی<span className="ms-1 text-rose-600">*</span>
+        <p className="mb-1.5 text-sm font-medium text-ink-secondary">
+          منبع ورودی<span className="ms-1 text-tone-crimson-text">*</span>
         </p>
         <div role="group" aria-label="منبع ورودی" className="flex flex-wrap gap-1.5">
           {CUSTOMER_SOURCES.map((option) => (
@@ -351,7 +351,7 @@ function CustomerForm({ onDone }: { onDone: () => void }) {
           ))}
         </div>
         {errors.source && (
-          <p role="alert" className="mt-1.5 text-xs text-rose-700">
+          <p role="alert" className="mt-1.5 text-xs text-tone-crimson-text">
             {errors.source}
           </p>
         )}
@@ -457,7 +457,7 @@ function IdeaForm({ onDone }: { onDone: () => void }) {
       </Field>
 
       <div>
-        <p className="mb-1.5 text-sm font-medium text-slate-700">مسیر</p>
+        <p className="mb-1.5 text-sm font-medium text-ink-secondary">مسیر</p>
         <SegmentedControl
           label="مسیر"
           isFullWidth
@@ -471,8 +471,8 @@ function IdeaForm({ onDone }: { onDone: () => void }) {
       </div>
 
       <div>
-        <p className="mb-1.5 text-sm font-medium text-slate-700">
-          پلتفرم‌ها<span className="ms-1 text-rose-600">*</span>
+        <p className="mb-1.5 text-sm font-medium text-ink-secondary">
+          پلتفرم‌ها<span className="ms-1 text-tone-crimson-text">*</span>
         </p>
         <div role="group" aria-label="پلتفرم‌ها" className="flex flex-wrap gap-1.5">
           {PLATFORM_ORDER.map((platform) => (
@@ -486,11 +486,11 @@ function IdeaForm({ onDone }: { onDone: () => void }) {
           ))}
         </div>
         {errors.platforms ? (
-          <p role="alert" className="mt-1.5 text-xs text-rose-700">
+          <p role="alert" className="mt-1.5 text-xs text-tone-crimson-text">
             {errors.platforms}
           </p>
         ) : (
-          track === 'text' && <p className="mt-1.5 text-xs text-slate-500">{STORY_PLATFORM_HINT}</p>
+          track === 'text' && <p className="mt-1.5 text-xs text-ink-muted">{STORY_PLATFORM_HINT}</p>
         )}
       </div>
 

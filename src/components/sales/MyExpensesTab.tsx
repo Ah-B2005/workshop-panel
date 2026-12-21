@@ -35,20 +35,20 @@ export function MyExpensesTab() {
   return (
     <div className="space-y-4">
       <section className={`${CARD} flex flex-wrap items-center gap-4 p-4`}>
-        <span className="flex size-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600 ring-1 ring-amber-100 ring-inset">
+        <span className="flex size-10 items-center justify-center rounded-lg bg-tone-amber-bg text-tone-amber-dot ring-1 ring-amber-100 ring-inset">
           <Wallet aria-hidden className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-slate-500">جمع هزینه‌هایی که پرداخت کرده‌اید</p>
-          <p className="mt-0.5 text-xl font-bold text-slate-900 tabular-nums">{formatToman(total)}</p>
+          <p className="text-xs text-ink-muted">جمع هزینه‌هایی که پرداخت کرده‌اید</p>
+          <p className="mt-0.5 text-xl font-bold text-ink tabular-nums">{formatToman(total)}</p>
         </div>
-        <p className="text-xs text-slate-500">{toPersianDigits(`${live.length} هزینه`)}</p>
+        <p className="text-xs text-ink-muted">{toPersianDigits(`${live.length} هزینه`)}</p>
       </section>
 
       <section aria-labelledby="my-expenses-title" className={CARD}>
         <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <h2 id="my-expenses-title" className="flex items-center gap-2 text-base font-semibold text-slate-900">
-            <ReceiptText aria-hidden className="size-4.5 text-amber-600" />
+          <h2 id="my-expenses-title" className="flex items-center gap-2 text-base font-semibold text-ink">
+            <ReceiptText aria-hidden className="size-4.5 text-tone-amber-dot" />
             هزینه‌های من
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -71,19 +71,19 @@ export function MyExpensesTab() {
         {isTrashOpen ? (
           <ExpenseTrash entries={trashed} />
         ) : live.length > 0 ? (
-          <ul className="divide-y divide-slate-100 border-t border-slate-100">
+          <ul className="divide-y divide-edge-subtle border-t border-edge-subtle">
             {live.map((entry) => (
               <li key={entry.id} className="flex items-start gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium break-words text-slate-900">{entry.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="text-sm font-medium break-words text-ink">{entry.title}</p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
                     {EXPENSE_CATEGORY_LABELS[entry.category]} · {formatJalali(entry.date, 'long')}
                   </p>
                   {entry.note.trim() && (
-                    <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-slate-500">{entry.note.trim()}</p>
+                    <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-ink-muted">{entry.note.trim()}</p>
                   )}
                 </div>
-                <span className="shrink-0 pt-0.5 text-sm font-semibold text-slate-800 tabular-nums">
+                <span className="shrink-0 pt-0.5 text-sm font-semibold text-ink tabular-nums">
                   {formatToman(entry.amount)}
                 </span>
                 <div className="flex shrink-0 gap-0.5">
@@ -91,7 +91,7 @@ export function MyExpensesTab() {
                     type="button"
                     onClick={() => setModal({ entry })}
                     aria-label={`ویرایش ${entry.title}`}
-                    className="flex size-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    className="flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-hover hover:text-ink"
                   >
                     <Pencil aria-hidden className="size-4" />
                   </button>
@@ -99,7 +99,7 @@ export function MyExpensesTab() {
                     type="button"
                     onClick={() => moveToTrash(entry)}
                     aria-label={`انتقال ${entry.title} به سطل زباله`}
-                    className="flex size-9 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                    className="flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-tone-crimson-bg hover:text-tone-crimson-text"
                   >
                     <Trash2 aria-hidden className="size-4" />
                   </button>

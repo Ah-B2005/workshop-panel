@@ -180,21 +180,24 @@ function ShootingDayHeader({ day, shots }: { day: ShootingDay | null; shots: rea
   return (
     <section className={`${CARD} flex flex-col gap-4 p-4 sm:flex-row sm:items-end sm:justify-between`}>
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 ring-inset">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text ring-1 ring-accent-border ring-inset">
           <Clapperboard aria-hidden className="size-5" />
         </span>
         <div>
-          <h2 className="text-base font-bold text-slate-900">{day.title.trim() || GLOSSARY.shootingDay}</h2>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <h2 className="text-base font-bold text-ink">{day.title.trim() || GLOSSARY.shootingDay}</h2>
+          <p className="mt-0.5 text-sm text-ink-muted">
             {day.date
               ? `${formatJalali(day.date, 'full')} · ${formatRelativeDay(day.date, today)}`
               : 'تاریخ آفیش ثبت نشده؛ از کادر تاریخ یک روز انتخاب کنید.'}
           </p>
         </div>
       </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="w-52">
-          <JalaliDatePicker label="تاریخ روز آفیش" value={day.date} onChange={changeDate} isClearable />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 text-xs font-medium text-ink-secondary">تاریخ روز آفیش</span>
+          <div className="min-w-[185px]">
+            <JalaliDatePicker label="تاریخ روز آفیش" isLabelHidden value={day.date} onChange={changeDate} isClearable />
+          </div>
         </div>
         {day.date && (
           <button type="button" onClick={finishDay} className={buttonClass('secondary')}>
@@ -218,15 +221,16 @@ function PrepCard({ shots, date }: { shots: readonly ReelsContent[]; date: ISODa
   }
 
   return (
-    <section className="rounded-xl border border-amber-200 bg-amber-50/90 p-4 text-amber-950">
+    <section className="relative overflow-hidden rounded-xl border border-edge bg-surface p-4 shadow-card">
+      <span aria-hidden className="absolute inset-y-2.5 start-0 w-[3px] rounded-full bg-tone-amber-dot" />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 ring-1 ring-amber-200 ring-inset">
+          <span className="studio-keycap flex size-9 shrink-0 items-center justify-center rounded-lg border border-tone-amber-border bg-tone-amber-bg text-tone-amber-dot">
             <ClipboardList aria-hidden className="size-4.5" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-bold">لیست آماده‌سازی قبلی کارگاه (ارسال به کارفرما)</h2>
-            <p className="mt-0.5 text-xs leading-5 text-amber-900/80">
+            <h2 className="text-sm font-semibold text-ink">لیست آماده‌سازی قبلی کارگاه (ارسال به کارفرما)</h2>
+            <p className="mt-0.5 text-xs leading-5 text-ink-secondary">
               قطعه‌هایی که کارگاه باید پیش از روز آفیش پرینت یا آماده کند.
             </p>
           </div>
@@ -235,25 +239,25 @@ function PrepCard({ shots, date }: { shots: readonly ReelsContent[]; date: ISODa
           type="button"
           disabled={prepItems.length === 0}
           onClick={handleCopy}
-          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 text-xs font-medium whitespace-nowrap text-amber-900 shadow-xs transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
+          className={buttonClass('secondary', 'sm')}
         >
           <ClipboardCopy aria-hidden className="size-3.5" />
           کپی چک‌لیست برای کارفرما
         </button>
       </div>
       {prepItems.length > 0 ? (
-        <ol className="mt-3 space-y-2 ps-12">
+        <ol className="mt-3 space-y-2 ps-12 text-ink-secondary">
           {prepItems.map((item, index) => (
             <li key={item.id} className="flex gap-2 text-sm leading-6">
-              <span className="font-semibold tabular-nums">{toPersianDigits(index + 1)}.</span>
+              <span className="font-semibold text-tone-amber-text tabular-nums">{toPersianDigits(index + 1)}.</span>
               <span>
-                <span className="font-semibold">{item.title}:</span> {item.prePrintNote}
+                <span className="font-semibold text-ink">{item.title}:</span> {item.prePrintNote}
               </span>
             </li>
           ))}
         </ol>
       ) : (
-        <p className="mt-3 ps-12 text-sm text-amber-900/80">
+        <p className="mt-2.5 ps-12 text-xs text-ink-muted">
           هیچ‌کدام از سناریوهای آماده آفیش به آماده‌سازی کارگاه نیاز ندارند.
         </p>
       )}
@@ -274,18 +278,18 @@ function ShotList({
 
   return (
     <section aria-labelledby="shot-list-title" className={`${CARD} lg:col-span-2`}>
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+      <div className="flex items-center justify-between gap-3 border-b border-edge-subtle px-4 py-3">
         <div>
-          <h2 id="shot-list-title" className="text-sm font-semibold text-slate-900">
+          <h2 id="shot-list-title" className="text-sm font-semibold text-ink">
             سناریوهای آماده آفیش
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-ink-muted">
             {toPersianDigits(`${recorded} از ${shots.length} ضبط شده`)}
           </p>
         </div>
       </div>
       {shots.length > 0 ? (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-edge-subtle">
           {shots.map((item) => (
             <ShotRow key={item.id} item={item} day={day} onOpen={onOpen} />
           ))}
@@ -373,23 +377,23 @@ function ShotRow({
           className="-m-2 flex size-11 shrink-0 items-center justify-center rounded-lg"
         >
           <span
-            className={`flex size-5 items-center justify-center rounded-md border ${
+            className={`flex size-5 items-center justify-center rounded-md border transition-[background-color,border-color,color,transform] duration-150 ${
               item.shotRecorded
-                ? 'border-emerald-600 bg-emerald-600 text-white'
-                : 'border-slate-300 bg-white hover:border-indigo-500'
+                ? 'border-check-border bg-check-bg text-check-ink motion-safe:animate-check-pop'
+                : 'border-edge-strong bg-surface hover:border-accent'
             }`}
           >
-            {item.shotRecorded && <Check aria-hidden className="size-3.5" strokeWidth={3} />}
+            {item.shotRecorded && <Check aria-hidden className="size-3.5" strokeWidth={2.75} />}
           </span>
         </button>
         <div className="min-w-0 flex-1">
-          <p className="text-sm leading-6 font-semibold text-slate-900">{item.title}</p>
+          <p className="text-sm leading-6 font-semibold text-ink">{item.title}</p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             <StatusPill tone={item.shotRecorded ? 'emerald' : 'slate'}>
               {item.shotRecorded ? 'ضبط شد' : 'هنوز ضبط نشده'}
             </StatusPill>
             {assignee && (
-              <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
                 <UserAvatar user={assignee} size="sm" isDecorative />
                 {assignee.name}
               </span>
@@ -407,7 +411,7 @@ function ShotRow({
           type="button"
           onClick={() => onOpen(item)}
           aria-label={canChangeCard ? `ویرایش «${item.title}»` : `مشاهده «${item.title}»`}
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-hover hover:text-ink"
         >
           <PencilLine aria-hidden className="size-4" />
         </button>
@@ -419,16 +423,16 @@ function ShotRow({
           aria-expanded={isExpanded}
           aria-controls={`${id}-script`}
           onClick={() => setIsExpanded((current) => !current)}
-          className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-indigo-700 hover:text-indigo-900"
+          className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-tone-cobalt-text hover:text-tone-cobalt-text"
         >
           مشاهده سناریو و پلان‌ها
           <ChevronDown aria-hidden className={`size-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
         </button>
         {isExpanded && (
-          <div id={`${id}-script`} className="mt-1 space-y-2 rounded-lg bg-slate-50 p-3 text-sm leading-7 text-slate-700">
+          <div id={`${id}-script`} className="mt-1 space-y-2 rounded-lg bg-subtle p-3 text-sm leading-7 text-ink-secondary">
             <p className="whitespace-pre-wrap">{item.script.trim() || 'سناریویی نوشته نشده است.'}</p>
             {item.prePrintNote.trim() && (
-              <p className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">
+              <p className="rounded-md bg-tone-amber-bg px-2 py-1 text-xs text-tone-amber-text">
                 آماده‌سازی کارگاه: {item.prePrintNote}
               </p>
             )}
@@ -451,11 +455,7 @@ function ShotRow({
             disabled={!canMoveToEditing}
             aria-describedby={moveHint ? `${id}-move-hint` : undefined}
             onClick={moveToEditing}
-            className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-colors sm:min-h-9 ${
-              canMoveToEditing
-                ? 'bg-indigo-600 text-white shadow-xs hover:bg-indigo-700'
-                : 'cursor-not-allowed bg-slate-100 text-slate-400'
-            }`}
+            className={`${buttonClass(canMoveToEditing ? 'tonal' : 'secondary', 'sm')} shrink-0`}
           >
             <Scissors aria-hidden className="size-4" />
             انتقال به تدوین
@@ -463,7 +463,7 @@ function ShotRow({
           )}
         </div>
         {canChangeCard && moveHint && (
-          <p id={`${id}-move-hint`} className="mt-1.5 text-xs text-slate-500">
+          <p id={`${id}-move-hint`} className="mt-1.5 text-xs text-ink-muted">
             {moveHint}
           </p>
         )}
@@ -500,10 +500,10 @@ function DayChecklist({
 
   return (
     <section className={`${CARD} px-4 py-3`}>
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-        <Icon aria-hidden className="size-4 text-slate-400" />
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+        <Icon aria-hidden className="size-4 text-ink-muted" />
         {title}
-        <span className="ms-auto text-xs font-normal text-slate-500 tabular-nums">
+        <span className="ms-auto text-xs font-normal text-ink-muted tabular-nums">
           {toPersianDigits(`${done} از ${items.length}`)}
         </span>
       </h2>

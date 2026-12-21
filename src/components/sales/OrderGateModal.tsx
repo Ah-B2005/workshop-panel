@@ -103,7 +103,7 @@ export function OrderGateModal({
           </Field>
 
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-700">نوع پرینت</p>
+            <p className="mb-1.5 text-sm font-medium text-ink-secondary">نوع پرینت</p>
             <SegmentedControl
               label="نوع پرینت"
               isFullWidth
@@ -113,12 +113,12 @@ export function OrderGateModal({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50/70 px-3 py-2.5 ring-1 ring-emerald-200">
-            <span className="flex items-center gap-2 text-sm text-slate-700">
-              <Receipt aria-hidden className="size-4 text-emerald-600" />
+          <div className="flex items-center justify-between gap-3 rounded-lg bg-tone-emerald-bg px-3 py-2.5 ring-1 ring-tone-emerald-border">
+            <span className="flex items-center gap-2 text-sm text-ink-secondary">
+              <Receipt aria-hidden className="size-4 text-tone-emerald-dot" />
               سهم پورسانت تیم
             </span>
-            <span className="text-base font-bold text-emerald-700 tabular-nums" aria-live="polite">
+            <span className="text-base font-bold text-tone-emerald-text tabular-nums" aria-live="polite">
               {formatToman(commission)}
             </span>
           </div>
@@ -131,7 +131,7 @@ export function OrderGateModal({
           />
 
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate-700">پرداخت مشتری</p>
+            <p className="mb-1.5 text-sm font-medium text-ink-secondary">پرداخت مشتری</p>
             <SegmentedControl
               label="پرداخت مشتری"
               isFullWidth
@@ -156,7 +156,7 @@ export function OrderGateModal({
 
           {canSettle ? (
             <div>
-              <p className="mb-1.5 text-sm font-medium text-slate-700">تسویه کارفرما با تیم</p>
+              <p className="mb-1.5 text-sm font-medium text-ink-secondary">تسویه کارفرما با تیم</p>
               <SegmentedControl
                 label="تسویه کارفرما با تیم"
                 isFullWidth
@@ -169,13 +169,13 @@ export function OrderGateModal({
               />
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-3 text-sm text-slate-700">
+            <div className="flex items-center justify-between gap-3 text-sm text-ink-secondary">
               <span>تسویه کارفرما با تیم</span>
               <SettlementPill isSettled={lead.clientSettled} />
             </div>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        <div className="flex justify-end gap-2 border-t border-edge bg-subtle px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
           <button type="button" onClick={onCancel} className={buttonClass('ghost')}>
             انصراف
           </button>

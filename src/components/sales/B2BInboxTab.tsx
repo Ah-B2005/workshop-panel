@@ -63,7 +63,7 @@ export function B2BInboxTab({ onOpen, onCreate }: B2BInboxTabProps) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-600">شرکت‌های پیشنهادی تیم در انتظار تصمیم جلسه چهارشنبه</p>
+        <p className="text-sm text-ink-secondary">شرکت‌های پیشنهادی تیم در انتظار تصمیم جلسه چهارشنبه</p>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -99,7 +99,6 @@ export function B2BInboxTab({ onOpen, onCreate }: B2BInboxTabProps) {
                   <UserAvatar
                     user={user}
                     size="sm"
-                    tone={suggester === user.id ? 'inverted' : 'default'}
                     isDecorative
                   />
                   {user.name}
@@ -112,7 +111,7 @@ export function B2BInboxTab({ onOpen, onCreate }: B2BInboxTabProps) {
               </label>
               <Search
                 aria-hidden
-                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
               />
               <input
                 id={searchId}
@@ -127,8 +126,12 @@ export function B2BInboxTab({ onOpen, onCreate }: B2BInboxTabProps) {
 
           {visible.length > 0 ? (
             <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {visible.map((lead) => (
-                <li key={lead.id}>
+              {visible.map((lead, index) => (
+                <li
+                  key={lead.id}
+                  style={index < 6 ? { animationDelay: `${index * 50}ms` } : undefined}
+                  className="motion-safe:animate-card-in"
+                >
                   <InboxCard lead={lead} onOpen={onOpen} onApprove={setApproving} onReject={setRejecting} />
                 </li>
               ))}
@@ -206,14 +209,14 @@ function InboxCard({
   const name = lead.companyName.trim() || 'بدون نام'
 
   return (
-    <article className={`${CARD} flex h-full flex-col p-4`}>
+    <article className="studio-card-hover flex h-full flex-col rounded-xl border border-edge bg-surface p-4 shadow-card">
       <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100 ring-inset">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-tone-cobalt-text ring-1 ring-accent-border ring-inset">
           <Building2 aria-hidden className="size-4.5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm leading-6 font-semibold break-words text-slate-900">
-            <button type="button" onClick={() => onOpen(lead)} className="text-start hover:text-indigo-700">
+          <h3 className="text-sm leading-6 font-semibold break-words text-ink">
+            <button type="button" onClick={() => onOpen(lead)} className="text-start hover:text-tone-cobalt-text">
               {name}
             </button>
           </h3>
@@ -226,17 +229,17 @@ function InboxCard({
           type="button"
           onClick={() => onOpen(lead)}
           aria-label={canMutateLead(lead) ? `ویرایش ${name}` : `مشاهده ${name}`}
-          className="-me-1.5 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          className="-me-1.5 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-hover hover:text-ink"
         >
           <Pencil aria-hidden className="size-4" />
         </button>
       </div>
 
       {(lead.request.trim() || lead.note.trim()) && (
-        <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">{lead.request.trim() || lead.note.trim()}</p>
+        <p className="mt-3 line-clamp-3 text-sm leading-6 text-ink-secondary">{lead.request.trim() || lead.note.trim()}</p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
         <span className="inline-flex items-center gap-1">
           <CalendarDays aria-hidden className="size-3.5" />
           {formatJalali(lead.createdAt, 'long')}
@@ -251,11 +254,11 @@ function InboxCard({
 
       <div className="mt-auto pt-4">
         {canTriage ? (
-          <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
+          <div className="flex flex-wrap gap-1.5 border-t border-edge-subtle pt-3">
             <button
               type="button"
               onClick={() => onApprove(lead)}
-              className={`${buttonClass('primary', 'sm')} flex-1`}
+              className={`${buttonClass('tonal', 'sm')} flex-1`}
             >
               <Check aria-hidden className="size-3.5" />
               {APPROVE_COMPANY_LABEL}
@@ -263,14 +266,14 @@ function InboxCard({
             <button
               type="button"
               onClick={() => onReject(lead)}
-              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-50 sm:min-h-8"
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-edge px-3 text-xs font-medium whitespace-nowrap text-tone-crimson-text transition-[background-color,border-color,color] duration-150 hover:border-tone-crimson-border hover:bg-tone-crimson-bg/60 disabled:opacity-50 sm:min-h-8"
             >
               <X aria-hidden className="size-3.5" />
               رد کردن
             </button>
           </div>
         ) : (
-          <div className="flex items-center border-t border-slate-100 pt-3">
+          <div className="flex items-center border-t border-edge-subtle pt-3">
             <StatusPill tone="slate">
               <Hourglass aria-hidden className="size-3" />
               {AWAITING_DECISION_LABEL}

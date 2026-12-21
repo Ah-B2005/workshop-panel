@@ -99,61 +99,62 @@ export function ReorderBanner({ leads, onOpen }: { leads: readonly Lead[]; onOpe
     })
 
   return (
-    <section aria-labelledby="reorder-title" className="rounded-xl border border-amber-200 bg-amber-50/70">
-      <h3
-        id="reorder-title"
-        className="flex items-center gap-2 border-b border-amber-200/70 px-4 py-2.5 text-sm font-semibold text-amber-900"
-      >
-        <BellRing aria-hidden className="size-4 text-amber-600" />
-        {toPersianDigits(`یادآور سفارش مجدد (${leads.length} مورد)`)}
-      </h3>
-      <ul className="divide-y divide-amber-200/60">
-        {leads.map((lead) => (
-          <li key={lead.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
-            <div className="min-w-0 flex-1">
+    <section aria-labelledby="reorder-title" className="relative overflow-hidden rounded-xl border border-edge bg-surface shadow-card">
+      <span aria-hidden className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-tone-amber-dot" />
+      <ul className="divide-y divide-edge-subtle">
+        {leads.map((lead, idx) => (
+          <li key={lead.id} className="studio-row-hover flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
+            {idx === 0 && (
+              <span
+                id="reorder-title"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-tone-amber-border bg-tone-amber-bg px-2 py-0.5 text-[11px] font-semibold text-tone-amber-text"
+              >
+                <BellRing aria-hidden className="size-3 text-tone-amber-dot" />
+                {toPersianDigits(`سفارش مجدد (${leads.length})`)}
+              </span>
+            )}
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
               <button
                 type="button"
                 onClick={() => onOpen(lead)}
-                className="text-start text-sm font-medium break-words text-slate-900 hover:text-indigo-700"
+                className="text-start text-sm font-medium break-words text-ink hover:text-tone-cobalt-text"
               >
                 {getLeadName(lead) || 'بدون نام'}
               </button>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-                <DeadlinePill date={lead.reorderReminderDate} prefix="یادآور" today={today} />
-                {lead.estimatedValue !== null && (
-                  <span className="tabular-nums">آخرین سفارش: {formatToman(lead.estimatedValue)}</span>
-                )}
-                <PrintCategoryPill category={lead.printCategory} />
-              </div>
+              <DeadlinePill date={lead.reorderReminderDate} prefix="یادآور" today={today} />
+              {lead.estimatedValue !== null && (
+                <span className="text-xs text-ink-secondary tabular-nums">{formatToman(lead.estimatedValue)}</span>
+              )}
+              <PrintCategoryPill category={lead.printCategory} />
             </div>
             <MemberEmblem userId={lead.assigneeId} />
             {canMutateLead(lead) && (
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                disabled={busyId !== null}
-                onClick={() => handleFollowUp(lead)}
-                className={buttonClass('primary', 'sm')}
-              >
-                ثبت پیگیری مجدد
-              </button>
-              <button
-                type="button"
-                disabled={busyId !== null}
-                onClick={() => handleSnooze(lead)}
-                className={buttonClass('secondary', 'sm')}
-              >
-                {toPersianDigits(`تعویق ${REORDER_REMINDER_DAYS} روزه`)}
-              </button>
-              <button
-                type="button"
-                disabled={busyId !== null}
-                onClick={() => handleDismiss(lead)}
-                className={buttonClass('ghost', 'sm')}
-              >
-                بستن یادآور
-              </button>
-            </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  disabled={busyId !== null}
+                  onClick={() => handleFollowUp(lead)}
+                  className={buttonClass('tonal', 'sm')}
+                >
+                  ثبت پیگیری مجدد
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId !== null}
+                  onClick={() => handleSnooze(lead)}
+                  className={buttonClass('secondary', 'sm')}
+                >
+                  {toPersianDigits(`تعویق ${REORDER_REMINDER_DAYS} روزه`)}
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId !== null}
+                  onClick={() => handleDismiss(lead)}
+                  className={buttonClass('ghost', 'sm')}
+                >
+                  بستن یادآور
+                </button>
+              </div>
             )}
           </li>
         ))}
