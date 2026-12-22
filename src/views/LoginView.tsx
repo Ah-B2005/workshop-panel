@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleAlert, Eye, EyeOff, Lock } from 'lucide-react'
+import { ArrowLeft, CircleAlert, Eye, EyeOff, LoaderCircle, Lock, Mail } from 'lucide-react'
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react'
 import { BrandMark } from '../components/BrandMark'
 import { ThemeToggle } from '../components/ThemeToggle'
@@ -117,14 +117,16 @@ function buildWireframeMesh(): string[] {
  *   tactile RTL-aligned login CTA, borderless demo hint, and centered footer version label.
  */
 export function LoginView() {
-  const { signIn } = useApp()
+  const { signIn, signInWithEmail, isCloudAuth } = useApp()
   const spotlight = useSpotlight()
   const id = useId()
   const uid = id.replace(/:/g, '')
   const [userId, setUserId] = useState<UserId>('beik')
+  const [email, setEmail] = useState('')
   const [passcode, setPasscode] = useState('')
   const [showPasscode, setShowPasscode] = useState(false)
-  const [error, setError] = useState<LoginError | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const contours = useMemo(() => buildContourPaths(), [])
   const wireframe = useMemo(() => buildWireframeMesh(), [])
@@ -133,14 +135,32 @@ export function LoginView() {
     document.title = `ورود | ${APP_NAME}`
   }, [])
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (isCloudAuth) {
+      if (!email.trim() || !passcode) {
+        setError('ایمیل و رمز عبور را وارد کنید.')
+        return
+      }
+      setIsSubmitting(true)
+      setError(null)
+      try {
+        const result = await signInWithEmail(email, passcode)
+        if (!result.ok) {
+          setError(result.error)
+          setPasscode('')
+        }
+      } finally {
+        setIsSubmitting(false)
+      }
+      return
+    }
     if (!userId) {
-      setError('no_member')
+      setError(ERROR_MESSAGES.no_member)
       return
     }
     if (!signIn(userId, passcode)) {
-      setError('wrong_passcode')
+      setError(ERROR_MESSAGES.wrong_passcode)
       setPasscode('')
     }
   }
@@ -246,58 +266,88 @@ export function LoginView() {
             <div className="text-center">
               <h1 className="text-xl font-semibold text-ink">ورود به پنل</h1>
               <p className="mt-1 text-xs leading-6 text-ink-muted">
-                نام خود را انتخاب کنید و رمز ورود را بزنید.
+                {isCloudAuth
+                  ? 'با ایمیل و رمز عبور حساب خود وارد شوید.'
+                  : 'نام خود را انتخاب کنید و رمز ورود را بزنید.'}
               </p>
             </div>
 
-            <fieldset className="mt-5">
-              <legend className="mb-2 text-xs font-medium text-ink-secondary">ورود به عنوان</legend>
-              <div className="space-y-2">
-                {TEAM.map((user) => {
-                  const isSelected = userId === user.id
-                  return (
-                    <label
-                      key={user.id}
-                      className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-edge bg-surface/85 px-3 py-2 transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-edge-strong hover:bg-subtle active:scale-[0.99] has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${MEMBER_CARD_ACTIVE[user.id]}`}
-                    >
-                      <input
-                        type="radio"
-                        name="member"
-                        value={user.id}
-                        checked={isSelected}
-                        aria-labelledby={`${id}-${user.id}-name`}
-                        aria-describedby={`${id}-${user.id}-focus`}
-                        onChange={() => {
-                          setUserId(user.id)
-                          setError(null)
-                        }}
-                        className="sr-only"
-                      />
-                      <UserAvatar user={user} isDecorative />
-                      <span className="min-w-0 flex-1 leading-tight">
-                        <span id={`${id}-${user.id}-name`} className="block text-sm font-semibold text-ink">
-                          {user.name}
-                        </span>
-                        <span id={`${id}-${user.id}-focus`} className="block truncate text-xs text-ink-muted">
-                          {user.focus}
-                        </span>
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className={`size-2.5 shrink-0 rounded-full transition-[background-color,box-shadow,transform] duration-200 ${
-                          isSelected
-                            ? `scale-110 ${MEMBER_DOT_ACTIVE[user.id]}`
-                            : 'border border-edge-strong bg-transparent'
-                        }`}
-                      />
-                    </label>
-                  )
-                })}
+            {isCloudAuth ? (
+              <div className="mt-5">
+                <label htmlFor={`${id}-email`} className="mb-1.5 block text-xs font-medium text-ink-secondary">
+                  ایمیل
+                </label>
+                <div className="relative">
+                  <Mail
+                    aria-hidden="true"
+                    className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
+                  />
+                  <input
+                    id={`${id}-email`}
+                    type="email"
+                    autoComplete="email"
+                    dir="ltr"
+                    value={email}
+                    onChange={(event) => {
+                      setEmail(event.target.value)
+                      setError(null)
+                    }}
+                    disabled={isSubmitting}
+                    className={`min-h-12 w-full rounded-lg border border-input-border bg-input ps-10 pe-3 text-sm font-medium text-ink transition-[border-color,box-shadow,background-color] duration-150 outline-none placeholder:text-ink-muted/75 hover:border-input-border-hover focus:ring-2 focus:outline-none focus-visible:outline-none ${MEMBER_INPUT_FOCUS.beik}`}
+                    placeholder="نشانی ایمیل ثبت‌شده"
+                  />
+                </div>
               </div>
-            </fieldset>
+            ) : (
+              <fieldset className="mt-5">
+                <legend className="mb-2 text-xs font-medium text-ink-secondary">ورود به عنوان</legend>
+                <div className="space-y-2">
+                  {TEAM.map((user) => {
+                    const isSelected = userId === user.id
+                    return (
+                      <label
+                        key={user.id}
+                        className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-edge bg-surface/85 px-3 py-2 transition-[background-color,border-color,box-shadow,transform] duration-200 hover:border-edge-strong hover:bg-subtle active:scale-[0.99] has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${MEMBER_CARD_ACTIVE[user.id]}`}
+                      >
+                        <input
+                          type="radio"
+                          name="member"
+                          value={user.id}
+                          checked={isSelected}
+                          aria-labelledby={`${id}-${user.id}-name`}
+                          aria-describedby={`${id}-${user.id}-focus`}
+                          onChange={() => {
+                            setUserId(user.id)
+                            setError(null)
+                          }}
+                          className="sr-only"
+                        />
+                        <UserAvatar user={user} isDecorative />
+                        <span className="min-w-0 flex-1 leading-tight">
+                          <span id={`${id}-${user.id}-name`} className="block text-sm font-semibold text-ink">
+                            {user.name}
+                          </span>
+                          <span id={`${id}-${user.id}-focus`} className="block truncate text-xs text-ink-muted">
+                            {user.focus}
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`size-2.5 shrink-0 rounded-full transition-[background-color,box-shadow,transform] duration-200 ${
+                            isSelected
+                              ? `scale-110 ${MEMBER_DOT_ACTIVE[user.id]}`
+                              : 'border border-edge-strong bg-transparent'
+                          }`}
+                        />
+                      </label>
+                    )
+                  })}
+                </div>
+              </fieldset>
+            )}
 
             <label htmlFor={`${id}-passcode`} className="mt-5 mb-1.5 block text-xs font-medium text-ink-secondary">
-              رمز ورود
+              {isCloudAuth ? 'رمز عبور' : 'رمز ورود'}
             </label>
             <div className="relative">
               <Lock
@@ -307,20 +357,25 @@ export function LoginView() {
               <input
                 id={`${id}-passcode`}
                 type={showPasscode ? 'text' : 'password'}
-                inputMode="numeric"
-                autoComplete="off"
+                inputMode={isCloudAuth ? undefined : 'numeric'}
+                autoComplete={isCloudAuth ? 'current-password' : 'off'}
                 dir="ltr"
-                value={showPasscode ? toPersianDigits(passcode) : passcode}
+                value={isCloudAuth ? passcode : showPasscode ? toPersianDigits(passcode) : passcode}
                 onChange={(event) => {
                   setPasscode(
-                    toEnglishDigits(event.target.value).replace(/\D/g, '').slice(0, MAX_PASSCODE_LENGTH),
+                    isCloudAuth
+                      ? event.target.value
+                      : toEnglishDigits(event.target.value).replace(/\D/g, '').slice(0, MAX_PASSCODE_LENGTH),
                   )
                   setError(null)
                 }}
-                aria-invalid={error === 'wrong_passcode'}
-                aria-describedby={`${id}-hint`}
-                className={`min-h-12 w-full rounded-lg border border-input-border bg-input px-10 text-center text-lg font-medium text-ink tabular-nums transition-[border-color,box-shadow,background-color] duration-150 outline-none placeholder:text-ink-muted/75 hover:border-input-border-hover focus:ring-2 focus:outline-none focus-visible:outline-none ${MEMBER_INPUT_FOCUS[userId]}`}
-                placeholder="••••"
+                disabled={isSubmitting}
+                aria-invalid={Boolean(error)}
+                aria-describedby={isCloudAuth ? undefined : `${id}-hint`}
+                className={`min-h-12 w-full rounded-lg border border-input-border bg-input px-10 text-sm font-medium text-ink transition-[border-color,box-shadow,background-color] duration-150 outline-none placeholder:text-ink-muted/75 hover:border-input-border-hover focus:ring-2 focus:outline-none focus-visible:outline-none ${
+                  isCloudAuth ? 'text-start' : 'text-center text-lg tabular-nums'
+                } ${MEMBER_INPUT_FOCUS[userId]}`}
+                placeholder={isCloudAuth ? 'رمز عبور حساب' : '••••'}
               />
               <button
                 type="button"
@@ -338,31 +393,43 @@ export function LoginView() {
                 className="mt-3 flex items-center gap-2 rounded-lg border border-tone-crimson-border bg-tone-crimson-bg px-3 py-2 text-xs font-medium text-tone-crimson-text"
               >
                 <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-                {ERROR_MESSAGES[error]}
+                {error}
               </p>
             )}
 
             <button
               type="submit"
-              className="login-cta-sheen group relative mt-5 flex min-h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-lg bg-cta text-sm font-semibold text-cta-ink shadow-cta transition-[background-color,transform] duration-150 hover:bg-cta-hover active:scale-[0.98]"
+              disabled={isSubmitting}
+              className="login-cta-sheen group relative mt-5 flex min-h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-lg bg-cta text-sm font-semibold text-cta-ink shadow-cta transition-[background-color,transform] duration-150 hover:bg-cta-hover active:scale-[0.98] disabled:opacity-70"
             >
-              <span>ورود</span>
-              <ArrowLeft
-                aria-hidden="true"
-                className="size-4 transition-transform duration-200 group-hover:-translate-x-1"
-              />
+              {isSubmitting ? (
+                <>
+                  <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+                  <span>در حال ورود…</span>
+                </>
+              ) : (
+                <>
+                  <span>ورود</span>
+                  <ArrowLeft
+                    aria-hidden="true"
+                    className="size-4 transition-transform duration-200 group-hover:-translate-x-1"
+                  />
+                </>
+              )}
             </button>
           </div>
         </form>
 
-        {/* Quiet borderless demo hint below the frosted card */}
-        <p id={`${id}-hint`} className="mt-4 text-center text-xs leading-6 text-ink-muted">
-          نسخه آزمایشی محلی: رمز ورود هر سه نفر{' '}
-          <strong className="font-semibold text-ink-secondary tabular-nums">
-            {toPersianDigits(DEMO_PASSCODE)}
-          </strong>{' '}
-          است. پیش از استفاده واقعی، ورود امن جایگزین می‌شود.
-        </p>
+        {/* Quiet borderless demo hint below the frosted card (local mode only) */}
+        {!isCloudAuth && (
+          <p id={`${id}-hint`} className="mt-4 text-center text-xs leading-6 text-ink-muted">
+            نسخه آزمایشی محلی: رمز ورود هر سه نفر{' '}
+            <strong className="font-semibold text-ink-secondary tabular-nums">
+              {toPersianDigits(DEMO_PASSCODE)}
+            </strong>{' '}
+            است. پیش از استفاده واقعی، ورود امن جایگزین می‌شود.
+          </p>
+        )}
       </div>
 
       {/* Subtle centered footer version label */}

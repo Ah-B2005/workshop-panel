@@ -3,16 +3,28 @@ import { LoadingScreen } from '../components/LoadingScreen'
 import { DEFAULT_ROUTE, isAppRoute } from '../constants/navigation'
 import { findUser } from '../constants/team'
 import { useToast } from '../hooks/useToast'
-import { db, replaceDatabase } from '../services/db'
+import {
+  clearRemoteSessionData,
+  db,
+  refreshDatabase,
+  replaceDatabase,
+  subscribeSyncError,
+} from '../services/db'
 import {
   clearSession,
   getPageMember,
+  hydrateSupabaseSession,
   isPasscodeValid,
+  isSupabaseAuthActive,
+  onSupabaseAuthChange,
   readSessionUser,
   rememberPageMember,
   saveSessionUser,
   SESSION_KEY,
+  signInWithSupabaseEmail,
+  signOutSupabase,
 } from '../services/session'
+import { createEmptyDatabase } from '../services/supabaseMappers'
 import type {
   AppRoute,
   ContentHubTab,
@@ -44,9 +56,13 @@ function navigate(route: AppRoute): void {
 let websiteLinkCount = 0
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<Database | null>(null)
+  const isCloudAuth = isSupabaseAuthActive()
+  const [data, setData] = useState<Database | null>(() => (isCloudAuth ? createEmptyDatabase() : null))
   const [loadError, setLoadError] = useState<Error | null>(null)
-  const [currentUser, setCurrentUser] = useState(readSessionUser)
+  const [syncError, setSyncError] = useState<string | null>(null)
+  const [authReady, setAuthReady] = useState(!isCloudAuth)
+  const [isHydratingData, setIsHydratingData] = useState(false)
+  const [currentUser, setCurrentUser] = useState(() => (isCloudAuth ? null : readSessionUser()))
   const [pendingOpenContentId, setPendingOpenContentId] = useState<string | null>(null)
   const [pendingContentTab, setPendingContentTab] = useState<ContentHubTab | null>(null)
   const [pendingOpenLeadId, setPendingOpenLeadId] = useState<string | null>(null)
@@ -82,10 +98,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingMeetingDate(null)
   }, [])
 
-  // Signing out or switching member in one tab applies to every open tab at once (the PM-only view closes
-  // with it, and the undo toasts of the member who left are dropped). `key === null` means the whole storage
-  // was cleared.
+  // Local mode: signing out or switching member in one tab applies to every open tab at once.
   useEffect(() => {
+    if (isCloudAuth) return
     const handleStorage = (event: StorageEvent) => {
       if (event.key !== SESSION_KEY && event.key !== null) return
       const user = readSessionUser()
@@ -96,22 +111,107 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     window.addEventListener('storage', handleStorage)
     return () => window.removeEventListener('storage', handleStorage)
-  }, [clearPendingNavigation, clearToasts])
+  }, [isCloudAuth, clearPendingNavigation, clearToasts])
 
+  // Data subscription & initial hydration (dual-mode).
   useEffect(() => {
     let isMounted = true
-    const unsubscribe = db.subscribe(setData)
-    db.load().then(
-      (database) => {
-        if (isMounted) setData(database)
-      },
-      (error: unknown) => {
-        if (isMounted) setLoadError(error instanceof Error ? error : new Error(String(error)))
-      },
-    )
+    const unsubscribeData = db.subscribe(setData)
+    const unsubscribeError = subscribeSyncError((message) => {
+      if (isMounted) setSyncError(message)
+    })
+
+    if (!isCloudAuth) {
+      db.load().then(
+        (database) => {
+          if (isMounted) setData(database)
+        },
+        (error: unknown) => {
+          if (isMounted) setLoadError(error instanceof Error ? error : new Error(String(error)))
+        },
+      )
+      return () => {
+        isMounted = false
+        unsubscribeData()
+        unsubscribeError()
+      }
+    }
+
+    // Cloud mode: hydrate Supabase session first, then fetch authorized Postgres tables.
+    hydrateSupabaseSession()
+      .then(async (user) => {
+        if (!isMounted) return
+        rememberPageMember(user)
+        setCurrentUser(user)
+        if (user) {
+          setIsHydratingData(true)
+          try {
+            const database = await refreshDatabase()
+            if (isMounted) {
+              setData(database)
+              setSyncError(null)
+            }
+          } catch (error) {
+            if (isMounted) {
+              setSyncError(
+                error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.',
+              )
+            }
+          } finally {
+            if (isMounted) setIsHydratingData(false)
+          }
+        }
+        if (isMounted) setAuthReady(true)
+      })
+      .catch(() => {
+        if (isMounted) {
+          rememberPageMember(null)
+          setCurrentUser(null)
+          setAuthReady(true)
+        }
+      })
+
+    const unsubscribeAuth = onSupabaseAuthChange((user) => {
+      if (!isMounted) return
+      const previousId = getPageMember()?.id ?? null
+      rememberPageMember(user)
+      setCurrentUser(user)
+      if (!user) {
+        clearRemoteSessionData()
+        clearPendingNavigation()
+        clearToasts()
+        navigate(DEFAULT_ROUTE)
+        return
+      }
+      if (previousId !== user.id) {
+        clearPendingNavigation()
+        clearToasts()
+        void refreshDatabase().catch((error: unknown) => {
+          if (isMounted) {
+            setSyncError(error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد.')
+          }
+        })
+      }
+    })
+
     return () => {
       isMounted = false
-      unsubscribe()
+      unsubscribeData()
+      unsubscribeError()
+      unsubscribeAuth()
+    }
+  }, [isCloudAuth, clearPendingNavigation, clearToasts])
+
+  const retrySync = useCallback(async () => {
+    setSyncError(null)
+    setIsHydratingData(true)
+    try {
+      const database = await refreshDatabase()
+      setData(database)
+    } catch (error) {
+      setSyncError(error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.')
+    } finally {
+      setIsHydratingData(false)
     }
   }, [])
 
@@ -120,40 +220,75 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!actor) throw new Error('A signed-in member is required to change data.')
     return actor.id
   }, [])
-  // A new member drops the previous member's undo toasts: permissions, banners and checkboxes re-render for
-  // the new member at once, and no undo can run on their behalf.
+
+  // Local mode only: changes perspective immediately.
   const enterAs = useCallback(
     (userId: UserId) => {
+      if (isCloudAuth) return
       saveSessionUser(userId)
       const user = findUser(userId)
       rememberPageMember(user)
       setCurrentUser(user)
       clearToasts()
     },
-    [clearToasts],
+    [isCloudAuth, clearToasts],
   )
+
+  const signInWithEmail = useCallback(
+    async (email: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> => {
+      if (!isCloudAuth) return { ok: false, error: 'ورود با ایمیل در حالت محلی فعال نیست.' }
+      const result = await signInWithSupabaseEmail(email, password)
+      if (!result.ok) return result
+      rememberPageMember(result.user)
+      setCurrentUser(result.user)
+      clearToasts()
+      setIsHydratingData(true)
+      try {
+        const database = await refreshDatabase()
+        setData(database)
+        setSyncError(null)
+      } catch (error) {
+        setSyncError(error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.')
+      } finally {
+        setIsHydratingData(false)
+      }
+      return { ok: true }
+    },
+    [isCloudAuth, clearToasts],
+  )
+
   const signOut = useCallback(() => {
-    clearSession()
+    if (isCloudAuth) {
+      void signOutSupabase().catch(() => undefined)
+      clearRemoteSessionData()
+    } else {
+      clearSession()
+    }
     rememberPageMember(null)
     setCurrentUser(null)
     clearPendingNavigation()
     clearToasts()
     navigate(DEFAULT_ROUTE)
-  }, [clearPendingNavigation, clearToasts])
+  }, [isCloudAuth, clearPendingNavigation, clearToasts])
 
   const value = useMemo<AppContextValue | null>(() => {
-    if (!data) return null
+    if (!data || !authReady || (isCloudAuth && currentUser && isHydratingData)) return null
 
     return {
+      isCloudAuth,
       currentUser,
       getSignedInUser: getPageMember,
       signIn: (userId, passcode) => {
+        if (isCloudAuth) return false
         if (!isPasscodeValid(passcode)) return false
         enterAs(userId)
         return true
       },
+      signInWithEmail,
       switchUser: enterAs,
       signOut,
+      syncError,
+      retrySync,
 
       route,
       navigate,
@@ -233,10 +368,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
     }
   }, [
+    authReady,
     clearPendingNavigation,
     currentUser,
     data,
     enterAs,
+    isCloudAuth,
+    isHydratingData,
     isQuickAddOpen,
     pendingContentTab,
     pendingMeetingDate,
@@ -246,8 +384,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pendingWebsiteLink,
     pendingWednesdaysTab,
     requireActor,
+    retrySync,
     route,
+    signInWithEmail,
     signOut,
+    syncError,
   ])
 
   // Rethrown while rendering so the ErrorBoundary can offer recovery.

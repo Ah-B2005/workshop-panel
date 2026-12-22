@@ -1,6 +1,7 @@
 import { findUser } from '../constants/team'
 import type { User, UserId } from '../types'
 import { toEnglishDigits } from '../utils/format'
+import { formatSupabaseError, isSupabaseConfigured, supabase } from './supabase'
 
 /**
  * Local demo sign-in. Only the member's id is stored, never the passcode.
@@ -87,5 +88,74 @@ export function clearSession(): void {
     localStorage.removeItem(SESSION_KEY)
   } catch {
     // Nothing stored that could be cleared.
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Supabase Auth (active only when VITE_SUPABASE_URL + PUBLISHABLE_KEY are set)
+// ---------------------------------------------------------------------------
+
+export function isSupabaseAuthActive(): boolean {
+  return isSupabaseConfigured() && supabase !== null
+}
+
+/** Resolves the authenticated Supabase user to our 3-member roster via `public.team_profiles`. */
+export async function fetchTeamProfileUser(authUserId: string): Promise<User | null> {
+  if (!supabase) return null
+  const { data, error } = await supabase
+    .from('team_profiles')
+    .select('member_key')
+    .eq('user_id', authUserId)
+    .maybeSingle()
+  if (error || !data || typeof data.member_key !== 'string') return null
+  return findUser(data.member_key)
+}
+
+export async function hydrateSupabaseSession(): Promise<User | null> {
+  if (!supabase) return null
+  const { data, error } = await supabase.auth.getSession()
+  if (error || !data.session?.user) return null
+  return fetchTeamProfileUser(data.session.user.id)
+}
+
+export type SupabaseSignInResult = { ok: true; user: User } | { ok: false; error: string }
+
+export async function signInWithSupabaseEmail(email: string, password: string): Promise<SupabaseSignInResult> {
+  if (!supabase) return { ok: false, error: 'پیکربندی سرور کامل نیست.' }
+  const normalizedEmail = email.trim()
+  if (!normalizedEmail || !password) {
+    return { ok: false, error: 'ایمیل و رمز عبور را وارد کنید.' }
+  }
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: normalizedEmail,
+    password,
+  })
+  if (error || !data.user) {
+    return { ok: false, error: formatSupabaseError(error, 'ایمیل یا رمز عبور نادرست است.') }
+  }
+  const member = await fetchTeamProfileUser(data.user.id)
+  if (!member) {
+    await supabase.auth.signOut().catch(() => undefined)
+    return { ok: false, error: 'این حساب کاربری به یکی از اعضای تیم متصل نشده است.' }
+  }
+  return { ok: true, user: member }
+}
+
+export async function signOutSupabase(): Promise<void> {
+  if (!supabase) return
+  await supabase.auth.signOut()
+}
+
+export function onSupabaseAuthChange(listener: (user: User | null) => void): () => void {
+  if (!supabase) return () => undefined
+  const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    if (!session?.user) {
+      listener(null)
+      return
+    }
+    void fetchTeamProfileUser(session.user.id).then(listener).catch(() => listener(null))
+  })
+  return () => {
+    data.subscription.unsubscribe()
   }
 }

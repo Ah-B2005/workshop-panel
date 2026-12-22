@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@fontsource/vazirmatn": "^5.3.1",
+    "@supabase/supabase-js": "^2.121.0",
     "@tailwindcss/vite": "^4.3.5",
     "jalaali-js": "^2.0.1",
     "lucide-react": "^1.94.0",

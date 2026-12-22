@@ -31,7 +31,7 @@ const Monitor = lazy(() => import('./monitor/StealthPmMonitor'))
 
 /** App shell: quiet studio rail on desktop, 5-slot bottom bar with a `بیشتر` drawer on phones. */
 export function Layout({ children }: { children: ReactNode }) {
-  const { route, isQuickAddOpen, closeQuickAdd } = useApp()
+  const { route, isQuickAddOpen, closeQuickAdd, syncError, retrySync } = useApp()
   const currentUser = useCurrentUser()
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const monitor = useMonitorTrigger(currentUser)
@@ -50,6 +50,21 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh flex-col lg:ps-64">
         <TopBar item={navItem} onOpenDrawer={() => setIsDrawerOpen(true)} />
         <main className={`${PAGE_CONTAINER} flex-1 py-5 lg:py-7`}>
+          {syncError && (
+            <div
+              role="alert"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-tone-crimson-border bg-tone-crimson-bg px-3 py-2 text-xs text-tone-crimson-text"
+            >
+              <span>{syncError}</span>
+              <button
+                type="button"
+                onClick={() => void retrySync()}
+                className="min-h-8 rounded-md border border-tone-crimson-border bg-surface px-2.5 font-medium text-ink transition-colors hover:bg-hover"
+              >
+                تلاش دوباره
+              </button>
+            </div>
+          )}
           {/* Fade-and-settle strictly on active route change, never on local state updates. */}
           <div key={route} className="motion-safe:animate-view-in">
             {children}
@@ -272,7 +287,7 @@ function MoreDrawer({
   onClose: () => void
   onFooterPress: () => void
 }) {
-  const { route, signOut, currentUser } = useApp()
+  const { route, signOut, currentUser, isCloudAuth } = useApp()
   const sheetRef = useRef<HTMLDivElement>(null)
   useOverlay(sheetRef, { onClose, lockScroll: true })
 
@@ -336,8 +351,12 @@ function MoreDrawer({
 
         <div className="my-3 border-t border-edge" />
         <ThemeToggle variant="drawer" />
-        <div className="my-3 border-t border-edge" />
-        <UserSwitcher onSwitch={onClose} />
+        {!isCloudAuth && (
+          <>
+            <div className="my-3 border-t border-edge" />
+            <UserSwitcher onSwitch={onClose} />
+          </>
+        )}
         {(dataTools.canUseFullBackup || dataTools.canResetDemoData) && (
           <>
             <div className="my-3 border-t border-edge" />

@@ -26,6 +26,8 @@ export interface WebsiteLink {
 }
 
 export interface AppContextValue {
+  /** `true` when connected to Supabase Auth + Postgres (demo switcher hidden). */
+  isCloudAuth: boolean
   /** `null` while the login screen is showing. */
   currentUser: User | null
   /**
@@ -33,11 +35,17 @@ export interface AppContextValue {
    * toast, the end of a save): `currentUser` in its closure may belong to a member who has since switched.
    */
   getSignedInUser: () => User | null
-  /** Returns `false` when the passcode is wrong. */
+  /** Returns `false` when the passcode is wrong (local demo mode only). */
   signIn: (userId: UserId, passcode: string) => boolean
-  /** Local testing only: changes perspective without a passcode. */
+  /** Email + password sign-in via Supabase Auth (cloud mode). */
+  signInWithEmail: (email: string, password: string) => Promise<{ ok: true } | { ok: false; error: string }>
+  /** Local testing only: changes perspective without a passcode. No-op in cloud mode. */
   switchUser: (userId: UserId) => void
   signOut: () => void
+  /** Latest background sync error (Persian), if any. */
+  syncError: string | null
+  /** Retries fetching shared data from the server. */
+  retrySync: () => Promise<void>
 
   route: AppRoute
   navigate: (route: AppRoute) => void

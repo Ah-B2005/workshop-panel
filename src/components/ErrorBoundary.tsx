@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { GLOSSARY } from '../constants/labels'
-import { resetDatabase } from '../services/db'
+import { isSupabaseDbActive, resetDatabase } from '../services/db'
 
 type ResetStatus = 'idle' | 'confirming' | 'working' | 'failed'
 
@@ -99,9 +99,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
                 >
                   تلاش دوباره
                 </button>
-                <button type="button" onClick={this.askToReset} className={SECONDARY_BUTTON}>
-                  {GLOSSARY.resetDemoData}
-                </button>
+                {!isSupabaseDbActive() && (
+                  <button type="button" onClick={this.askToReset} className={SECONDARY_BUTTON}>
+                    {GLOSSARY.resetDemoData}
+                  </button>
+                )}
               </div>
             </>
           )}

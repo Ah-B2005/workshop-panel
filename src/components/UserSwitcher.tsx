@@ -7,9 +7,10 @@ import { UserAvatar } from './UserAvatar'
 
 /** Local testing aid: switch perspective between the three members without the passcode. */
 export function UserSwitcher({ onSwitch }: { onSwitch?: (userId: UserId) => void }) {
-  const { switchUser } = useApp()
+  const { switchUser, isCloudAuth } = useApp()
   const currentUser = useCurrentUser()
   const titleId = useId()
+  if (isCloudAuth) return null
 
   return (
     <div role="group" aria-labelledby={titleId}>

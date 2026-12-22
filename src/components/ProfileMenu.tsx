@@ -47,7 +47,7 @@ function ProfilePanel({
   dataTools: DataToolActions
   onClose: () => void
 }) {
-  const { signOut } = useApp()
+  const { signOut, isCloudAuth } = useApp()
   const panelRef = useRef<HTMLDivElement>(null)
   useOverlay(panelRef, { onClose })
 
@@ -67,14 +67,16 @@ function ProfilePanel({
       aria-label="حساب کاربری"
       className="absolute inset-x-0 bottom-full z-30 mb-2 rounded-xl border border-edge-strong bg-elevated p-2 text-ink shadow-elevated motion-safe:animate-pop-in"
     >
-      <UserSwitcher onSwitch={onClose} />
+      {!isCloudAuth && <UserSwitcher onSwitch={onClose} />}
       {(dataTools.canUseFullBackup || dataTools.canResetDemoData) && (
         <>
-          <div className="my-2 border-t border-edge" />
+          {!isCloudAuth && <div className="my-2 border-t border-edge" />}
           <DataToolsMenu actions={dataTools} onPicked={onClose} size="popover" />
         </>
       )}
-      <div className="my-2 border-t border-edge" />
+      {(!isCloudAuth || dataTools.canUseFullBackup || dataTools.canResetDemoData) && (
+        <div className="my-2 border-t border-edge" />
+      )}
       <button
         type="button"
         onClick={signOut}
