@@ -1,4 +1,4 @@
-import { CalendarDays, Ellipsis, LogOut, Plus, X } from 'lucide-react'
+import { CalendarDays, Ellipsis, KeyRound, LogOut, Plus, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { APP_NAME } from '../constants/labels'
 import { isPmMember } from '../constants/team'
@@ -16,6 +16,7 @@ import { useOverlay } from '../hooks/useOverlay'
 import { useToday } from '../hooks/useToday'
 import { formatJalali } from '../utils/jalali'
 import { BrandMark } from './BrandMark'
+import { ChangePasswordModal } from './ChangePasswordModal'
 import { DataToolsMenu, type DataToolActions } from './DataTools'
 import { useDataTools } from './useDataTools'
 import { useMonitorTrigger } from './monitor/useMonitorTrigger'
@@ -31,9 +32,10 @@ const Monitor = lazy(() => import('./monitor/StealthPmMonitor'))
 
 /** App shell: quiet studio rail on desktop, 5-slot bottom bar with a `بیشتر` drawer on phones. */
 export function Layout({ children }: { children: ReactNode }) {
-  const { route, isQuickAddOpen, closeQuickAdd, syncError, retrySync } = useApp()
+  const { route, isQuickAddOpen, closeQuickAdd, syncError, retrySync, isCloudAuth } = useApp()
   const currentUser = useCurrentUser()
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false)
   const monitor = useMonitorTrigger(currentUser)
   const dataTools = useDataTools()
   const navItem = navItemFor(findNavItem(route), currentUser)
@@ -45,7 +47,11 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
-      <Sidebar dataTools={dataTools.actions} onFooterPress={monitor.registerTap} />
+      <Sidebar
+        dataTools={dataTools.actions}
+        onOpenChangePassword={() => setIsChangePasswordOpen(true)}
+        onFooterPress={monitor.registerTap}
+      />
 
       <div className="flex min-h-dvh flex-col lg:ps-64">
         <TopBar item={navItem} onOpenDrawer={() => setIsDrawerOpen(true)} />
@@ -79,6 +85,10 @@ export function Layout({ children }: { children: ReactNode }) {
       {isDrawerOpen && (
         <MoreDrawer
           dataTools={dataTools.actions}
+          onOpenChangePassword={() => {
+            setIsDrawerOpen(false)
+            setIsChangePasswordOpen(true)
+          }}
           onClose={() => setIsDrawerOpen(false)}
           onFooterPress={() => {
             if (monitor.registerTap()) setIsDrawerOpen(false)
@@ -86,6 +96,9 @@ export function Layout({ children }: { children: ReactNode }) {
         />
       )}
       {isQuickAddOpen && <QuickAddModal onClose={closeQuickAdd} />}
+      {isCloudAuth && isChangePasswordOpen && (
+        <ChangePasswordModal onClose={() => setIsChangePasswordOpen(false)} />
+      )}
       {dataTools.dialogs}
       {isPmMember(currentUser) && monitor.isOpen && (
         <Suspense fallback={null}>
@@ -100,7 +113,15 @@ export function Layout({ children }: { children: ReactNode }) {
 // Desktop
 // ---------------------------------------------------------------------------
 
-function Sidebar({ dataTools, onFooterPress }: { dataTools: DataToolActions; onFooterPress: () => void }) {
+function Sidebar({
+  dataTools,
+  onOpenChangePassword,
+  onFooterPress,
+}: {
+  dataTools: DataToolActions
+  onOpenChangePassword: () => void
+  onFooterPress: () => void
+}) {
   const { route } = useApp()
   const currentUser = useCurrentUser()
 
@@ -121,7 +142,7 @@ function Sidebar({ dataTools, onFooterPress }: { dataTools: DataToolActions; onF
       <div className="space-y-1.5 border-t border-edge p-3">
         <ThemeToggle variant="rail" />
         <div className="border-t border-edge-subtle pt-1.5">
-          <ProfileMenu dataTools={dataTools} />
+          <ProfileMenu dataTools={dataTools} onOpenChangePassword={onOpenChangePassword} />
         </div>
         <VersionLabel className="mt-2 px-2.5 text-ink-muted" onPress={onFooterPress} />
       </div>
@@ -280,10 +301,12 @@ function MobileTabBar({
 
 function MoreDrawer({
   dataTools,
+  onOpenChangePassword,
   onClose,
   onFooterPress,
 }: {
   dataTools: DataToolActions
+  onOpenChangePassword: () => void
   onClose: () => void
   onFooterPress: () => void
 }) {
@@ -365,6 +388,16 @@ function MoreDrawer({
         )}
         <div className="my-3 border-t border-edge" />
 
+        {isCloudAuth && (
+          <button
+            type="button"
+            onClick={onOpenChangePassword}
+            className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2.5 text-sm text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
+          >
+            <KeyRound aria-hidden className="size-5 text-ink-muted" />
+            تغییر رمز عبور
+          </button>
+        )}
         <button
           type="button"
           onClick={signOut}

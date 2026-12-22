@@ -146,6 +146,64 @@ export async function signOutSupabase(): Promise<void> {
   await supabase.auth.signOut()
 }
 
+export async function changeSupabasePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!supabase) {
+    return { ok: false, error: 'تغییر رمز عبور فقط در حالت ابری فعال است.' }
+  }
+  if (!currentPassword || !newPassword) {
+    return { ok: false, error: 'همه فیلدها الزامی هستند.' }
+  }
+  if (newPassword.length < 8) {
+    return { ok: false, error: 'رمز عبور جدید باید حداقل ۸ کاراکتر باشد.' }
+  }
+  if (newPassword === currentPassword) {
+    return { ok: false, error: 'رمز عبور جدید باید با رمز فعلی متفاوت باشد.' }
+  }
+
+  try {
+    const { data: userData, error: userError } = await supabase.auth.getUser()
+    const email = userData.user?.email
+    if (userError || !email) {
+      return { ok: false, error: 'نشست کاربری معتبر نیست. دوباره وارد شوید.' }
+    }
+
+    const { error: verifyError } = await supabase.auth.signInWithPassword({
+      email,
+      password: currentPassword,
+    })
+    if (verifyError) {
+      if (/invalid login credentials/i.test(verifyError.message)) {
+        return { ok: false, error: 'رمز عبور فعلی اشتباه است.' }
+      }
+      return {
+        ok: false,
+        error: formatSupabaseError(verifyError, 'بررسی رمز عبور فعلی انجام نشد. دوباره تلاش کنید.'),
+      }
+    }
+
+    const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+    if (updateError) {
+      if (/same password|different from the old/i.test(updateError.message)) {
+        return { ok: false, error: 'رمز عبور جدید باید با رمز فعلی متفاوت باشد.' }
+      }
+      if (/password.*(at least|short|weak|length)/i.test(updateError.message)) {
+        return { ok: false, error: 'رمز عبور جدید باید حداقل ۸ کاراکتر باشد.' }
+      }
+      return {
+        ok: false,
+        error: formatSupabaseError(updateError, 'تغییر رمز عبور انجام نشد. دوباره تلاش کنید.'),
+      }
+    }
+
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: formatSupabaseError(error, 'تغییر رمز عبور انجام نشد. دوباره تلاش کنید.') }
+  }
+}
+
 export function onSupabaseAuthChange(listener: (user: User | null) => void): () => void {
   if (!supabase) return () => undefined
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {

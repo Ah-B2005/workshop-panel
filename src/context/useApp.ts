@@ -39,6 +39,8 @@ export interface AppContextValue {
   signIn: (userId: UserId, passcode: string) => boolean
   /** Email + password sign-in via Supabase Auth (cloud mode). */
   signInWithEmail: (email: string, password: string) => Promise<{ ok: true } | { ok: false; error: string }>
+  /** Changes the current Supabase cloud user's password after verifying the current one. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<{ ok: true } | { ok: false; error: string }>
   /** Local testing only: changes perspective without a passcode. No-op in cloud mode. */
   switchUser: (userId: UserId) => void
   signOut: () => void

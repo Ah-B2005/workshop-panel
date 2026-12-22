@@ -11,6 +11,7 @@ import {
   subscribeSyncError,
 } from '../services/db'
 import {
+  changeSupabasePassword,
   clearSession,
   getPageMember,
   hydrateSupabaseSession,
@@ -257,6 +258,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [isCloudAuth, clearToasts],
   )
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string): Promise<{ ok: true } | { ok: false; error: string }> => {
+      if (!isCloudAuth) {
+        return { ok: false, error: 'تغییر رمز عبور فقط در حالت ابری فعال است.' }
+      }
+      return changeSupabasePassword(currentPassword, newPassword)
+    },
+    [isCloudAuth],
+  )
+
   const signOut = useCallback(() => {
     if (isCloudAuth) {
       void signOutSupabase().catch(() => undefined)
@@ -285,6 +296,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return true
       },
       signInWithEmail,
+      changePassword,
       switchUser: enterAs,
       signOut,
       syncError,
@@ -369,6 +381,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [
     authReady,
+    changePassword,
     clearPendingNavigation,
     currentUser,
     data,

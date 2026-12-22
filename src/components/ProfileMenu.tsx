@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut } from 'lucide-react'
+import { ChevronDown, KeyRound, LogOut } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import { useApp, useCurrentUser } from '../context/useApp'
 import { useOverlay } from '../hooks/useOverlay'
@@ -7,7 +7,13 @@ import { UserAvatar } from './UserAvatar'
 import { UserSwitcher } from './UserSwitcher'
 
 /** Desktop sidebar menu. On phones the same actions live in the `بیشتر` drawer. */
-export function ProfileMenu({ dataTools }: { dataTools: DataToolActions }) {
+export function ProfileMenu({
+  dataTools,
+  onOpenChangePassword,
+}: {
+  dataTools: DataToolActions
+  onOpenChangePassword: () => void
+}) {
   const currentUser = useCurrentUser()
   const containerRef = useRef<HTMLDivElement>(null)
   const [isOpen, setIsOpen] = useState(false)
@@ -32,7 +38,15 @@ export function ProfileMenu({ dataTools }: { dataTools: DataToolActions }) {
         />
       </button>
       {isOpen && (
-        <ProfilePanel containerRef={containerRef} dataTools={dataTools} onClose={() => setIsOpen(false)} />
+        <ProfilePanel
+          containerRef={containerRef}
+          dataTools={dataTools}
+          onOpenChangePassword={() => {
+            setIsOpen(false)
+            onOpenChangePassword()
+          }}
+          onClose={() => setIsOpen(false)}
+        />
       )}
     </div>
   )
@@ -41,10 +55,12 @@ export function ProfileMenu({ dataTools }: { dataTools: DataToolActions }) {
 function ProfilePanel({
   containerRef,
   dataTools,
+  onOpenChangePassword,
   onClose,
 }: {
   containerRef: RefObject<HTMLDivElement | null>
   dataTools: DataToolActions
+  onOpenChangePassword: () => void
   onClose: () => void
 }) {
   const { signOut, isCloudAuth } = useApp()
@@ -76,6 +92,16 @@ function ProfilePanel({
       )}
       {(!isCloudAuth || dataTools.canUseFullBackup || dataTools.canResetDemoData) && (
         <div className="my-2 border-t border-edge" />
+      )}
+      {isCloudAuth && (
+        <button
+          type="button"
+          onClick={onOpenChangePassword}
+          className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 text-sm text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
+        >
+          <KeyRound aria-hidden className="size-4 text-ink-muted" />
+          تغییر رمز عبور
+        </button>
       )}
       <button
         type="button"
