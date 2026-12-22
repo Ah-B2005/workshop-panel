@@ -35,7 +35,11 @@ import type {
   UserId,
   WednesdaysTab,
 } from '../types'
-import { canAccessSiteSupport } from '../utils/permissions'
+import { readDeepLinkFromSearch, replaceWithRouteHash } from '../utils/deepLink'
+import { isActive } from '../utils/entities'
+import { todayISO } from '../utils/jalali'
+import { canAccessSiteSupport, hasFullSalesAccess } from '../utils/permissions'
+import { archivedSiteTickets, findLiveSiteTicket } from '../utils/siteSupport'
 import { AppContext, type AppContextValue, type WebsiteLink } from './useApp'
 
 /** `#/sales`, `#sales`, `#/sales/`, `#/sales?x=1` and `#/sales/extra` all mean `sales`. */
@@ -99,6 +103,73 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingMeetingDate(null)
   }, [])
 
+  /**
+   * Consumes a Telegram/external `?view=<tab>&id=<id>` query-param deep link once, only after the member
+   * is signed in and data is hydrated. Clearing `window.location.search` via `replaceWithRouteHash` makes
+   * subsequent calls no-ops without extra state or effect re-runs. Preserves every role guard.
+   */
+  const consumeDeepLink = useCallback((user: NonNullable<typeof currentUser>, database: Database) => {
+    const target = readDeepLinkFromSearch(window.location.search)
+    if (!target) return
+
+    const { view, id } = target
+
+    if (view === 'website') {
+      if (!canAccessSiteSupport(user)) {
+        replaceWithRouteHash(DEFAULT_ROUTE)
+        return
+      }
+      if (id) {
+        const liveTicket = findLiveSiteTicket(database, id)
+        if (liveTicket) {
+          const isArchived = archivedSiteTickets([liveTicket], todayISO()).length > 0
+          websiteLinkCount += 1
+          setPendingWebsiteLink({ tab: isArchived ? 'archive' : 'board', ticketId: id, nonce: websiteLinkCount })
+        }
+      }
+      replaceWithRouteHash('website')
+      return
+    }
+
+    if (view === 'content') {
+      if (id && database.content.some((item) => item.id === id && isActive(item))) {
+        setPendingOpenContentId(id)
+      }
+      replaceWithRouteHash('content')
+      return
+    }
+
+    if (view === 'sales') {
+      if (id) {
+        const lead = database.leads.find((candidate) => candidate.id === id && isActive(candidate))
+        if (lead && lead.stage === 'wednesday_review') {
+          setPendingOpenLeadId(lead.id)
+          replaceWithRouteHash('sales')
+          return
+        }
+        if (lead && hasFullSalesAccess(user)) {
+          setPendingOpenLeadId(lead.id)
+          replaceWithRouteHash('sales')
+          return
+        }
+        if (!hasFullSalesAccess(user)) {
+          replaceWithRouteHash(DEFAULT_ROUTE)
+          return
+        }
+      }
+      replaceWithRouteHash('sales')
+      return
+    }
+
+    if (view === 'wednesdays') {
+      setPendingWednesdaysTab('meeting')
+      replaceWithRouteHash('wednesdays')
+      return
+    }
+
+    replaceWithRouteHash(view)
+  }, [])
+
   // Local mode: signing out or switching member in one tab applies to every open tab at once.
   useEffect(() => {
     if (isCloudAuth) return
@@ -125,7 +196,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!isCloudAuth) {
       db.load().then(
         (database) => {
-          if (isMounted) setData(database)
+          if (!isMounted) return
+          setData(database)
+          const sessionUser = readSessionUser()
+          if (sessionUser) consumeDeepLink(sessionUser, database)
         },
         (error: unknown) => {
           if (isMounted) setLoadError(error instanceof Error ? error : new Error(String(error)))
@@ -151,6 +225,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             if (isMounted) {
               setData(database)
               setSyncError(null)
+              consumeDeepLink(user, database)
             }
           } catch (error) {
             if (isMounted) {
@@ -201,7 +276,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       unsubscribeError()
       unsubscribeAuth()
     }
-  }, [isCloudAuth, clearPendingNavigation, clearToasts])
+  }, [isCloudAuth, clearPendingNavigation, clearToasts, consumeDeepLink])
 
   const retrySync = useCallback(async () => {
     setSyncError(null)
@@ -231,8 +306,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rememberPageMember(user)
       setCurrentUser(user)
       clearToasts()
+      if (user && data) consumeDeepLink(user, data)
     },
-    [isCloudAuth, clearToasts],
+    [isCloudAuth, clearToasts, consumeDeepLink, data],
   )
 
   const signInWithEmail = useCallback(
@@ -248,6 +324,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const database = await refreshDatabase()
         setData(database)
         setSyncError(null)
+        consumeDeepLink(result.user, database)
       } catch (error) {
         setSyncError(error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.')
       } finally {
@@ -255,7 +332,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       return { ok: true }
     },
-    [isCloudAuth, clearToasts],
+    [isCloudAuth, clearToasts, consumeDeepLink],
   )
 
   const changePassword = useCallback(
@@ -279,7 +356,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCurrentUser(null)
     clearPendingNavigation()
     clearToasts()
-    navigate(DEFAULT_ROUTE)
+    replaceWithRouteHash(DEFAULT_ROUTE)
   }, [isCloudAuth, clearPendingNavigation, clearToasts])
 
   const value = useMemo<AppContextValue | null>(() => {
