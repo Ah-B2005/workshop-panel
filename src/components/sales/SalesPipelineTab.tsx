@@ -76,33 +76,37 @@ export function SalesPipelineTab({ onOpen, onCreate }: SalesPipelineTabProps) {
       {/* Guaranteed 2-row studio desktop toolbar */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 xl:flex-nowrap">
-          <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
-            <SegmentedControl
-              label="نوع نمایش"
-              value={isTrashOpen ? 'board' : view}
-              onChange={(value) => {
-                setView(value)
-                setIsTrashOpen(false)
-              }}
-              options={[
-                { value: 'board', label: 'نمای بورد', icon: Columns3 },
-                { value: 'list', label: 'نمای فهرستی', icon: List },
-                { value: 'archive', label: LOST_ARCHIVE_LABEL, icon: Archive, count: archived.length },
-              ]}
-            />
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 xl:flex-nowrap">
+            <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <SegmentedControl
+                label="نوع نمایش"
+                value={isTrashOpen ? 'board' : view}
+                onChange={(value) => {
+                  setView(value)
+                  setIsTrashOpen(false)
+                }}
+                options={[
+                  { value: 'board', label: 'نمای بورد', icon: Columns3 },
+                  { value: 'list', label: 'نمای فهرستی', icon: List },
+                  { value: 'archive', label: LOST_ARCHIVE_LABEL, icon: Archive, count: archived.length },
+                ]}
+              />
+            </div>
             {view !== 'archive' && !isTrashOpen && (
               <>
                 <span aria-hidden className="hidden h-5 w-px bg-edge xl:inline-block" />
-                <SegmentedControl
-                  label="نوع سرنخ"
-                  value={track}
-                  onChange={setTrack}
-                  options={[
-                    { value: 'all', label: 'همه' },
-                    { value: 'b2b', label: LEAD_TRACK_LABELS.b2b },
-                    { value: 'b2c', label: LEAD_TRACK_LABELS.b2c },
-                  ]}
-                />
+                <div className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <SegmentedControl
+                    label="نوع سرنخ"
+                    value={track}
+                    onChange={setTrack}
+                    options={[
+                      { value: 'all', label: 'همه' },
+                      { value: 'b2b', label: LEAD_TRACK_LABELS.b2b },
+                      { value: 'b2c', label: LEAD_TRACK_LABELS.b2c },
+                    ]}
+                  />
+                </div>
               </>
             )}
           </div>
@@ -191,15 +195,17 @@ export function SalesPipelineTab({ onOpen, onCreate }: SalesPipelineTabProps) {
         )}
       </div>
 
-      {isTrashOpen ? (
-        <LeadTrash leads={deleted} />
-      ) : view === 'archive' ? (
-        <LostArchive leads={archived} onOpen={onOpen} />
-      ) : view === 'board' ? (
-        <PipelineBoard leads={leads} today={today} {...handlers} />
-      ) : (
-        <LeadTable leads={leads} today={today} onOpen={onOpen} />
-      )}
+      <div key={isTrashOpen ? 'trash' : view} className="panel-enter">
+        {isTrashOpen ? (
+          <LeadTrash leads={deleted} />
+        ) : view === 'archive' ? (
+          <LostArchive leads={archived} onOpen={onOpen} />
+        ) : view === 'board' ? (
+          <PipelineBoard leads={leads} today={today} {...handlers} />
+        ) : (
+          <LeadTable leads={leads} today={today} onOpen={onOpen} />
+        )}
+      </div>
     </div>
   )
 }

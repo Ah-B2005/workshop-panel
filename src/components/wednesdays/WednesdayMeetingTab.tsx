@@ -20,6 +20,7 @@ import {
   buildStep3SalesReport,
   buildStep4Social,
   buildStep5SiteCheck,
+  FIXED_AGENDA_STEPS,
   getEffectiveMeetingSchedule,
   getMeetingWindow,
   resetSchedulePatch,
@@ -140,6 +141,17 @@ function MeetingSession({
   const schedule = getEffectiveMeetingSchedule(date, meeting)
   const window = getMeetingWindow(data.meetings, date, schedule.dateISO)
   const tasks = resolveMeetingTasks(meeting, data.tasks)
+  const checks = meeting?.agendaChecks ?? {}
+  const activeStepNumber = FIXED_AGENDA_STEPS.find((step) => !checks[step.id])?.number ?? 1
+  const isMobile =
+    typeof window !== 'undefined' && typeof globalThis.matchMedia === 'function'
+      ? globalThis.matchMedia('(max-width: 767px)').matches
+      : false
+  const stepDefaultOpen = (stepNumber: number): boolean => {
+    if (isArchivedSession) return false
+    if (isMobile) return stepNumber === activeStepNumber
+    return !checks[`step-${stepNumber}`]
+  }
 
   const step1 = buildStep1Review(data, currentUser, { window, isArchivedSession, meeting, today })
   const step2 = buildStep2Scenarios(data, currentUser, today, { window, isArchivedSession })
@@ -244,7 +256,7 @@ function MeetingSession({
   const closeDrawer = () => setOpenRecord(null)
 
   return (
-    <div className="space-y-5">
+    <div className="panel-enter space-y-5">
       <MeetingScheduleHeader
         schedule={schedule}
         isCurrent={isCurrent}
@@ -298,9 +310,10 @@ function MeetingSession({
         isArchivedSession={isArchivedSession}
         today={today}
         meetingDateISO={schedule.dateISO}
+        defaultOpen={stepDefaultOpen(1)}
       />
 
-      <Step2ScenariosSection scenarios={step2} onOpenContent={openContent} />
+      <Step2ScenariosSection scenarios={step2} onOpenContent={openContent} defaultOpen={stepDefaultOpen(2)} />
 
       {step3 && (
         <Step3SalesSection
@@ -311,6 +324,7 @@ function MeetingSession({
           today={today}
           meetingDateISO={schedule.dateISO}
           onOpenLead={openLead}
+          defaultOpen={stepDefaultOpen(3)}
         />
       )}
 
@@ -319,6 +333,7 @@ function MeetingSession({
           social={step4}
           growthCard={<ChannelGrowthCard sessionKey={date} isCurrent={isCurrent} />}
           onOpenContent={openContent}
+          defaultOpen={stepDefaultOpen(4)}
         />
       )}
 
@@ -329,6 +344,7 @@ function MeetingSession({
           meetingDateISO={schedule.dateISO}
           isArchived={isArchivedSession}
           onOpenSite={openSite}
+          defaultOpen={stepDefaultOpen(5)}
         />
       )}
 
@@ -342,6 +358,7 @@ function MeetingSession({
         notesDraft={notesDraft}
         isNotesDirty={isNotesDirty}
         isSavingNotes={isSavingNotes}
+        defaultOpen={stepDefaultOpen(6)}
         onNotesDraftChange={(value) => {
           setNotesDraft(value)
           setPendingSwitch(null)

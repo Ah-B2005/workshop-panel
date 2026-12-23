@@ -8,7 +8,7 @@ import { ShootingDayTab } from '../components/ShootingDayTab'
 import { TabList, tabId, tabPanelId } from '../components/ui'
 import { GLOSSARY } from '../constants/labels'
 import { useApp } from '../context/useApp'
-import type { ContentHubTab, ContentItem, ContentTrack } from '../types'
+import type { ContentHubTab, ContentItem, ContentStage, ContentTrack } from '../types'
 import { isActive } from '../utils/entities'
 
 const TABS = [
@@ -34,12 +34,17 @@ export function ContentHubPage() {
   const [drawer, setDrawer] = useState<ContentDrawerState | null>(null)
   // Bumped by every deep link: the tab remounts, so an open trash view or filter never hides the target.
   const [linkVisit, setLinkVisit] = useState(0)
+  // Remember the deep-linked card's stage for this visit so mobile accordions auto-open it.
+  const [deepLinkFocus, setDeepLinkFocus] = useState<{ visit: number; track: ContentTrack; stage: ContentStage } | null>(
+    null,
+  )
 
   // Consume and clear, so the request applies to this visit only. Whatever was open closes first.
   useEffect(() => {
     if (!pendingContentTab) return
     setTab(pendingContentTab)
     setDrawer(null)
+    setDeepLinkFocus(null)
     setLinkVisit((current) => current + 1)
     clearPendingContentTab()
   }, [pendingContentTab, clearPendingContentTab])
@@ -51,13 +56,15 @@ export function ContentHubPage() {
       (candidate) => candidate.id === pendingOpenContentId && isActive(candidate),
     )
     if (item) {
+      const nextVisit = linkVisit + 1
       setTab('board')
       setTrack(item.track)
       setDrawer({ mode: 'edit', contentId: item.id })
-      setLinkVisit((current) => current + 1)
+      setDeepLinkFocus({ visit: nextVisit, track: item.track, stage: item.stage })
+      setLinkVisit(nextVisit)
     }
     clearPendingOpenContent()
-  }, [pendingOpenContentId, data.content, clearPendingOpenContent])
+  }, [pendingOpenContentId, data.content, linkVisit, clearPendingOpenContent])
 
   const openItem = (item: ContentItem) => setDrawer({ mode: 'edit', contentId: item.id })
 
@@ -79,6 +86,8 @@ export function ContentHubPage() {
             onTrackChange={setTrack}
             onOpen={openItem}
             onCreate={() => setDrawer({ mode: 'create', track })}
+            expandedStage={deepLinkFocus && deepLinkFocus.visit === linkVisit && deepLinkFocus.track === track ? deepLinkFocus.stage : null}
+            expandedVisit={deepLinkFocus && deepLinkFocus.visit === linkVisit && deepLinkFocus.track === track ? deepLinkFocus.visit : 0}
             toolbarExtra={<PublicationScheduleExport />}
           />
         )}

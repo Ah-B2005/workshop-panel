@@ -9,14 +9,22 @@ import { formatToman, toPersianDigits } from '../../utils/format'
 import { formatJalaliMonthKey } from '../../utils/jalali'
 import { buildArrearsMessage } from '../../utils/salesTemplates'
 import { StatusPill } from '../StatusPill'
-import { buttonClass, CARD } from '../ui'
+import { AccordionSection, buttonClass, CARD } from '../ui'
 import { useSettlement } from './useSettlement'
+
+function isMobileViewport(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 767px)').matches
+    : false
+}
 
 export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
   const { canSettle, hasSalesAccessNow } = usePermissions()
   const { setRetainerSettled, setOrderSettled } = useSettlement()
   const toast = useToast()
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [manualOpen, setManualOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map())
+  const [mobileDefault] = useState(isMobileViewport)
 
   const settle = async (row: ArrearsRow) => {
     if (busyKey) return
@@ -45,6 +53,24 @@ export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
     )
   }
 
+  const oldestMonth = arrears.months.reduce((oldest, current) =>
+    current.month < oldest.month ? current : oldest,
+  ).month
+
+  const isMonthOpen = (month: string) => {
+    const manual = manualOpen.get(month)
+    if (manual !== undefined) return manual
+    return mobileDefault ? month === oldestMonth : true
+  }
+
+  const toggleMonth = (month: string) => {
+    setManualOpen((current) => {
+      const next = new Map(current)
+      next.set(month, !isMonthOpen(month))
+      return next
+    })
+  }
+
   return (
     <section aria-labelledby="arrears-title" className={`${CARD} relative overflow-hidden`}>
       <header className="relative flex flex-wrap items-center gap-3 border-b border-edge bg-subtle/60 px-4 py-3.5 sm:px-5">
@@ -61,18 +87,34 @@ export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
             <span className="ms-2 text-xs text-ink-muted">{toPersianDigits(`(${arrears.count} مورد)`)}</span>
           </p>
         </div>
-        <button type="button" onClick={handleCopy} className={buttonClass('secondary', 'sm')}>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className={`${buttonClass('secondary', 'sm')} min-h-11 sm:min-h-8`}
+        >
           <ClipboardCopy aria-hidden className="size-3.5" />
           کپی لیست معوقات برای پیگیری
         </button>
       </header>
-      <ul className="divide-y divide-edge-subtle">
+      <div className="space-y-2.5 p-3 sm:p-4">
         {arrears.months.map((group) => (
-          <li key={group.month} className="px-4 py-3 sm:px-5">
-            <div className="mb-2 flex items-center gap-2">
-              <StatusPill tone="amber">{formatJalaliMonthKey(group.month)}</StatusPill>
-              <span className="text-xs text-ink-muted tabular-nums">{formatToman(group.total)}</span>
-            </div>
+          <AccordionSection
+            key={group.month}
+            isOpen={isMonthOpen(group.month)}
+            onToggle={() => toggleMonth(group.month)}
+            headerClassName="px-3.5"
+            bodyClassName="px-3 py-2.5 sm:px-4"
+            leading={<StatusPill tone="amber">{formatJalaliMonthKey(group.month)}</StatusPill>}
+            title={
+              <span className="sr-only">{formatJalaliMonthKey(group.month)}</span>
+            }
+            summary={
+              <>
+                <span className="text-xs font-semibold text-ink tabular-nums">{formatToman(group.total)}</span>
+                <StatusPill tone="slate">{toPersianDigits(`${group.rows.length} مورد`)}</StatusPill>
+              </>
+            }
+          >
             <ul className="space-y-1">
               {group.rows.map((row) => (
                 <li
@@ -87,7 +129,7 @@ export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
                       type="button"
                       disabled={busyKey !== null}
                       onClick={() => settle(row)}
-                      className={buttonClass('secondary', 'sm')}
+                      className={`${buttonClass('secondary', 'sm')} min-h-11 sm:min-h-8`}
                     >
                       <CircleCheck aria-hidden className="size-3.5 text-tone-emerald-dot" />
                       ثبت تسویه
@@ -96,9 +138,9 @@ export function ArrearsPanel({ arrears }: { arrears: Arrears }) {
                 </li>
               ))}
             </ul>
-          </li>
+          </AccordionSection>
         ))}
-      </ul>
+      </div>
     </section>
   )
 }

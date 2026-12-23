@@ -1,5 +1,16 @@
-import { AlertTriangle, ClipboardCopy, ExternalLink, History, Link, RefreshCw, Trash2, Workflow } from 'lucide-react'
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  AlertTriangle,
+  ClipboardCopy,
+  ExternalLink,
+  FileText,
+  History,
+  Link,
+  RefreshCw,
+  StickyNote,
+  Trash2,
+  Workflow,
+} from 'lucide-react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import {
   CONTENT_TRACK_LABELS,
   COVER_STATUS_LABELS,
@@ -55,7 +66,7 @@ import {
 } from '../utils/contentWorkflow'
 import { isActive } from '../utils/entities'
 import { toPersianDigits } from '../utils/format'
-import { formatJalaliDateTime } from '../utils/jalali'
+import { formatJalali, formatJalaliDateTime } from '../utils/jalali'
 import { buildScriptMessage } from '../utils/messages'
 import { createdForMessage } from '../utils/permissions'
 import { EXTERNAL_LINK_PROPS } from '../utils/url'
@@ -69,6 +80,7 @@ import { ReadOnlyBanner } from './ReadOnlyBanner'
 import { StatusPill } from './StatusPill'
 import { UserAvatar } from './UserAvatar'
 import {
+  AccordionSection,
   buttonClass,
   ChipToggle,
   Field,
@@ -105,6 +117,50 @@ type DraftErrors = Partial<
   >
 >
 
+type DrawerSectionKey = 'plan' | 'links' | 'content' | 'notes' | 'history'
+
+const PLAN_OPEN_STAGES = new Set(['script_approval', 'ready_to_shoot', 'editing'])
+const CONTENT_OPEN_STAGES = new Set(['idea', 'script_approval', 'ready_to_shoot', 'needs_revision'])
+
+const PLAN_ERROR_KEYS: readonly (keyof DraftErrors)[] = [
+  'shootAssigneeId',
+  'editorId',
+  'shootDate',
+  'editDeadline',
+  'publishDate',
+]
+const LINK_ERROR_KEYS: readonly (keyof DraftErrors)[] = [
+  'referenceLink',
+  'rawFileUrl',
+  'finalFileUrl',
+  'publishLinks',
+  'instagram',
+  'telegram',
+  'bale',
+]
+
+function errorSectionsOf(nextErrors: DraftErrors): DrawerSectionKey[] {
+  const sections: DrawerSectionKey[] = []
+  if (PLAN_ERROR_KEYS.some((key) => Boolean(nextErrors[key]))) sections.push('plan')
+  if (LINK_ERROR_KEYS.some((key) => Boolean(nextErrors[key]))) sections.push('links')
+  return sections
+}
+
+function initialOpenSections(
+  item: ContentItem | null,
+  canPlan: boolean,
+  linkRules: ReturnType<typeof getDraftLinkRules>,
+): Set<DrawerSectionKey> {
+  const open = new Set<DrawerSectionKey>()
+  const stage = item?.stage ?? 'idea'
+  if (item && canPlan && PLAN_OPEN_STAGES.has(stage)) open.add('plan')
+  const hasRequiredLink =
+    linkRules.rawRequired || linkRules.finalRequired || linkRules.publish.some((entry) => entry.isRequired)
+  if (hasRequiredLink) open.add('links')
+  if (!item || CONTENT_OPEN_STAGES.has(stage)) open.add('content')
+  return open
+}
+
 function ContentForm({
   item,
   track: initialTrack,
@@ -123,6 +179,7 @@ function ContentForm({
   const today = useToday()
   const id = useId()
   const titleId = `${id}-title`
+  const formRef = useRef<HTMLFormElement>(null)
   // `item` is the live record, so this follows a switch of member or a hand-off made in another tab.
   const isReadOnly = item !== null && !canMutate(item.assigneeId)
   // The production plan (filmer, editor, dates, reserve) is the project manager's to change mid-flight.
@@ -135,6 +192,46 @@ function ContentForm({
   const [errors, setErrors] = useState<DraftErrors>({})
   const [isSaving, setIsSaving] = useState(false)
   const [isConfirmingClose, setIsConfirmingClose] = useState(false)
+  const [openSections, setOpenSections] = useState<ReadonlySet<DrawerSectionKey>>(() =>
+    initialOpenSections(
+      item,
+      canPlan,
+      getDraftLinkRules(item, { ...savedDraft, stage: item?.stage ?? savedDraft.stage }),
+    ),
+  )
+
+  const toggleSection = (key: DrawerSectionKey) => {
+    setOpenSections((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  /** Expand any collapsed section that has validation errors, then scroll the first errored field into view. */
+  const revealErrors = (nextErrors: DraftErrors) => {
+    const sections = errorSectionsOf(nextErrors)
+    if (sections.length > 0) {
+      setOpenSections((current) => {
+        const next = new Set(current)
+        for (const section of sections) next.add(section)
+        return next
+      })
+    }
+    window.requestAnimationFrame(() => {
+      const form = formRef.current
+      if (!form) return
+      const target =
+        form.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+        form.querySelector<HTMLElement>('[role="alert"]')
+      if (!target) return
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      if (typeof target.focus === 'function' && target.matches('input, select, textarea, button')) {
+        target.focus({ preventScroll: true })
+      }
+    })
+  }
 
   // Batch 5B (Open Item 2): derive effective draft during render — zero effects.
   // Untouched fields follow the live stored card; user-edited fields stay undisturbed.
@@ -234,7 +331,10 @@ function ContentForm({
       publishedAt: publishedAtError ?? undefined,
     }
     setErrors(nextErrors)
-    if (Object.values(nextErrors).some(Boolean)) return null
+    if (Object.values(nextErrors).some(Boolean)) {
+      revealErrors(nextErrors)
+      return null
+    }
     const rawPatch = draftToEditPatch(stored, draft, links, canPlan, savedDraft)
     const patch = filterContentPatchToDirtyKeys(stored, savedDraft, localDraft, rawPatch, touchedKeys)
     return { patch, hasPlan }
@@ -248,7 +348,10 @@ function ContentForm({
       referenceLink: reference.ok ? undefined : reference.error,
     }
     setErrors(nextErrors)
-    if (Object.values(nextErrors).some(Boolean) || !reference.ok) return
+    if (Object.values(nextErrors).some(Boolean) || !reference.ok) {
+      revealErrors(nextErrors)
+      return
+    }
 
     setIsSaving(true)
     try {
@@ -360,6 +463,25 @@ function ContentForm({
   const hasPlanSection = item !== null && showsPlanSection(item)
   const showRevisionNotes =
     item?.track === 'reels' && (item.stage === 'needs_revision' || draft.revisionNotes.trim() !== '')
+  const isActiveRevision = item?.track === 'reels' && item.stage === 'needs_revision'
+  const filledLinkCount = [
+    draft.referenceLink,
+    linkRules.showRaw ? draft.rawFileUrl : '',
+    linkRules.showFinal ? draft.finalFileUrl : '',
+    ...linkRules.publish.map(({ platform }) => draft.publishLinks[platform] ?? ''),
+  ].filter((value) => value.trim() !== '').length
+  const hasMissingRequiredLink =
+    (linkRules.rawRequired && !draft.rawFileHandedOffManually && !safeHref(draft.rawFileUrl)) ||
+    (linkRules.finalRequired && !safeHref(draft.finalFileUrl)) ||
+    linkRules.publish.some(({ platform, isRequired }) => isRequired && !safeHref(draft.publishLinks[platform] ?? ''))
+  const planSummary = draft.isReserveContent
+    ? RESERVE_CONTENT_LABEL
+    : draft.publishDate
+      ? `انتشار ${formatJalali(draft.publishDate, 'short')}`
+      : 'تاریخ تعیین نشده'
+  const hasScriptText = Boolean(draft.script.trim())
+  const coverLabel = draft.coverStatus !== 'not_needed' ? COVER_STATUS_LABELS[draft.coverStatus] : null
+  const hasNotesText = Boolean(draft.note.trim()) || (!isActiveRevision && Boolean(draft.revisionNotes.trim()))
 
   return (
     <SlideOver labelledBy={titleId} onRequestClose={requestClose}>
@@ -385,8 +507,8 @@ function ContentForm({
         onClose={requestClose}
       />
 
-      <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+      <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
           {isReadOnly && item && <ReadOnlyBanner assigneeId={item.assigneeId} />}
 
           {syncState?.hasExternalChanges && !isReadOnly && (
@@ -410,34 +532,41 @@ function ContentForm({
             </div>
           )}
 
-          {/* The card's next steps, exactly as on the board; valid edits are saved with the move. */}
+          {/* The card's next steps, matching the board (`tonal` for forward moves so footer remains primary CTA). */}
           {actions.length > 0 && (
-            <div role="group" aria-label="گام بعدی" className="flex flex-wrap gap-1.5 rounded-xl bg-subtle p-2.5">
-              {actions.map((action) => (
-                <button
-                  key={action.label}
-                  type="button"
-                  onClick={() => runAction(action)}
-                  className={buttonClass(
-                    action.kind === 'delete'
-                      ? 'ghost'
-                      : action.kind === 'move' && action.target === 'needs_revision'
-                        ? 'danger'
-                        : action.kind === 'move' && action.target === 'idea'
-                          ? 'secondary'
-                          : 'primary',
-                    'sm',
-                  )}
-                >
-                  {action.kind === 'delete' && <Trash2 aria-hidden className="size-3.5" />}
-                  {action.label}
-                </button>
-              ))}
+            <div role="group" aria-label="گام بعدی" className="space-y-2 rounded-xl border border-edge-subtle bg-subtle p-2.5">
+              <div className="flex flex-wrap gap-1.5">
+                {actions.map((action) => (
+                  <button
+                    key={action.label}
+                    type="button"
+                    onClick={() => runAction(action)}
+                    className={buttonClass(
+                      action.kind === 'delete'
+                        ? 'ghost'
+                        : action.kind === 'move' && action.target === 'needs_revision'
+                          ? 'danger'
+                          : action.kind === 'move' && action.target === 'idea'
+                            ? 'secondary'
+                            : 'tonal',
+                      'sm',
+                    )}
+                  >
+                    {action.kind === 'delete' && <Trash2 aria-hidden className="size-3.5" />}
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+              {isDirty && (
+                <p className="px-0.5 text-[11px] leading-5 text-ink-muted">
+                  تغییرات شما همراه با انتقال ذخیره می‌شود.
+                </p>
+              )}
             </div>
           )}
 
-          {/* Read-only: every control below is disabled at once; links to files stay open. */}
-          <fieldset disabled={isReadOnly} className="m-0 min-w-0 space-y-5 border-0 p-0">
+          {/* Core identity fields: always visible outside accordions. */}
+          <fieldset disabled={isReadOnly} className="m-0 min-w-0 space-y-4 border-0 p-0">
             <Field label="عنوان" htmlFor={`${id}-name`} isRequired error={errors.title}>
               <input
                 id={`${id}-name`}
@@ -524,63 +653,6 @@ function ContentForm({
               </div>
             )}
 
-            {item && hasPlanSection && (
-              <PlanSection title={item.track === 'reels' ? 'برنامه تولید و انتشار' : 'برنامه انتشار'} isLocked={!canPlan}>
-                {item.track === 'reels' && (
-                  <>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <MemberPicker
-                        label="مسئول روز آفیش (فیلم‌بردار)"
-                        options={TEAM_IDS}
-                        value={draft.shootAssigneeId}
-                        onChange={(value) => set('shootAssigneeId', value)}
-                        noneLabel="تعیین نشده"
-                      />
-                      <MemberPicker
-                        label="تدوینگر"
-                        options={EDITOR_IDS}
-                        value={draft.editorId}
-                        onChange={(value) => set('editorId', value)}
-                        noneLabel="تعیین نشده"
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <JalaliDatePicker
-                        label="تاریخ روز آفیش"
-                        value={draft.shootDate}
-                        onChange={(value) => set('shootDate', value)}
-                        error={errors.shootDate}
-                      />
-                      <JalaliDatePicker
-                        label="ددلاین تدوین"
-                        value={draft.editDeadline}
-                        onChange={(value) => set('editDeadline', value)}
-                        error={errors.editDeadline}
-                      />
-                    </div>
-                  </>
-                )}
-                <SegmentedControl
-                  label="تاریخ انتشار هدف"
-                  isFullWidth
-                  value={draft.isReserveContent ? 'reserve' : 'date'}
-                  onChange={(value) => set('isReserveContent', value === 'reserve')}
-                  options={[
-                    { value: 'date', label: 'تعیین تاریخ انتشار' },
-                    { value: 'reserve', label: RESERVE_PLAN_LABEL },
-                  ]}
-                />
-                {!draft.isReserveContent && (
-                  <JalaliDatePicker
-                    label="تاریخ انتشار هدف"
-                    value={draft.publishDate}
-                    onChange={(value) => set('publishDate', value)}
-                    error={errors.publishDate}
-                  />
-                )}
-              </PlanSection>
-            )}
-
             {item && FREE_DEADLINE_STAGES.has(item.stage) && (
               <JalaliDatePicker
                 label={item.stage === 'needs_revision' ? 'ددلاین اصلاح' : 'ددلاین مرحله فعلی'}
@@ -591,31 +663,119 @@ function ContentForm({
               />
             )}
 
-            {showRevisionNotes && (
-              <div
-                className={`rounded-xl border p-3 ${
-                  item?.stage === 'needs_revision' ? 'border-tone-crimson-border bg-tone-crimson-bg' : 'border-edge bg-subtle/70'
-                }`}
-              >
+            {isActiveRevision && (
+              <div className="rounded-xl border border-tone-crimson-border bg-tone-crimson-bg p-3">
                 <Field label="یادداشت اصلاحات" htmlFor={`${id}-revision`}>
                   <textarea
                     id={`${id}-revision`}
                     rows={3}
                     value={draft.revisionNotes}
                     onChange={(event) => set('revisionNotes', event.target.value)}
-                    className={item?.stage === 'needs_revision' ? TEXTAREA_ATTENTION : TEXTAREA}
+                    className={TEXTAREA_ATTENTION}
                   />
                 </Field>
               </div>
             )}
 
-            {/* Links appear as the card moves on (`getDraftLinkRules`); single reference link sits cleanly unwrapped. */}
-            {linkRules.showRaw || linkRules.showManualHandoff || linkRules.showFinal || linkRules.publish.length > 0 ? (
-              <section aria-labelledby={`${id}-links`} className="space-y-3 rounded-xl border border-edge p-3">
-                <h3 id={`${id}-links`} className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  <Link aria-hidden className="size-4 text-ink-muted" />
-                  لینک‌ها
-                </h3>
+            {item?.stage === 'published' && (
+              <JalaliDatePicker
+                label={PUBLISHED_AT_LABEL}
+                value={draft.publishedAt}
+                max={today}
+                onChange={(value) => set('publishedAt', value)}
+                error={errors.publishedAt}
+              />
+            )}
+          </fieldset>
+
+          {/* Collapsible sections: headers sit OUTSIDE disabled fieldsets so read-only members can expand & inspect. */}
+          <div className="space-y-3">
+            {item && hasPlanSection && (
+              <AccordionSection
+                icon={Workflow}
+                title={item.track === 'reels' ? 'برنامه تولید و انتشار' : 'برنامه انتشار'}
+                isOpen={openSections.has('plan')}
+                onToggle={() => toggleSection('plan')}
+                bodyClassName="p-3.5"
+                summary={
+                  <StatusPill tone={draft.isReserveContent ? 'sky' : draft.publishDate ? 'slate' : 'amber'}>
+                    {planSummary}
+                  </StatusPill>
+                }
+              >
+                <fieldset disabled={!canPlan} className="m-0 min-w-0 space-y-4 border-0 p-0">
+                  {item.track === 'reels' && (
+                    <>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <MemberPicker
+                          label="مسئول روز آفیش (فیلم‌بردار)"
+                          options={TEAM_IDS}
+                          value={draft.shootAssigneeId}
+                          onChange={(value) => set('shootAssigneeId', value)}
+                          noneLabel="تعیین نشده"
+                        />
+                        <MemberPicker
+                          label="تدوینگر"
+                          options={EDITOR_IDS}
+                          value={draft.editorId}
+                          onChange={(value) => set('editorId', value)}
+                          noneLabel="تعیین نشده"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <JalaliDatePicker
+                          label="تاریخ روز آفیش"
+                          value={draft.shootDate}
+                          onChange={(value) => set('shootDate', value)}
+                          error={errors.shootDate}
+                        />
+                        <JalaliDatePicker
+                          label="ددلاین تدوین"
+                          value={draft.editDeadline}
+                          onChange={(value) => set('editDeadline', value)}
+                          error={errors.editDeadline}
+                        />
+                      </div>
+                    </>
+                  )}
+                  <SegmentedControl
+                    label="تاریخ انتشار هدف"
+                    isFullWidth
+                    value={draft.isReserveContent ? 'reserve' : 'date'}
+                    onChange={(value) => set('isReserveContent', value === 'reserve')}
+                    options={[
+                      { value: 'date', label: 'تعیین تاریخ انتشار' },
+                      { value: 'reserve', label: RESERVE_PLAN_LABEL },
+                    ]}
+                  />
+                  {!draft.isReserveContent && (
+                    <JalaliDatePicker
+                      label="تاریخ انتشار هدف"
+                      value={draft.publishDate}
+                      onChange={(value) => set('publishDate', value)}
+                      error={errors.publishDate}
+                    />
+                  )}
+                </fieldset>
+              </AccordionSection>
+            )}
+
+            <AccordionSection
+              icon={Link}
+              title="لینک‌ها"
+              isOpen={openSections.has('links')}
+              onToggle={() => toggleSection('links')}
+              bodyClassName="space-y-3 p-3.5"
+              summary={
+                <>
+                  {hasMissingRequiredLink && <StatusPill tone="amber">نیازمند تکمیل</StatusPill>}
+                  <StatusPill tone="slate">
+                    {filledLinkCount > 0 ? toPersianDigits(`${filledLinkCount} لینک ثبت‌شده`) : 'بدون لینک'}
+                  </StatusPill>
+                </>
+              }
+            >
+              <fieldset disabled={isReadOnly} className="m-0 min-w-0 space-y-3 border-0 p-0">
                 <UrlField
                   id={`${id}-reference`}
                   label={REFERENCE_LINK_LABEL}
@@ -674,94 +834,134 @@ function ContentForm({
                     ))}
                   </div>
                 )}
-              </section>
-            ) : (
-              <UrlField
-                id={`${id}-reference`}
-                label={REFERENCE_LINK_LABEL}
-                value={draft.referenceLink}
-                error={errors.referenceLink}
-                onChange={(value) => set('referenceLink', value)}
-              />
-            )}
+              </fieldset>
+            </AccordionSection>
 
-            {item?.stage === 'published' && (
-              <JalaliDatePicker
-                label={PUBLISHED_AT_LABEL}
-                value={draft.publishedAt}
-                max={today}
-                onChange={(value) => set('publishedAt', value)}
-                error={errors.publishedAt}
-              />
-            )}
+            <AccordionSection
+              icon={FileText}
+              title={isReels ? 'سناریو، کپشن و آماده‌سازی کارگاه' : 'متن پست و کاور'}
+              isOpen={openSections.has('content')}
+              onToggle={() => toggleSection('content')}
+              bodyClassName="space-y-4 p-3.5"
+              summary={
+                <>
+                  {coverLabel && (
+                    <StatusPill tone={draft.coverStatus === 'delivered' ? 'emerald' : 'amber'}>
+                      {coverLabel}
+                    </StatusPill>
+                  )}
+                  <StatusPill tone="slate">
+                    {hasScriptText ? (isReels ? 'سناریو دارد' : 'متن دارد') : 'بدون متن'}
+                  </StatusPill>
+                </>
+              }
+            >
+              <fieldset disabled={isReadOnly} className="m-0 min-w-0 space-y-4 border-0 p-0">
+                <div>
+                  <p className="mb-1.5 text-sm font-medium text-ink-secondary">وضعیت کاور</p>
+                  <SegmentedControl
+                    label="وضعیت کاور"
+                    isFullWidth
+                    value={draft.coverStatus}
+                    onChange={(value) => set('coverStatus', value)}
+                    options={COVER_STATUSES.map((status) => ({ value: status, label: COVER_STATUS_LABELS[status] }))}
+                  />
+                </div>
 
-            <div>
-              <p className="mb-1.5 text-sm font-medium text-ink-secondary">وضعیت کاور</p>
-              <SegmentedControl
-                label="وضعیت کاور"
-                isFullWidth
-                value={draft.coverStatus}
-                onChange={(value) => set('coverStatus', value)}
-                options={COVER_STATUSES.map((status) => ({ value: status, label: COVER_STATUS_LABELS[status] }))}
-              />
-            </div>
-
-            <div className="space-y-3">
-              <Field label={isReels ? 'سناریو و پلان‌ها' : 'متن پست'} htmlFor={`${id}-script`}>
-                <textarea
-                  id={`${id}-script`}
-                  rows={6}
-                  value={draft.script}
-                  onChange={(event) => set('script', event.target.value)}
-                  className={TEXTAREA}
-                />
-              </Field>
-              {!isReadOnly && <CopyScriptButton onCopy={handleCopyScript} disabled={!draft.script.trim()} />}
-            </div>
-
-            {isReels && (
-              <>
-                <Field label="کپشن" htmlFor={`${id}-caption`}>
+                <Field label={isReels ? 'سناریو و پلان‌ها' : 'متن پست'} htmlFor={`${id}-script`}>
                   <textarea
-                    id={`${id}-caption`}
+                    id={`${id}-script`}
+                    rows={6}
+                    value={draft.script}
+                    onChange={(event) => set('script', event.target.value)}
+                    className={TEXTAREA}
+                  />
+                </Field>
+
+                {isReels && (
+                  <>
+                    <Field label="کپشن" htmlFor={`${id}-caption`}>
+                      <textarea
+                        id={`${id}-caption`}
+                        rows={3}
+                        value={draft.caption}
+                        onChange={(event) => set('caption', event.target.value)}
+                        className={TEXTAREA}
+                      />
+                    </Field>
+
+                    <Field
+                      label="نیاز به آماده‌سازی کارگاه پیش از آفیش"
+                      htmlFor={`${id}-preprint`}
+                      hint="مثلاً قطعه‌ای که باید از قبل پرینت شود. در چک‌لیست روز آفیش برای کارفرما ارسال می‌شود."
+                    >
+                      <textarea
+                        id={`${id}-preprint`}
+                        rows={2}
+                        value={draft.prePrintNote}
+                        onChange={(event) => set('prePrintNote', event.target.value)}
+                        className={TEXTAREA}
+                      />
+                    </Field>
+                  </>
+                )}
+              </fieldset>
+              {/* Copying sends nothing and changes nothing, so it stays available read-only. */}
+              <CopyScriptButton onCopy={handleCopyScript} disabled={!hasScriptText} />
+            </AccordionSection>
+
+            <AccordionSection
+              icon={StickyNote}
+              title="یادداشت"
+              isOpen={openSections.has('notes')}
+              onToggle={() => toggleSection('notes')}
+              bodyClassName="space-y-4 p-3.5"
+              summary={<StatusPill tone="slate">{hasNotesText ? 'ثبت‌شده' : 'خالی'}</StatusPill>}
+            >
+              <fieldset disabled={isReadOnly} className="m-0 min-w-0 space-y-4 border-0 p-0">
+                {showRevisionNotes && !isActiveRevision && (
+                  <div className="rounded-xl border border-edge bg-subtle/70 p-3">
+                    <Field label="یادداشت اصلاحات" htmlFor={`${id}-revision`}>
+                      <textarea
+                        id={`${id}-revision`}
+                        rows={3}
+                        value={draft.revisionNotes}
+                        onChange={(event) => set('revisionNotes', event.target.value)}
+                        className={TEXTAREA}
+                      />
+                    </Field>
+                  </div>
+                )}
+
+                <Field label="یادداشت" htmlFor={`${id}-note`}>
+                  <textarea
+                    id={`${id}-note`}
                     rows={3}
-                    value={draft.caption}
-                    onChange={(event) => set('caption', event.target.value)}
+                    value={draft.note}
+                    onChange={(event) => set('note', event.target.value)}
                     className={TEXTAREA}
                   />
                 </Field>
+              </fieldset>
+            </AccordionSection>
 
-                <Field
-                  label="نیاز به آماده‌سازی کارگاه پیش از آفیش"
-                  htmlFor={`${id}-preprint`}
-                  hint="مثلاً قطعه‌ای که باید از قبل پرینت شود. در چک‌لیست روز آفیش برای کارفرما ارسال می‌شود."
-                >
-                  <textarea
-                    id={`${id}-preprint`}
-                    rows={2}
-                    value={draft.prePrintNote}
-                    onChange={(event) => set('prePrintNote', event.target.value)}
-                    className={TEXTAREA}
-                  />
-                </Field>
-              </>
+            {item && (
+              <AccordionSection
+                icon={History}
+                title="تاریخچه تغییرات"
+                isOpen={openSections.has('history')}
+                onToggle={() => toggleSection('history')}
+                bodyClassName="p-0"
+                summary={
+                  <StatusPill tone="slate">
+                    {toPersianDigits(`${item.activityLog.length} تغییر`)}
+                  </StatusPill>
+                }
+              >
+                <ContentHistory item={item} />
+              </AccordionSection>
             )}
-
-            <Field label="یادداشت" htmlFor={`${id}-note`}>
-              <textarea
-                id={`${id}-note`}
-                rows={2}
-                value={draft.note}
-                onChange={(event) => set('note', event.target.value)}
-                className={TEXTAREA}
-              />
-            </Field>
-          </fieldset>
-
-          {/* Copying sends nothing and changes nothing, so it stays available read-only. */}
-          {isReadOnly && <CopyScriptButton onCopy={handleCopyScript} disabled={!draft.script.trim()} />}
-
-          {item && <ContentHistory item={item} />}
+          </div>
 
           {/* A stage-1 idea is deleted with `حذف` above (its creator's); later cards go to the trash from here. */}
           {item && !isReadOnly && item.stage !== 'idea' && (
@@ -814,19 +1014,6 @@ function ContentForm({
       </form>
       {gateDialog}
     </SlideOver>
-  )
-}
-
-/** The plan of a card in flight; locked (read-only) for everyone but the project manager. */
-function PlanSection({ title, isLocked, children }: { title: string; isLocked: boolean; children: ReactNode }) {
-  return (
-    <fieldset disabled={isLocked} className="m-0 min-w-0 space-y-4 rounded-xl border border-edge p-3">
-      <legend className="flex items-center gap-1.5 px-1 text-sm font-semibold text-ink">
-        <Workflow aria-hidden className="size-4 text-ink-muted" />
-        {title}
-      </legend>
-      {children}
-    </fieldset>
   )
 }
 
@@ -889,34 +1076,25 @@ function UrlField({
 function ContentHistory({ item }: { item: ContentItem }) {
   const entries = [...item.activityLog].reverse()
   return (
-    <section aria-labelledby={`history-${item.id}`} className="rounded-xl border border-edge">
-      <h3
-        id={`history-${item.id}`}
-        className="flex items-center gap-2 border-b border-edge-subtle px-3 py-2.5 text-sm font-semibold text-ink"
-      >
-        <History aria-hidden className="size-4 text-ink-muted" />
-        تاریخچه تغییرات
-      </h3>
-      <ol className="max-h-64 divide-y divide-edge-subtle overflow-y-auto">
-        {entries.map((log) => {
-          const detail =
-            log.action === 'stage_changed'
-              ? log.detail && (isReelsStage(log.detail) || isTextStage(log.detail))
-                ? getStageLabel(item.track, log.detail)
-                : null
-              : (log.detail ?? null)
-          return (
-            <li key={log.id} className="px-3 py-2">
-              <p className="text-sm leading-6 text-ink-secondary">
-                <ActivitySentence log={log} detail={detail} />
-              </p>
-              <time dateTime={log.timestamp} className="text-xs text-ink-muted">
-                {formatJalaliDateTime(log.timestamp)}
-              </time>
-            </li>
-          )
-        })}
-      </ol>
-    </section>
+    <ol className="max-h-64 divide-y divide-edge-subtle overflow-y-auto">
+      {entries.map((log) => {
+        const detail =
+          log.action === 'stage_changed'
+            ? log.detail && (isReelsStage(log.detail) || isTextStage(log.detail))
+              ? getStageLabel(item.track, log.detail)
+              : null
+            : (log.detail ?? null)
+        return (
+          <li key={log.id} className="px-3.5 py-2.5">
+            <p className="text-sm leading-6 text-ink-secondary">
+              <ActivitySentence log={log} detail={detail} />
+            </p>
+            <time dateTime={log.timestamp} className="text-xs text-ink-muted">
+              {formatJalaliDateTime(log.timestamp)}
+            </time>
+          </li>
+        )
+      })}
+    </ol>
   )
 }

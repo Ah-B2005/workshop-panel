@@ -1,10 +1,12 @@
 import { CheckCheck, PackageCheck } from 'lucide-react'
+import { useState } from 'react'
 import { usePermissions } from '../../hooks/usePermissions'
 import type { Lead } from '../../types'
 import { getBatchSettleEligibleOrders, type LedgerOrderLine } from '../../utils/financeSelectors'
 import { formatToman, toPersianDigits } from '../../utils/format'
 import { formatJalali } from '../../utils/jalali'
-import { buttonClass, EmptyState } from '../ui'
+import { StatusPill } from '../StatusPill'
+import { AccordionSection, buttonClass, EmptyState } from '../ui'
 import { PaymentPill, PrintCategoryPill, SettlementLabel, SettlementPill, SourcePill } from './SalesPills'
 import { useSettlement } from './useSettlement'
 
@@ -19,6 +21,7 @@ export function LedgerOrdersTable({
 }) {
   const { canSettle } = usePermissions()
   const { setOrderSettled, settleReadyOrders } = useSettlement()
+  const [isOpen, setIsOpen] = useState(true)
 
   if (lines.length === 0) {
     return (
@@ -38,26 +41,45 @@ export function LedgerOrdersTable({
     : lines.filter((line) => line.isSettled).reduce((sum, line) => sum + line.commission, 0)
 
   return (
-    <div>
-      {canSettle && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-edge-subtle bg-subtle/40 px-4 py-3 sm:px-5">
-          <p className="text-xs text-ink-secondary tabular-nums">
-            {eligibleOrders.length > 0
-              ? toPersianDigits(`${eligibleOrders.length} سفارش با تسویه کامل مشتری آماده ثبت واریز پورسانت است.`)
-              : 'سفارش آماده‌ای (با تسویه کامل مشتری و واریز نشده به تیم) باقی نمانده است.'}
-          </p>
-          <button
-            type="button"
-            disabled={eligibleOrders.length === 0}
-            onClick={() => void settleReadyOrders(lines)}
-            className={buttonClass(eligibleOrders.length > 0 ? 'tonal' : 'secondary', 'sm')}
-          >
-            <CheckCheck aria-hidden className="size-3.5" />
-            {toPersianDigits(`تسویه همه پورسانت‌های آماده ماه (${eligibleOrders.length})`)}
-          </button>
-        </div>
-      )}
-      <div className="thin-scrollbar overflow-x-auto">
+    <div className="px-4 pb-4 sm:px-5">
+      <AccordionSection
+        icon={PackageCheck}
+        title="سفارش‌های قطعی ماه"
+        isOpen={isOpen}
+        onToggle={() => setIsOpen((current) => !current)}
+        headerClassName="px-3.5"
+        bodyClassName="p-0"
+        summary={
+          <>
+            {canSettle && eligibleOrders.length > 0 && (
+              <StatusPill tone="amber">{toPersianDigits(`${eligibleOrders.length} آماده تسویه`)}</StatusPill>
+            )}
+            <span className="hidden text-xs font-semibold text-tone-emerald-text tabular-nums sm:inline">
+              {formatToman(commissionTotal)}
+            </span>
+            <StatusPill tone="slate">{toPersianDigits(`${lines.length} سفارش`)}</StatusPill>
+          </>
+        }
+      >
+        {canSettle && (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-subtle/40 px-4 py-3 sm:px-5">
+            <p className="text-xs text-ink-secondary tabular-nums">
+              {eligibleOrders.length > 0
+                ? toPersianDigits(`${eligibleOrders.length} سفارش با تسویه کامل مشتری آماده ثبت واریز پورسانت است.`)
+                : 'سفارش آماده‌ای (با تسویه کامل مشتری و واریز نشده به تیم) باقی نمانده است.'}
+            </p>
+            <button
+              type="button"
+              disabled={eligibleOrders.length === 0}
+              onClick={() => void settleReadyOrders(lines)}
+              className={`${buttonClass(eligibleOrders.length > 0 ? 'tonal' : 'secondary', 'sm')} min-h-11 sm:min-h-8`}
+            >
+              <CheckCheck aria-hidden className="size-3.5" />
+              {toPersianDigits(`تسویه همه پورسانت‌های آماده ماه (${eligibleOrders.length})`)}
+            </button>
+          </div>
+        )}
+        <div className="thin-scrollbar overflow-x-auto">
         <table className="w-full min-w-[34rem] table-fixed text-sm">
           <thead className="sticky top-0 border-y border-edge bg-subtle/90 text-[11px] font-medium text-ink-muted backdrop-blur-sm">
             <tr>
@@ -122,7 +144,7 @@ export function LedgerOrdersTable({
                       type="button"
                       aria-pressed={line.isSettled}
                       onClick={() => void setOrderSettled(line.lead, !line.isSettled)}
-                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] sm:min-h-8 ${
+                      className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] sm:min-h-8 ${
                         line.isSettled
                           ? 'border-tone-emerald-border bg-tone-emerald-bg text-tone-emerald-text hover:opacity-85'
                           : 'border-tone-amber-border bg-tone-amber-bg text-tone-amber-text hover:opacity-85'
@@ -165,6 +187,7 @@ export function LedgerOrdersTable({
           </tfoot>
         </table>
       </div>
+      </AccordionSection>
     </div>
   )
 }

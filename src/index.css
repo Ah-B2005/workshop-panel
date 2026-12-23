@@ -1163,6 +1163,78 @@
     height: 0;
   }
 
+  .accordion-grid {
+    display: grid;
+    grid-template-rows: 0fr;
+  }
+  .accordion-grid[data-open='true'] {
+    grid-template-rows: 1fr;
+  }
+  .accordion-inner {
+    min-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  .accordion-grid[data-open='true'] > .accordion-inner {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  @keyframes stage-col-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes panel-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .accordion-grid {
+      transition-property: grid-template-rows;
+      transition-duration: 210ms;
+      transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .accordion-grid[data-open='true'] {
+      transition-duration: 260ms;
+      transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .accordion-inner {
+      transition-property: opacity, transform;
+      transition-duration: 130ms, 180ms;
+      transition-timing-function: ease-in, cubic-bezier(0.4, 0, 0.2, 1);
+      transition-delay: 0ms, 0ms;
+    }
+    .accordion-grid[data-open='true'] > .accordion-inner {
+      transition-duration: 220ms, 240ms;
+      transition-timing-function: ease-out, cubic-bezier(0.22, 1, 0.36, 1);
+      transition-delay: 35ms, 0ms;
+    }
+    .stage-col-enter {
+      animation-name: stage-col-enter;
+      animation-duration: 220ms;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      animation-fill-mode: both;
+    }
+    .panel-enter {
+      animation-name: panel-enter;
+      animation-duration: 180ms;
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      animation-fill-mode: both;
+    }
+  }
+
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;

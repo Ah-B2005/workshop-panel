@@ -19,7 +19,7 @@ import { MemberPicker } from '../MemberPicker'
 import { StatusPill } from '../StatusPill'
 import { TaskCheckbox } from '../TaskCheckbox'
 import { TaskDescription } from '../TaskDescription'
-import { buttonClass, CARD, INPUT, TEXTAREA } from '../ui'
+import { AccordionSection, buttonClass, CARD, INPUT, TEXTAREA } from '../ui'
 import { ItemActions, MemberEmblem } from '../website/WebsiteParts'
 import type { ChangeSession } from './useMeetingSession'
 
@@ -33,6 +33,7 @@ interface MeetingMinutesSectionProps {
   notesDraft: string
   isNotesDirty: boolean
   isSavingNotes: boolean
+  defaultOpen?: boolean
   onNotesDraftChange: (value: string) => void
   onSaveNotes: () => void
 }
@@ -47,6 +48,7 @@ export function MeetingMinutesSection({
   notesDraft,
   isNotesDirty,
   isSavingNotes,
+  defaultOpen = true,
   onNotesDraftChange,
   onSaveNotes,
 }: MeetingMinutesSectionProps) {
@@ -57,9 +59,11 @@ export function MeetingMinutesSection({
   const today = useToday()
   const notesId = useId()
   const [editing, setEditing] = useState<WeeklyTask | null>(null)
+  const [manualOpen, setManualOpen] = useState<boolean | null>(null)
 
   const visibleTasks = tasks.filter((task) => canAccessSite || task.area !== 'website')
   const canManage = isCurrent && canEditMeetingMinutes
+  const isOpen = isNotesDirty || (manualOpen ?? defaultOpen)
 
   const toggleTaskWithUndo = async (task: WeeklyTask) => {
     const live = data.tasks.find((candidate) => candidate.id === task.id) ?? task
@@ -90,15 +94,31 @@ export function MeetingMinutesSection({
   }
 
   return (
-    <section aria-label="صورت‌جلسه و مصوبات جلسه" className="space-y-4">
-      <div className="flex items-center gap-2.5">
+    <AccordionSection
+      ariaLabel="صورت‌جلسه و مصوبات جلسه"
+      isOpen={isOpen}
+      onToggle={() => {
+        if (!isNotesDirty) setManualOpen(!isOpen)
+      }}
+      className="shadow-card"
+      headerClassName="px-4"
+      bodyClassName="p-4"
+      leading={
         <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-tone-cobalt-border bg-tone-cobalt-bg text-xs font-semibold text-tone-cobalt-text tabular-nums">
           ۶
         </span>
-        <h3 className="text-sm font-semibold text-ink">صورت‌جلسه و مصوبات جلسه</h3>
-        <span className="text-xs text-ink-muted tabular-nums">(۲۵ دقیقه)</span>
-      </div>
-
+      }
+      title="صورت‌جلسه و مصوبات جلسه"
+      summary={
+        <>
+          {canManage && isNotesDirty && <StatusPill tone="amber">ذخیره‌نشده</StatusPill>}
+          <StatusPill tone="slate">{toPersianDigits(`${visibleTasks.length} مصوبه`)}</StatusPill>
+          <span className="hidden rounded-md border border-edge bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary tabular-nums sm:inline-block">
+            ۲۵ دقیقه
+          </span>
+        </>
+      }
+    >
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <div className={`${CARD} flex flex-col overflow-hidden`}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge px-4 py-3 sm:px-5">
@@ -132,7 +152,7 @@ export function MeetingMinutesSection({
                   type="button"
                   disabled={!isNotesDirty || isSavingNotes}
                   onClick={onSaveNotes}
-                  className={buttonClass('tonal', 'sm')}
+                  className={`${buttonClass('tonal', 'sm')} min-h-11 sm:min-h-8`}
                 >
                   ذخیره یادداشت جلسه
                 </button>
@@ -176,7 +196,7 @@ export function MeetingMinutesSection({
                       isLocked={!canToggle}
                       ownerId={task.assigneeId}
                       onToggle={() => void toggleTaskWithUndo(task)}
-                      className="-ms-1.5 size-9"
+                      className="-ms-1.5 size-11 sm:size-9"
                     />
                     <div className="min-w-0 flex-1 pt-1.5">
                       <p
@@ -213,7 +233,7 @@ export function MeetingMinutesSection({
       {editing && canManage && (
         <GeneralTaskModal state={{ task: editing }} hideAreaPicker onClose={() => setEditing(null)} />
       )}
-    </section>
+    </AccordionSection>
   )
 }
 
@@ -308,7 +328,7 @@ function NewMeetingTaskForm({ date, change }: { date: ISODate; change: ChangeSes
         ) : (
           <p className="text-xs text-ink-muted">فوری در داشبورد مسئول و تقویم ددلاین‌ها دیده می‌شود.</p>
         )}
-        <button type="submit" disabled={isSaving} className={buttonClass('primary', 'sm')}>
+        <button type="submit" disabled={isSaving} className={`${buttonClass('primary', 'sm')} min-h-11 sm:min-h-8`}>
           <Plus aria-hidden className="size-3.5" />
           ثبت مصوبه
         </button>

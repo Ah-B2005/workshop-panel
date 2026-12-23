@@ -10,7 +10,7 @@ import { isExpense, toToman } from '../../utils/finance'
 import { formatToman, toPersianDigits } from '../../utils/format'
 import { formatJalali } from '../../utils/jalali'
 import { StatusPill, type PillTone } from '../StatusPill'
-import { buttonClass, CARD, EmptyState } from '../ui'
+import { AccordionSection, buttonClass, CARD, EmptyState } from '../ui'
 import { ExpenseModal } from './ExpenseModal'
 import { ExpenseTrash } from './ExpenseTrash'
 import { useExpenseActions } from './useExpenseActions'
@@ -35,12 +35,19 @@ type ModalState = { entry: ExpenseEntry | null } | null
  * only by whoever recorded it (the project manager may change any); the trash shows only the ones the member may
  * restore or remove for good.
  */
+function isMobileViewport(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(max-width: 767px)').matches
+    : false
+}
+
 export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[] }) {
   const { data } = useApp()
   const { canMutateExpense } = usePermissions()
   const { moveToTrash } = useExpenseActions()
   const [modal, setModal] = useState<ModalState>(null)
   const [isTrashOpen, setIsTrashOpen] = useState(false)
+  const [isOpen, setIsOpen] = useState(() => (isMobileViewport() ? expenses.length > 0 : true))
 
   const deleted = data.ledger
     .filter((entry): entry is ExpenseEntry => isExpense(entry) && !isActive(entry) && canMutateExpense(entry))
@@ -60,23 +67,55 @@ export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[
           <button
             type="button"
             aria-pressed={isTrashOpen}
-            onClick={() => setIsTrashOpen((current) => !current)}
-            className={buttonClass(isTrashOpen ? 'primary' : 'secondary', 'sm')}
+            onClick={() => {
+              setIsTrashOpen((current) => !current)
+              setIsOpen(true)
+            }}
+            className={
+              isTrashOpen
+                ? 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-edge-strong bg-elevated px-3 text-xs font-semibold whitespace-nowrap text-ink shadow-card transition-[background-color,border-color,color] duration-150 sm:min-h-8'
+                : `${buttonClass('secondary', 'sm')} min-h-11 sm:min-h-8`
+            }
           >
             <Trash2 aria-hidden className="size-3.5" />
             {toPersianDigits(`${GLOSSARY.trash} (${deleted.length})`)}
           </button>
-          <button type="button" onClick={() => setModal({ entry: null })} className={buttonClass('primary', 'sm')}>
+          <button
+            type="button"
+            onClick={() => setModal({ entry: null })}
+            className={`${buttonClass('primary', 'sm')} min-h-11 sm:min-h-8`}
+          >
             <Plus aria-hidden className="size-3.5" />
             ثبت هزینه جدید
           </button>
         </div>
       </header>
 
-      {isTrashOpen ? (
-        <ExpenseTrash entries={deleted} />
-      ) : expenses.length > 0 ? (
-        <table className="w-full table-fixed text-sm">
+      <div className="px-4 pb-4">
+        <AccordionSection
+          icon={ReceiptText}
+          title={isTrashOpen ? `${GLOSSARY.trash} هزینه‌ها` : `فهرست ${SIDE_EXPENSES_LABEL}`}
+          isOpen={isOpen}
+          onToggle={() => setIsOpen((current) => !current)}
+          headerClassName="px-3.5"
+          bodyClassName="p-0"
+          summary={
+            isTrashOpen ? (
+              <StatusPill tone="slate">{toPersianDigits(`${deleted.length} مورد`)}</StatusPill>
+            ) : (
+              <>
+                <span className="hidden text-xs font-semibold text-ink tabular-nums sm:inline">
+                  {formatToman(total)}
+                </span>
+                <StatusPill tone="slate">{toPersianDigits(`${expenses.length} مورد`)}</StatusPill>
+              </>
+            )
+          }
+        >
+          {isTrashOpen ? (
+            <ExpenseTrash entries={deleted} />
+          ) : expenses.length > 0 ? (
+            <table className="w-full table-fixed text-sm">
           <thead className="border-y border-edge-subtle bg-subtle/70 text-xs text-ink-muted">
             <tr>
               <th scope="col" className="w-auto px-3 py-2 text-start font-medium">
@@ -128,7 +167,7 @@ export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[
                       type="button"
                       onClick={() => setModal({ entry })}
                       aria-label={`ویرایش ${entry.title}`}
-                      className="flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-hover hover:text-ink"
+                      className="flex size-11 items-center justify-center rounded-lg text-ink-muted hover:bg-hover hover:text-ink sm:size-9"
                     >
                       <Pencil aria-hidden className="size-4" />
                     </button>
@@ -136,7 +175,7 @@ export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[
                       type="button"
                       onClick={() => moveToTrash(entry)}
                       aria-label={`انتقال ${entry.title} به سطل زباله`}
-                      className="flex size-9 items-center justify-center rounded-lg text-ink-muted hover:bg-tone-crimson-bg hover:text-tone-crimson-text"
+                      className="flex size-11 items-center justify-center rounded-lg text-ink-muted hover:bg-tone-crimson-bg hover:text-tone-crimson-text sm:size-9"
                     >
                       <Trash2 aria-hidden className="size-4" />
                     </button>
@@ -164,13 +203,19 @@ export function ExpensesSection({ expenses }: { expenses: readonly ExpenseEntry[
           icon={ReceiptText}
           title="در این دوره هزینه‌ای ثبت نشده است"
           action={
-            <button type="button" onClick={() => setModal({ entry: null })} className={buttonClass('secondary', 'sm')}>
+            <button
+              type="button"
+              onClick={() => setModal({ entry: null })}
+              className={`${buttonClass('secondary', 'sm')} min-h-11 sm:min-h-8`}
+            >
               <Plus aria-hidden className="size-3.5" />
               ثبت هزینه جدید
             </button>
           }
         />
       )}
+        </AccordionSection>
+      </div>
 
       {modal && <ExpenseModal entry={modal.entry} onClose={() => setModal(null)} />}
     </section>

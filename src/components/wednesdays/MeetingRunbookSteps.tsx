@@ -50,7 +50,7 @@ import { LostReasonModal } from '../sales/LostReasonModal'
 import { ApproveCompanyModal } from '../sales/SalesRelayModals'
 import { StatusPill } from '../StatusPill'
 import { TaskCheckbox } from '../TaskCheckbox'
-import { buttonClass, CARD, EmptyState } from '../ui'
+import { AccordionSection, buttonClass, EmptyState } from '../ui'
 import { UserAvatar } from '../UserAvatar'
 import { useCompanyTriage } from './useCompanyTriage'
 import type { ChangeSession } from './useMeetingSession'
@@ -61,6 +61,7 @@ function StepSectionCard({
   title,
   duration,
   aside,
+  defaultOpen = true,
   children,
 }: {
   stepNumber: number
@@ -68,27 +69,40 @@ function StepSectionCard({
   title: string
   duration?: string
   aside?: ReactNode
+  defaultOpen?: boolean
   children: ReactNode
 }) {
+  const [isOpen, setIsOpen] = useState(defaultOpen)
   return (
-    <section aria-label={title} className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge-subtle px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2">
+    <AccordionSection
+      ariaLabel={title}
+      isOpen={isOpen}
+      onToggle={() => setIsOpen((current) => !current)}
+      className="shadow-card"
+      headerClassName="px-4"
+      bodyClassName="p-0"
+      leading={
+        <>
           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-tone-cobalt-text ring-1 ring-accent-border ring-inset tabular-nums">
             {toPersianDigits(stepNumber)}
           </span>
           <Icon aria-hidden className="size-4 shrink-0 text-accent-text" />
-          <h3 className="text-sm font-semibold text-ink">{title}</h3>
+        </>
+      }
+      title={title}
+      summary={
+        <>
+          {aside}
           {duration && (
-            <span className="rounded-md border border-edge bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary tabular-nums">
+            <span className="hidden rounded-md border border-edge bg-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary tabular-nums sm:inline-block">
               {toPersianDigits(duration)}
             </span>
           )}
-        </div>
-        {aside}
-      </div>
+        </>
+      }
+    >
       {children}
-    </section>
+    </AccordionSection>
   )
 }
 
@@ -118,11 +132,13 @@ export function Step1ReviewSection({
   isArchivedSession,
   today,
   meetingDateISO,
+  defaultOpen = true,
 }: {
   reviews: readonly MemberStep1Review[]
   isArchivedSession: boolean
   today: ISODate
   meetingDateISO: ISODate
+  defaultOpen?: boolean
 }) {
   const { data, update } = useApp()
   const { canToggleMeetingTask, ensureCanToggleMeetingTask } = usePermissions()
@@ -155,13 +171,27 @@ export function Step1ReviewSection({
     }
   }
 
+  const totalOpenTasks = reviews.reduce((sum, review) => sum + review.openTasks.length, 0)
+
   return (
     <StepSectionCard
       stepNumber={1}
       icon={Users}
       title="گزارش ۵ دقیقه‌ای کارها"
       duration="۵ دقیقه"
-      aside={isArchivedSession && <StatusPill tone="slate">محدود به بازه این جلسه</StatusPill>}
+      defaultOpen={defaultOpen}
+      aside={
+        <>
+          <StatusPill tone={totalOpenTasks > 0 ? 'amber' : 'emerald'}>
+            {toPersianDigits(`${totalOpenTasks} باز`)}
+          </StatusPill>
+          {isArchivedSession && (
+            <span className="hidden sm:inline-flex">
+              <StatusPill tone="slate">محدود به بازه این جلسه</StatusPill>
+            </span>
+          )}
+        </>
+      }
     >
       <div className={`grid grid-cols-1 gap-4 p-4 ${reviews.length > 1 ? 'lg:grid-cols-3' : ''}`}>
         {reviews.map((review, index) => {
@@ -211,7 +241,7 @@ export function Step1ReviewSection({
                             isLocked={!canToggle}
                             ownerId={task.assigneeId}
                             onToggle={() => void toggleTask(task)}
-                            className="-my-1 size-7"
+                            className="-my-1 size-11 sm:size-7"
                           />
                           <span className="min-w-0 flex-1 pt-0.5 break-words text-ink-secondary line-through">
                             {task.title}
@@ -251,7 +281,7 @@ export function Step1ReviewSection({
                             isLocked={!canToggle}
                             ownerId={task.assigneeId}
                             onToggle={() => void toggleTask(task)}
-                            className="-my-1 size-7"
+                            className="-my-1 size-11 sm:size-7"
                           />
                           <span className="min-w-0 flex-1 pt-0.5 break-words text-ink">{task.title}</span>
                           <MeetingDatePill
@@ -281,12 +311,23 @@ export function Step1ReviewSection({
 export function Step2ScenariosSection({
   scenarios,
   onOpenContent,
+  defaultOpen = true,
 }: {
   scenarios: Step2Scenarios
   onOpenContent: (id: string) => void
+  defaultOpen?: boolean
 }) {
   return (
-    <StepSectionCard stepNumber={2} icon={Clapperboard} title="سناریوها و برنامه آفیش" duration="۲۵ دقیقه">
+    <StepSectionCard
+      stepNumber={2}
+      icon={Clapperboard}
+      title="سناریوها و برنامه آفیش"
+      duration="۲۵ دقیقه"
+      defaultOpen={defaultOpen}
+      aside={
+        <StatusPill tone="slate">{toPersianDigits(`${scenarios.readyScriptsCount} آماده`)}</StatusPill>
+      }
+    >
       <div className="space-y-4 p-4">
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div className="studio-keycap rounded-lg border border-edge bg-subtle/70 px-3 py-2.5">
@@ -376,6 +417,7 @@ export function Step3SalesSection({
   today,
   meetingDateISO,
   onOpenLead,
+  defaultOpen = true,
 }: {
   report: Step3SalesReport
   meeting: WednesdayMeeting | null
@@ -384,6 +426,7 @@ export function Step3SalesSection({
   today: ISODate
   meetingDateISO: ISODate
   onOpenLead: (id: string) => void
+  defaultOpen?: boolean
 }) {
   const { canTriage } = usePermissions()
   const decide = useCompanyTriage(change)
@@ -398,10 +441,11 @@ export function Step3SalesSection({
       icon={Building2}
       title="گزارش شرکت‌ها و فروش"
       duration="۲۵ دقیقه"
+      defaultOpen={defaultOpen}
       aside={
         isCurrent && (
           <StatusPill tone={report.inbox.length > 0 ? 'amber' : 'slate'}>
-            {toPersianDigits(`${report.inbox.length} شرکت در انتظار تصمیم`)}
+            {toPersianDigits(`${report.inbox.length} در انتظار`)}
           </StatusPill>
         )
       }
@@ -447,7 +491,7 @@ export function Step3SalesSection({
                         <button
                           type="button"
                           onClick={() => setRejecting(lead)}
-                          className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-edge px-3 text-xs font-medium whitespace-nowrap text-tone-crimson-text transition-[background-color,border-color,color] duration-150 hover:border-tone-crimson-border hover:bg-tone-crimson-bg/60 sm:min-h-8"
+                          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-edge px-3 text-xs font-medium whitespace-nowrap text-tone-crimson-text transition-[background-color,border-color,color] duration-150 hover:border-tone-crimson-border hover:bg-tone-crimson-bg/60 sm:min-h-8"
                         >
                           <X aria-hidden className="size-3.5" />
                           رد کردن
@@ -627,13 +671,24 @@ export function Step4SocialSection({
   social,
   growthCard,
   onOpenContent,
+  defaultOpen = true,
 }: {
   social: Step4Social
   growthCard: ReactNode
   onOpenContent: (id: string) => void
+  defaultOpen?: boolean
 }) {
   return (
-    <StepSectionCard stepNumber={4} icon={BarChart3} title="آمار سوشال و تحلیل پست‌ها" duration="۲۵ دقیقه">
+    <StepSectionCard
+      stepNumber={4}
+      icon={BarChart3}
+      title="آمار سوشال و تحلیل پست‌ها"
+      duration="۲۵ دقیقه"
+      defaultOpen={defaultOpen}
+      aside={
+        <StatusPill tone="slate">{toPersianDigits(`${social.publishedPosts.length} پست`)}</StatusPill>
+      }
+    >
       <div className="space-y-4 p-4">
         <div>
           <h4 className="mb-2 text-xs font-semibold text-ink-secondary">
@@ -717,12 +772,14 @@ export function Step5SiteSection({
   meetingDateISO,
   isArchived,
   onOpenSite,
+  defaultOpen = true,
 }: {
   siteCheck: Step5SiteCheck
   today: ISODate
   meetingDateISO: ISODate
   isArchived: boolean
   onOpenSite: (id: string) => void
+  defaultOpen?: boolean
 }) {
   return (
     <StepSectionCard
@@ -730,6 +787,7 @@ export function Step5SiteSection({
       icon={LifeBuoy}
       title={`مرور سریع ${SITE_SUPPORT_TITLE}`}
       duration="۱۵ دقیقه"
+      defaultOpen={defaultOpen}
       aside={
         <StatusPill tone={siteCheck.overdueTickets.length > 0 ? 'rose' : 'slate'}>
           {toPersianDigits(`${siteCheck.openTickets.length} باز · ${siteCheck.overdueTickets.length} معوق`)}

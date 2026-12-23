@@ -40,7 +40,7 @@ import { DeadlinePill } from './DeadlinePill'
 import { JalaliDatePicker } from './JalaliDatePicker'
 import { MemberPicker } from './MemberPicker'
 import { StatusPill } from './StatusPill'
-import { buttonClass, CARD, EmptyState } from './ui'
+import { AccordionSection, buttonClass, CARD, EmptyState } from './ui'
 import { UserAvatar } from './UserAvatar'
 
 /** A title the app wrote from the date; one the team typed is never replaced. */
@@ -489,6 +489,8 @@ function DayChecklist({
   const toast = useToast()
   const items = day[field]
   const done = items.filter((item) => item.isDone).length
+  const isAllDone = items.length > 0 && done === items.length
+  const [isOpen, setIsOpen] = useState(() => items.length > 0 && !isAllDone)
 
   const handleChange = async (next: ChecklistItem[], note: string) => {
     try {
@@ -499,17 +501,21 @@ function DayChecklist({
   }
 
   return (
-    <section className={`${CARD} px-4 py-3`}>
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-        <Icon aria-hidden className="size-4 text-ink-muted" />
-        {title}
-        <span className="ms-auto text-xs font-normal text-ink-muted tabular-nums">
+    <AccordionSection
+      icon={Icon}
+      title={title}
+      isOpen={isOpen}
+      onToggle={() => setIsOpen((current) => !current)}
+      className="shadow-card"
+      headerClassName="px-4"
+      bodyClassName="px-4 py-3"
+      summary={
+        <StatusPill tone={isAllDone ? 'emerald' : 'slate'}>
           {toPersianDigits(`${done} از ${items.length}`)}
-        </span>
-      </h2>
-      <div className="mt-2">
-        <ChecklistEditor label={title} items={items} onChange={handleChange} emptyText={emptyText} />
-      </div>
-    </section>
+        </StatusPill>
+      }
+    >
+      <ChecklistEditor label={title} items={items} onChange={handleChange} emptyText={emptyText} />
+    </AccordionSection>
   )
 }

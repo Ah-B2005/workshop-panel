@@ -4,7 +4,7 @@ import { CONTENT_ARCHIVE_LABEL, CONTENT_TRACK_LABELS, GLOSSARY, RESERVE_BANK_LAB
 import { TEAM } from '../../constants/team'
 import { useApp } from '../../context/useApp'
 import { useToday } from '../../hooks/useToday'
-import type { ContentItem, ContentTrack, UserId } from '../../types'
+import type { ContentItem, ContentStage, ContentTrack, UserId } from '../../types'
 import { isArchivedContent, isParkedReserve, type QuickAction } from '../../utils/contentWorkflow'
 import { isActive } from '../../utils/entities'
 import { normalizeSearchText, toPersianDigits } from '../../utils/format'
@@ -31,10 +31,22 @@ interface ProductionTabProps {
   onCreate: () => void
   /** Sits in the toolbar beside the trash, e.g. `دانلود جدول انتشار`. */
   toolbarExtra?: ReactNode
+  /** Deep-linked card stage to auto-expand on mobile & desktop when visiting the board. */
+  expandedStage?: ContentStage | null
+  /** Monotonic visit id for the deep link so consecutive links on the same track re-expand cleanly. */
+  expandedVisit?: number
 }
 
 /** بورد تولید: toolbar, board or list, `ذخیره‌ها`, `آرشیو` and the trash. */
-export function ProductionTab({ track, onTrackChange, onOpen, onCreate, toolbarExtra }: ProductionTabProps) {
+export function ProductionTab({
+  track,
+  onTrackChange,
+  onOpen,
+  onCreate,
+  toolbarExtra,
+  expandedStage = null,
+  expandedVisit = 0,
+}: ProductionTabProps) {
   const { data } = useApp()
   const { move, release, removeIdea, gateDialog } = useStageMove()
   const today = useToday()
@@ -50,12 +62,16 @@ export function ProductionTab({ track, onTrackChange, onOpen, onCreate, toolbarE
   // Approved without a publish date: off the active `آماده انتشار` column, into `ذخیره‌ها`.
   const reserves = data.content.filter((item) => isActive(item) && isParkedReserve(item))
   const normalizedQuery = normalizeSearchText(query)
-  const items = data.content.filter(
+  const trackItems = data.content.filter(
     (item) =>
       isActive(item) &&
       !isArchivedContent(item, today) &&
       !isParkedReserve(item) &&
-      item.track === track &&
+      item.track === track,
+  )
+  const hasActiveFilters = assignee !== 'all' || normalizedQuery.length > 0
+  const items = trackItems.filter(
+    (item) =>
       (assignee === 'all' || item.assigneeId === assignee) &&
       (!normalizedQuery || searchableText(item).includes(normalizedQuery)),
   )
@@ -164,23 +180,29 @@ export function ProductionTab({ track, onTrackChange, onOpen, onCreate, toolbarE
         </div>
       </div>
 
-      {isTrashOpen ? (
-        <TrashList items={deleted} />
-      ) : view === 'archive' ? (
-        <ContentArchive items={archived} onOpen={onOpen} />
-      ) : view === 'reserve' ? (
-        <ReserveBank items={reserves} onOpen={onOpen} onRelease={release} />
-      ) : view === 'board' ? (
-        <BoardColumns
-          track={track}
-          items={items}
-          today={today}
-          onOpen={onOpen}
-          onQuickAction={handleQuickAction}
-        />
-      ) : (
-        <ContentTable key={track} track={track} items={items} today={today} onOpen={onOpen} />
-      )}
+      <div key={isTrashOpen ? 'trash' : view} className="panel-enter">
+        {isTrashOpen ? (
+          <TrashList items={deleted} />
+        ) : view === 'archive' ? (
+          <ContentArchive items={archived} onOpen={onOpen} />
+        ) : view === 'reserve' ? (
+          <ReserveBank items={reserves} onOpen={onOpen} onRelease={release} />
+        ) : view === 'board' ? (
+          <BoardColumns
+            key={`${track}-${expandedStage ? expandedVisit : 0}`}
+            track={track}
+            items={items}
+            totalTrackCount={trackItems.length}
+            hasActiveFilters={hasActiveFilters}
+            today={today}
+            expandedStage={expandedStage}
+            onOpen={onOpen}
+            onQuickAction={handleQuickAction}
+          />
+        ) : (
+          <ContentTable key={track} track={track} items={items} today={today} onOpen={onOpen} />
+        )}
+      </div>
       {gateDialog}
     </div>
   )

@@ -1,5 +1,5 @@
-import type { LucideIcon } from 'lucide-react'
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { ChevronDown, type LucideIcon } from 'lucide-react'
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { toPersianDigits } from '../utils/format'
 
 /** Shared building blocks and class names, so every screen uses the same visual language. */
@@ -268,6 +268,98 @@ export function TabList<T extends string>({
         )
       })}
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Vertical Accordion (strictly vertical panels; session-only React state)
+// ---------------------------------------------------------------------------
+
+export interface AccordionSectionProps {
+  title: ReactNode
+  icon?: LucideIcon
+  leading?: ReactNode
+  summary?: ReactNode
+  isOpen: boolean
+  onToggle: () => void
+  topBar?: ReactNode
+  /** Optional bar always visible between header and collapsible body (e.g., live progress meter). */
+  subHeader?: ReactNode
+  headerMinHeightClass?: string
+  headerClassName?: string
+  bodyClassName?: string
+  className?: string
+  ariaLabel?: string
+  children: ReactNode
+}
+
+/**
+ * Reusable vertical collapsible panel with pure CSS `grid-template-rows` transition (~220ms,
+ * reduced-motion safe), native `inert` focus blocking when collapsed, and safe RTL truncation.
+ */
+export function AccordionSection({
+  title,
+  icon: Icon,
+  leading,
+  summary,
+  isOpen,
+  onToggle,
+  topBar,
+  subHeader,
+  headerMinHeightClass = 'min-h-11',
+  headerClassName = '',
+  bodyClassName = 'px-4 py-3',
+  className = '',
+  ariaLabel,
+  children,
+}: AccordionSectionProps) {
+  const uid = useId()
+  const triggerId = `${uid}-trigger`
+  const panelId = `${uid}-panel`
+
+  return (
+    <section
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabel ? undefined : triggerId}
+      className={`overflow-hidden rounded-xl border border-edge bg-surface ${className}`}
+    >
+      {topBar}
+      <button
+        id={triggerId}
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        data-open={isOpen ? 'true' : 'false'}
+        onClick={onToggle}
+        className={`flex w-full min-w-0 items-center gap-2 border-b px-3 py-2 text-start transition-[background-color,border-color,color,transform] duration-150 hover:bg-hover/60 active:scale-[0.996] ${headerMinHeightClass} ${
+          isOpen ? 'border-edge-subtle bg-subtle/35' : 'border-transparent'
+        } ${headerClassName}`}
+      >
+        {leading}
+        {Icon && <Icon aria-hidden className="size-4 shrink-0 text-ink-muted" />}
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{title}</span>
+        {summary && <span className="flex shrink-0 items-center gap-1.5">{summary}</span>}
+        <ChevronDown
+          aria-hidden
+          className={`size-4 shrink-0 text-ink-muted transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+      {subHeader}
+      <div
+        id={panelId}
+        role="region"
+        aria-labelledby={triggerId}
+        data-open={isOpen ? 'true' : 'false'}
+        inert={!isOpen}
+        className="accordion-grid"
+      >
+        <div className="accordion-inner">
+          <div className={bodyClassName}>{children}</div>
+        </div>
+      </div>
+    </section>
   )
 }
 

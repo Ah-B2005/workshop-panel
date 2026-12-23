@@ -9,7 +9,7 @@ import { createId } from '../../utils/id'
 import { FIXED_AGENDA_STEPS } from '../../utils/wednesdayMeeting'
 import { StatusPill } from '../StatusPill'
 import { TaskCheckbox } from '../TaskCheckbox'
-import { buttonClass, CARD, INPUT } from '../ui'
+import { AccordionSection, buttonClass, INPUT } from '../ui'
 
 interface MeetingChecklistCardProps {
   meeting: WednesdayMeeting | null
@@ -22,6 +22,7 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
   const { ensureCanEditMeetingMinutes } = usePermissions()
   const toast = useToast()
   const [newTopic, setNewTopic] = useState('')
+  const [isOpen, setIsOpen] = useState(isCurrent)
   const checks = meeting?.agendaChecks ?? {}
   const customItems = meeting?.customAgendaItems ?? []
   const totalCount = FIXED_AGENDA_STEPS.length + customItems.length
@@ -84,26 +85,42 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
   }
 
   // Highlight the first unchecked step so the host sees the active agenda block immediately on screen-share.
-  const activeStepId = FIXED_AGENDA_STEPS.find((step) => !checks[step.id])?.id ?? null
+  const activeStep = FIXED_AGENDA_STEPS.find((step) => !checks[step.id]) ?? null
+  const activeStepId = activeStep?.id ?? null
 
   return (
-    <section aria-label="چک‌لیست اجرای جلسه دو ساعته" className={`${CARD} overflow-hidden`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge px-4 py-3 sm:px-5">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <ListChecks aria-hidden className="size-4 text-accent-text" />
-          چک‌لیست اجرای جلسه (۲ ساعت)
-        </h3>
-        <StatusPill tone={doneCount === totalCount && totalCount > 0 ? 'emerald' : 'indigo'}>
-          {toPersianDigits(`${doneCount} از ${totalCount}`)}
-        </StatusPill>
-      </div>
-      <div className="meter-track-layered mx-4 my-2.5 h-2.5 overflow-hidden rounded-full sm:mx-5">
-        <div
-          className="relative h-full overflow-hidden rounded-full bg-accent transition-[width] duration-300 meter-fill-reveal meter-shimmer-sweep"
-          style={{ width: `${progressPct}%` }}
-        />
-      </div>
-
+    <AccordionSection
+      icon={ListChecks}
+      title="چک‌لیست اجرای جلسه (۲ ساعت)"
+      ariaLabel="چک‌لیست اجرای جلسه دو ساعته"
+      isOpen={isOpen}
+      onToggle={() => setIsOpen((current) => !current)}
+      className="shadow-card"
+      headerClassName="px-4 sm:px-5"
+      bodyClassName="p-0"
+      summary={
+        <>
+          {!isOpen && activeStep && (
+            <span className="hidden max-w-44 truncate text-[11px] font-medium text-ink-muted sm:inline">
+              {toPersianDigits(`${activeStep.number}. ${activeStep.title}`)}
+            </span>
+          )}
+          <StatusPill tone={doneCount === totalCount && totalCount > 0 ? 'emerald' : 'indigo'}>
+            {toPersianDigits(`${doneCount} از ${totalCount}`)}
+          </StatusPill>
+        </>
+      }
+      subHeader={
+        <div className="border-b border-edge-subtle px-4 py-2 sm:px-5">
+          <div className="meter-track-layered h-2.5 overflow-hidden rounded-full">
+            <div
+              className="relative h-full overflow-hidden rounded-full bg-accent transition-[width] duration-300 meter-fill-reveal meter-shimmer-sweep"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+      }
+    >
       <div className="grid grid-cols-1 gap-2 p-3.5 sm:grid-cols-2 lg:grid-cols-3 sm:p-4">
         {FIXED_AGENDA_STEPS.map((step) => {
           const isChecked = Boolean(checks[step.id])
@@ -126,7 +143,7 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
                 ownerId={EMPLOYER_LIAISON}
                 isLocked={!isCurrent}
                 onToggle={() => toggleFixed(step.id)}
-                className="size-8"
+                className="size-11 sm:size-8"
               />
               <span
                 className={`flex min-w-0 flex-1 items-center gap-1.5 text-xs leading-5 ${
@@ -166,7 +183,7 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
                     ownerId={EMPLOYER_LIAISON}
                     isLocked={!isCurrent}
                     onToggle={() => toggleCustom(item.id)}
-                    className="size-8"
+                    className="size-11 sm:size-8"
                   />
                   <span
                     className={`min-w-0 flex-1 text-xs break-words ${item.done ? 'text-ink-muted line-through' : 'text-ink'}`}
@@ -178,7 +195,7 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
                       type="button"
                       onClick={() => removeCustom(item.id)}
                       aria-label={`حذف «${item.text}»`}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color] duration-150 hover:bg-tone-crimson-bg hover:text-tone-crimson-text"
+                      className="flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color] duration-150 hover:bg-tone-crimson-bg hover:text-tone-crimson-text sm:size-8"
                     >
                       <Trash2 aria-hidden className="size-3.5" />
                     </button>
@@ -203,7 +220,7 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
               <button
                 type="submit"
                 disabled={!newTopic.trim()}
-                className={`${buttonClass('secondary', 'sm')} border-edge-strong disabled:opacity-65`}
+                className={`${buttonClass('secondary', 'sm')} min-h-11 border-edge-strong disabled:opacity-65 sm:min-h-8`}
               >
                 <Plus aria-hidden className="size-3.5" />
                 افزودن موضوع
@@ -212,6 +229,6 @@ export function MeetingChecklistCard({ meeting, isCurrent, onChange }: MeetingCh
           )}
         </div>
       )}
-    </section>
+    </AccordionSection>
   )
 }
