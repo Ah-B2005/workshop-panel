@@ -53,6 +53,7 @@ create table if not exists public.telegram_notifications (
     'tasks',
     'content',
     'site_tickets',
+    'leads',
     'lead_financials',
     'fixed_retainers',
     'settlements',
@@ -95,6 +96,34 @@ create index if not exists idx_telegram_dispatch_log_sent_at
 
 alter table public.telegram_dispatch_log enable row level security;
 revoke all on public.telegram_dispatch_log from public, anon, authenticated;
+
+-- Idempotently ensure existing databases accept 'leads' in entity_type check constraint.
+do $$
+begin
+  if exists (
+    select 1
+    from pg_constraint
+    where conname = 'telegram_notifications_entity_type_check'
+      and conrelid = 'public.telegram_notifications'::regclass
+  ) then
+    alter table public.telegram_notifications
+      drop constraint telegram_notifications_entity_type_check;
+  end if;
+  alter table public.telegram_notifications
+    add constraint telegram_notifications_entity_type_check
+    check (entity_type in (
+      'tasks',
+      'content',
+      'site_tickets',
+      'leads',
+      'lead_financials',
+      'fixed_retainers',
+      'settlements',
+      'ledger_entries',
+      'wednesday_meetings'
+    ));
+end;
+$$;
 
 -- Explicit service_role grants (RLS bypass alone does not replace SQL GRANTs).
 do $$
@@ -443,6 +472,88 @@ create trigger trg_tg_notify_site_tickets
   after insert or update on public.site_tickets
   for each row execute function public.trg_fn_tg_notify_site_tickets();
 
+-- 4.3b leads (confidential sales/call handoffs & jahangiri referrals; zero names/phones/sales terms in group text)
+create or replace function public.trg_fn_tg_notify_leads()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor text := public.tg_safe_actor_key();
+  v_recipient text;
+  v_action text;
+  v_is_jahangiri_referral boolean := false;
+begin
+  if new.deleted_at is not null then
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' and old.deleted_at is not null then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    v_is_jahangiri_referral := (
+      v_actor = 'jahangiri'
+      or new.submitted_by = 'jahangiri'
+      or (new.stage = 'wednesday_review' and new.suggested_by = 'jahangiri')
+    );
+
+    if new.stage = 'wednesday_review' then
+      -- Only notify beik when jahangiri submits a referral into the inbox.
+      if not v_is_jahangiri_referral then
+        return new;
+      end if;
+      v_recipient := 'beik';
+      v_action := 'referral_created';
+    elsif new.stage = 'call_queue' then
+      v_recipient := case when new.assignee_id in ('beik', 'davari') then new.assignee_id else 'davari' end;
+      v_action := case when v_is_jahangiri_referral then 'referral_created' else 'assigned' end;
+    else
+      return new;
+    end if;
+  elsif tg_op = 'UPDATE' then
+    if old.stage = 'wednesday_review' and new.stage = 'call_queue' then
+      v_recipient := case when new.assignee_id in ('beik', 'davari') then new.assignee_id else 'davari' end;
+      v_action := 'approved';
+    elsif new.assignee_id is distinct from old.assignee_id and new.assignee_id in ('beik', 'davari') then
+      v_recipient := new.assignee_id;
+      v_action := 'assigned';
+    elsif new.stage is distinct from old.stage and new.stage in ('call_queue', 'awaiting_workshop', 'pricing', 'won') then
+      v_recipient := case when new.assignee_id in ('beik', 'davari') then new.assignee_id else 'beik' end;
+      v_action := 'stage_changed';
+    else
+      return new;
+    end if;
+  end if;
+
+  -- Skip self-notifications when actor is the recipient.
+  if v_actor is not null and v_actor = v_recipient then
+    return new;
+  end if;
+
+  perform public.invoke_telegram_bot(jsonb_build_object(
+    'event', 'db_change',
+    'entity_type', 'leads',
+    'entity_id', new.id,
+    'action', v_action,
+    'access_scope', 'beik_davari',
+    'recipient_member_key', v_recipient,
+    'actor_member_key', v_actor,
+    'old_stage', case when tg_op = 'UPDATE' then old.stage else null end,
+    'new_stage', new.stage
+  ));
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_tg_notify_leads on public.leads;
+create trigger trg_tg_notify_leads
+  after insert or update on public.leads
+  for each row execute function public.trg_fn_tg_notify_leads();
+
 -- 4.4 lead_financials (ZERO Toman in payload or group text; beik_davari only)
 create or replace function public.trg_fn_tg_notify_lead_financials()
 returns trigger
@@ -677,6 +788,21 @@ begin
 
   if tg_op = 'INSERT' then
     if new.is_held = true then
+      return new;
+    end if;
+    -- Skip silent skeleton rows auto-created by B2B company triage / session first-write.
+    -- Real manual creations (schedule, location, notes, agenda, or tasks) and all reschedules still notify.
+    if new.scheduled_date is null
+      and new.scheduled_time is null
+      and new.location is null
+      and coalesce(btrim(new.notes), '') = ''
+      and coalesce(
+        case when jsonb_typeof(new.created_task_ids) = 'array' then jsonb_array_length(new.created_task_ids) else 0 end,
+        0
+      ) = 0
+      and new.agenda_checks is null
+      and new.custom_agenda_items is null
+    then
       return new;
     end if;
     v_action := 'created';

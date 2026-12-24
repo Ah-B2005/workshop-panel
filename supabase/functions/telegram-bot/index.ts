@@ -28,6 +28,7 @@ type EntityType =
   | 'tasks'
   | 'content'
   | 'site_tickets'
+  | 'leads'
   | 'lead_financials'
   | 'fixed_retainers'
   | 'settlements'
@@ -142,6 +143,17 @@ const SITE_STAGE_LABELS: Record<string, string> = {
   in_progress: '۲. در حال انجام',
   client_review: '۳. بررسی و تایید کارفرما',
   done: '۴. انجام‌شده',
+}
+
+const LEAD_STAGE_LABELS: Record<string, string> = {
+  wednesday_review: 'منتظر بررسی چهارشنبه',
+  call_queue: 'تماس و پیگیری',
+  catalog_sent: 'تماس و پیگیری',
+  awaiting_3d_file: 'تماس و پیگیری',
+  awaiting_workshop: 'در انتظار کارگاه',
+  pricing: 'اعلام قیمت و نهایی‌سازی',
+  won: 'سفارش قطعی',
+  lost: 'بایگانی ناموفق',
 }
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
@@ -679,6 +691,7 @@ function isScopeAuthorized(memberKey: MemberKey, scope: AccessScope, entityType:
   if (memberKey === 'jahangiri') {
     if (scope === 'beik_only' || scope === 'beik_davari') return false
     if (
+      entityType === 'leads' ||
       entityType === 'lead_financials' ||
       entityType === 'fixed_retainers' ||
       entityType === 'settlements'
@@ -793,6 +806,29 @@ async function buildPopupSummary(
     const due = row.due_date ? `\nموعد: ${formatJalaliShort(row.due_date)}` : ''
     return truncateAlert(
       `🛠 ${clipText(row.title, 70)}\nمرحله: ${stage}\nاولویت: ${priority}${rev}${due}`,
+    )
+  }
+
+  if (notif.entity_type === 'leads') {
+    if (memberKey === 'jahangiri') return UNAUTH_TEXT
+    const res = await pgRequest<Array<{
+      id: string
+      track: string
+      company_name: string | null
+      contact_name: string
+      stage: string
+      assignee_id: MemberKey
+      follow_up_date: string | null
+      deleted_at: string | null
+    }>>(`leads?select=id,track,company_name,contact_name,stage,assignee_id,follow_up_date,deleted_at&id=eq.${eid}&limit=1`)
+    const row = res.data?.[0]
+    if (!row || row.deleted_at) return MISSING_TEXT
+    const name = clipText(row.company_name || row.contact_name || 'مورد بدون نام', 55)
+    const stage = LEAD_STAGE_LABELS[row.stage] ?? row.stage
+    const owner = formatPlainName(profiles, row.assignee_id)
+    const followUp = row.follow_up_date ? ` | پیگیری: ${formatJalaliShort(row.follow_up_date)}` : ''
+    return truncateAlert(
+      `📞 ${name}\nمرحله: ${stage}\nمسئول: ${owner}${followUp}`,
     )
   }
 
@@ -1129,6 +1165,57 @@ async function handleDbChange(payload: DbChangePayload): Promise<boolean> {
       entityType: 'site_tickets',
       entityId: ticket.id,
       accessScope: scope,
+      recipientKey: recipient,
+      actorKey,
+      profiles,
+      neutralLine,
+    })
+  }
+
+  // 3b. leads (ALWAYS neutral group text — zero company/client names, phone numbers, or sales terms)
+  if (payload.entity_type === 'leads') {
+    const res = await pgRequest<Array<{
+      id: string
+      stage: string
+      assignee_id: MemberKey
+      deleted_at: string | null
+    }>>(`leads?select=id,stage,assignee_id,deleted_at&id=eq.${eid}&limit=1`)
+    const lead = res.data?.[0]
+    if (!lead) {
+      console.error('handleDbChange: lead not found or query failed', {
+        entityId: payload.entity_id,
+        status: res.status,
+        hasError: Boolean(res.error),
+      })
+      return !res.error
+    }
+    if (lead.deleted_at) {
+      console.error('handleDbChange: skipped soft-deleted lead', { entityId: payload.entity_id })
+      return true
+    }
+
+    const recipient: MemberKey =
+      payload.recipient_member_key === 'beik' || payload.recipient_member_key === 'davari'
+        ? payload.recipient_member_key
+        : lead.assignee_id === 'beik' || lead.assignee_id === 'davari'
+          ? lead.assignee_id
+          : 'davari'
+
+    const neutralLine =
+      payload.action === 'approved'
+        ? 'یک مورد جدید برای پیگیری در پنل تایید شد.'
+        : payload.action === 'referral_created'
+          ? 'یک مورد جدید برای بررسی در پنل ثبت شد.'
+          : payload.action === 'assigned'
+            ? 'یک مورد جدید در پنل به شما واگذار شد.'
+            : payload.action === 'stage_changed'
+              ? 'مرحله یک مورد در پنل تغییر کرد.'
+              : 'یک مورد جدید در پنل برایت ثبت شد.'
+
+    return await dispatchConfidentialAlert({
+      entityType: 'leads',
+      entityId: lead.id,
+      accessScope: 'beik_davari',
       recipientKey: recipient,
       actorKey,
       profiles,
