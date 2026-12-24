@@ -206,6 +206,13 @@ function getPanelBaseUrl(): string {
   }
 }
 
+function getNeutralPanelUrl(): string {
+  const url = new URL(getPanelBaseUrl())
+  url.search = ''
+  url.hash = ''
+  return url.toString()
+}
+
 function buildPanelUrl(view: string, id?: string | null): string {
   const url = new URL(getPanelBaseUrl())
   url.search = ''
@@ -266,9 +273,9 @@ function clipText(text: string, maxLen: number): string {
 }
 
 function truncateAlert(text: string): string {
-  const normalized = text.trim()
-  if (normalized.length <= MAX_ALERT_LENGTH) return normalized
-  return `${normalized.slice(0, MAX_ALERT_LENGTH - 1).trimEnd()}…`
+  const chars = Array.from(text.trim())
+  if (chars.length <= MAX_ALERT_LENGTH) return chars.join('')
+  return `${chars.slice(0, MAX_ALERT_LENGTH - 1).join('').trimEnd()}…`
 }
 
 function gregorianToJalali(gy: number, gm: number, gd: number): [number, number, number] {
@@ -411,11 +418,17 @@ async function pgRequest<T>(
   const supabaseUrl = getEnv('SUPABASE_URL').replace(/\/+$/, '')
   const serviceKey = getSupabaseAdminKey()
   if (!supabaseUrl || !serviceKey) {
+    console.error('pgRequest: missing env var', {
+      hasSupabaseUrl: supabaseUrl !== '',
+      hasAdminKey: serviceKey !== '',
+      path,
+    })
     return { status: 500, data: null, error: 'Missing Supabase admin env vars' }
   }
 
+  const method = options.method ?? 'GET'
   const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
-    method: options.method ?? 'GET',
+    method,
     headers: {
       apikey: serviceKey,
       Authorization: `Bearer ${serviceKey}`,
@@ -427,6 +440,12 @@ async function pgRequest<T>(
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '')
+    console.error('pgRequest failed:', {
+      method,
+      path,
+      status: res.status,
+      body: errText.slice(0, 300),
+    })
     return { status: res.status, data: null, error: errText || `HTTP ${res.status}` }
   }
 
@@ -434,7 +453,13 @@ async function pgRequest<T>(
   if (!text) return { status: res.status, data: null, error: null }
   try {
     return { status: res.status, data: JSON.parse(text) as T, error: null }
-  } catch {
+  } catch (err) {
+    console.error('pgRequest: invalid JSON response', {
+      method,
+      path,
+      status: res.status,
+      error: err instanceof Error ? err.message : String(err),
+    })
     return { status: res.status, data: null, error: null }
   }
 }
@@ -479,14 +504,27 @@ async function updateNotificationMessageId(id: number, messageId: number): Promi
   })
 }
 
-async function claimDedupeKey(dedupeKey: string): Promise<boolean> {
+async function claimDedupeKey(dedupeKey: string): Promise<'claimed' | 'duplicate' | 'error'> {
   const res = await pgRequest('telegram_dispatch_log', {
     method: 'POST',
     headers: { Prefer: 'return=minimal' },
     body: { dedupe_key: dedupeKey },
   })
-  // 201 = newly claimed; 409 = already dispatched.
-  return res.status >= 200 && res.status < 300
+  if (res.status >= 200 && res.status < 300) return 'claimed'
+  if (res.status === 409) return 'duplicate'
+  console.error('claimDedupeKey failed:', {
+    dedupeKey,
+    status: res.status,
+    error: res.error ? res.error.slice(0, 200) : null,
+  })
+  return 'error'
+}
+
+async function releaseDedupeKey(dedupeKey: string): Promise<void> {
+  await pgRequest(`telegram_dispatch_log?dedupe_key=eq.${encodeURIComponent(dedupeKey)}`, {
+    method: 'DELETE',
+    headers: { Prefer: 'return=minimal' },
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -496,9 +534,10 @@ async function claimDedupeKey(dedupeKey: string): Promise<boolean> {
 async function callTelegram<T = unknown>(
   method: string,
   payload: Record<string, unknown>,
-): Promise<{ ok: boolean; result?: T; description?: string }> {
+): Promise<{ ok: boolean; result?: T; error_code?: number; description?: string }> {
   const token = getEnv('TELEGRAM_BOT_TOKEN')
   if (!token) {
+    console.error('callTelegram: missing TELEGRAM_BOT_TOKEN', { method })
     return { ok: false, description: 'Missing TELEGRAM_BOT_TOKEN' }
   }
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
@@ -506,10 +545,25 @@ async function callTelegram<T = unknown>(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
-  const data = (await res.json().catch(() => ({ ok: false }))) as {
-    ok: boolean
-    result?: T
-    description?: string
+  const rawText = await res.text().catch(() => '')
+  let data: { ok: boolean; result?: T; error_code?: number; description?: string }
+  try {
+    data = JSON.parse(rawText) as { ok: boolean; result?: T; error_code?: number; description?: string }
+  } catch {
+    console.error('callTelegram: non-JSON response', {
+      method,
+      httpStatus: res.status,
+      body: rawText.slice(0, 300),
+    })
+    return { ok: false, error_code: res.status, description: 'Non-JSON Telegram response' }
+  }
+  if (!res.ok || !data.ok) {
+    console.error('callTelegram failed:', {
+      method,
+      httpStatus: res.status,
+      error_code: data.error_code ?? null,
+      description: data.description ?? 'unknown',
+    })
   }
   return data
 }
@@ -520,7 +574,10 @@ async function sendGroupMessage(opts: {
   disableNotification?: boolean
 }): Promise<number | null> {
   const chatId = getEnv('TELEGRAM_GROUP_CHAT_ID')
-  if (!chatId) return null
+  if (!chatId) {
+    console.error('sendGroupMessage: missing TELEGRAM_GROUP_CHAT_ID')
+    return null
+  }
   const quiet = opts.disableNotification ?? isQuietHours()
   const resp = await callTelegram<{ message_id: number }>('sendMessage', {
     chat_id: chatId,
@@ -532,7 +589,21 @@ async function sendGroupMessage(opts: {
       inline_keyboard: [opts.buttons],
     },
   })
-  return resp.ok ? (resp.result?.message_id ?? null) : null
+  if (!resp.ok) {
+    console.error('sendGroupMessage: Telegram rejected message', {
+      error_code: resp.error_code ?? null,
+      description: resp.description ?? 'unknown',
+      quiet,
+      textLength: opts.text.length,
+      buttonCount: opts.buttons.length,
+    })
+    return null
+  }
+  const messageId = resp.result?.message_id ?? null
+  if (!messageId) {
+    console.error('sendGroupMessage: sendMessage ok but missing message_id')
+  }
+  return messageId
 }
 
 async function answerCallbackQuery(
@@ -555,17 +626,22 @@ async function dispatchConfidentialAlert(opts: {
   actorKey?: MemberKey | null
   profiles: Map<MemberKey, TeamProfile>
   neutralLine: string
-  panelView: string
-  panelId?: string | null
   disableNotification?: boolean
-}): Promise<void> {
+}): Promise<boolean> {
   const notifId = await insertNotification({
     entity_type: opts.entityType,
     entity_id: opts.entityId,
     access_scope: opts.accessScope,
     recipient_member_key: opts.recipientKey,
   })
-  if (!notifId) return
+  if (!notifId) {
+    console.error('dispatchConfidentialAlert: failed to insert telegram_notifications row', {
+      entityType: opts.entityType,
+      entityId: opts.entityId,
+      accessScope: opts.accessScope,
+    })
+    return false
+  }
 
   const mention = opts.recipientKey
     ? formatMention(opts.profiles.get(opts.recipientKey), opts.recipientKey, opts.actorKey)
@@ -573,17 +649,18 @@ async function dispatchConfidentialAlert(opts: {
   const header = mention ? `🔔 ${mention}\n` : '🔔 '
   const text = `${header}${escapeHtml(opts.neutralLine)}`
 
+  // Neutral root URL only: never leak `?view=website` or `?view=sales&id=...` in confidential group buttons.
   const messageId = await sendGroupMessage({
     text,
     disableNotification: opts.disableNotification,
     buttons: [
       { text: '👁 مشاهده جزئیات', callback_data: `v:${notifId}` },
-      { text: '🔗 باز کردن در پنل', url: buildPanelUrl(opts.panelView, opts.panelId) },
+      { text: '🔗 باز کردن در پنل', url: getNeutralPanelUrl() },
     ],
   })
-  if (messageId) {
-    await updateNotificationMessageId(notifId, messageId)
-  }
+  if (!messageId) return false
+  await updateNotificationMessageId(notifId, messageId)
+  return true
 }
 
 // ---------------------------------------------------------------------------
@@ -832,9 +909,24 @@ async function buildPopupSummary(
 }
 
 async function handleCallbackQuery(cq: TelegramCallbackQuery): Promise<void> {
+  const configuredGroupChatId = getEnv('TELEGRAM_GROUP_CHAT_ID')
+  if (configuredGroupChatId && String(cq.message?.chat?.id ?? '') !== configuredGroupChatId) {
+    console.error('handleCallbackQuery: rejected callback from unexpected chat', {
+      hasMessageChat: Boolean(cq.message?.chat?.id),
+    })
+    await answerCallbackQuery(cq.id, 'درخواست نامعتبر است.', true)
+    return
+  }
+
   const data = (cq.data ?? '').trim()
   const match = /^v:(\d+)$/.exec(data)
   if (!match) {
+    await answerCallbackQuery(cq.id, 'درخواست نامعتبر است.', true)
+    return
+  }
+
+  const notifId = Number(match[1])
+  if (!Number.isSafeInteger(notifId) || notifId <= 0) {
     await answerCallbackQuery(cq.id, 'درخواست نامعتبر است.', true)
     return
   }
@@ -845,7 +937,6 @@ async function handleCallbackQuery(cq: TelegramCallbackQuery): Promise<void> {
     return
   }
 
-  const notifId = Number(match[1])
   const notifRes = await pgRequest<TelegramNotificationRow[]>(
     `telegram_notifications?select=id,entity_type,entity_id,access_scope,recipient_member_key,telegram_message_id,created_at&id=eq.${notifId}&limit=1`,
   )
@@ -869,7 +960,7 @@ async function handleCallbackQuery(cq: TelegramCallbackQuery): Promise<void> {
 // DB Trigger Event Handler
 // ---------------------------------------------------------------------------
 
-async function handleDbChange(payload: DbChangePayload): Promise<void> {
+async function handleDbChange(payload: DbChangePayload): Promise<boolean> {
   const profiles = await fetchProfiles()
   const eid = encodeURIComponent(payload.entity_id)
   const actorKey = payload.actor_member_key ?? null
@@ -886,7 +977,18 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
       deleted_at: string | null
     }>>(`tasks?select=id,title,area,assignee_id,due_date,is_done,deleted_at&id=eq.${eid}&limit=1`)
     const task = res.data?.[0]
-    if (!task || task.deleted_at) return
+    if (!task) {
+      console.error('handleDbChange: task not found or query failed', {
+        entityId: payload.entity_id,
+        status: res.status,
+        hasError: Boolean(res.error),
+      })
+      return !res.error
+    }
+    if (task.deleted_at) {
+      console.error('handleDbChange: skipped soft-deleted task', { entityId: payload.entity_id })
+      return true
+    }
 
     // Website tasks MUST NEVER expose title or details in the group chat.
     if (task.area === 'website' || payload.access_scope === 'beik_jahangiri') {
@@ -894,7 +996,7 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
         payload.action === 'completed'
           ? 'یک مورد در پنل تکمیل شد.'
           : 'یک مورد جدید در پنل برایت ثبت شد.'
-      await dispatchConfidentialAlert({
+      return await dispatchConfidentialAlert({
         entityType: 'tasks',
         entityId: task.id,
         accessScope: 'beik_jahangiri',
@@ -902,10 +1004,7 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
         actorKey,
         profiles,
         neutralLine,
-        panelView: 'dashboard',
-        panelId: null,
       })
-      return
     }
 
     const mention = formatMention(profiles.get(task.assignee_id), task.assignee_id, actorKey)
@@ -922,11 +1021,11 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
       `موعد: ${escapeHtml(formatJalaliShort(task.due_date))}`,
       mention ? `مسئول: ${mention}` : `مسئول: ${escapeHtml(formatPlainName(profiles, task.assignee_id))}`,
     ]
-    await sendGroupMessage({
+    const messageId = await sendGroupMessage({
       text: lines.join('\n'),
       buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('calendar') }],
     })
-    return
+    return messageId !== null
   }
 
   // 2. content
@@ -941,7 +1040,18 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
       deleted_at: string | null
     }>>(`content?select=id,title,track,stage,assignee_id,publish_date,deleted_at&id=eq.${eid}&limit=1`)
     const item = res.data?.[0]
-    if (!item || item.deleted_at) return
+    if (!item) {
+      console.error('handleDbChange: content not found or query failed', {
+        entityId: payload.entity_id,
+        status: res.status,
+        hasError: Boolean(res.error),
+      })
+      return !res.error
+    }
+    if (item.deleted_at) {
+      console.error('handleDbChange: skipped soft-deleted content', { entityId: payload.entity_id })
+      return true
+    }
 
     const stageLabel = CONTENT_STAGE_LABELS[item.stage] ?? item.stage
     const mention = formatMention(profiles.get(item.assignee_id), item.assignee_id, actorKey)
@@ -963,11 +1073,11 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
       ...(item.publish_date ? [`تاریخ انتشار: ${escapeHtml(formatJalaliShort(item.publish_date))}`] : []),
       mention ? `مسئول: ${mention}` : `مسئول: ${escapeHtml(formatPlainName(profiles, item.assignee_id))}`,
     ]
-    await sendGroupMessage({
+    const messageId = await sendGroupMessage({
       text: lines.join('\n'),
       buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('content', item.id) }],
     })
-    return
+    return messageId !== null
   }
 
   // 3. site_tickets (ALWAYS neutral group text — zero site/ticket wording visible to davari)
@@ -980,7 +1090,18 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
       deleted_at: string | null
     }>>(`site_tickets?select=id,stage,priority,assignee_id,deleted_at&id=eq.${eid}&limit=1`)
     const ticket = res.data?.[0]
-    if (!ticket || ticket.deleted_at) return
+    if (!ticket) {
+      console.error('handleDbChange: site_ticket not found or query failed', {
+        entityId: payload.entity_id,
+        status: res.status,
+        hasError: Boolean(res.error),
+      })
+      return !res.error
+    }
+    if (ticket.deleted_at) {
+      console.error('handleDbChange: skipped soft-deleted site_ticket', { entityId: payload.entity_id })
+      return true
+    }
 
     const scope: Exclude<AccessScope, 'team'> =
       payload.access_scope === 'beik_only' || ticket.stage === 'client_review'
@@ -1004,7 +1125,7 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
             ? 'یک مورد در پنل نیاز به بازنگری دارد.'
             : 'یک مورد جدید در پنل برایت ثبت شد.'
 
-    await dispatchConfidentialAlert({
+    return await dispatchConfidentialAlert({
       entityType: 'site_tickets',
       entityId: ticket.id,
       accessScope: scope,
@@ -1012,10 +1133,7 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
       actorKey,
       profiles,
       neutralLine,
-      panelView: 'website',
-      panelId: ticket.id,
     })
-    return
   }
 
   // 4. Financial entities (ZERO Toman numbers, rates, or client names in group text)
@@ -1035,7 +1153,7 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
           ? 'یک مورد جدید در پنل برایت ثبت شد.'
           : 'یک تغییر جدید در پنل برای بررسی ثبت شد.'
 
-    await dispatchConfidentialAlert({
+    return await dispatchConfidentialAlert({
       entityType: payload.entity_type,
       entityId: payload.entity_id,
       accessScope: scope,
@@ -1043,10 +1161,7 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
       actorKey,
       profiles,
       neutralLine,
-      panelView: 'sales',
-      panelId: payload.entity_type === 'lead_financials' ? payload.entity_id : null,
     })
-    return
   }
 
   // 5. wednesday_meetings
@@ -1061,7 +1176,22 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
       deleted_at: string | null
     }>>(`wednesday_meetings?select=id,date,scheduled_date,scheduled_time,location,is_held,deleted_at&id=eq.${eid}&limit=1`)
     const meeting = res.data?.[0]
-    if (!meeting || meeting.deleted_at || meeting.is_held) return
+    if (!meeting) {
+      console.error('handleDbChange: wednesday_meeting not found or query failed', {
+        entityId: payload.entity_id,
+        status: res.status,
+        hasError: Boolean(res.error),
+      })
+      return !res.error
+    }
+    if (meeting.deleted_at || meeting.is_held) {
+      console.error('handleDbChange: skipped wednesday_meeting', {
+        entityId: payload.entity_id,
+        isDeleted: Boolean(meeting.deleted_at),
+        isHeld: meeting.is_held,
+      })
+      return true
+    }
 
     const effDate = meeting.scheduled_date || meeting.date
     const effTime = toPersianDigits(meeting.scheduled_time || '08:00')
@@ -1082,11 +1212,18 @@ async function handleDbChange(payload: DbChangePayload): Promise<void> {
       `مکان: ${loc}`,
       ...(tags ? [tags] : []),
     ]
-    await sendGroupMessage({
+    const messageId = await sendGroupMessage({
       text: lines.join('\n'),
       buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('wednesdays') }],
     })
+    return messageId !== null
   }
+
+  console.error('handleDbChange: unhandled entity_type', {
+    entityType: payload.entity_type,
+    entityId: payload.entity_id,
+  })
+  return true
 }
 
 // ---------------------------------------------------------------------------
@@ -1128,7 +1265,7 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
     if (diffHours < 11 || diffHours > 13) continue
 
     const key = `meeting_12h:${m.id}:${effDate}:${effTime}`
-    if (!(await claimDedupeKey(key))) continue
+    if ((await claimDedupeKey(key)) !== 'claimed') continue
 
     const checkValues = Object.values(m.agenda_checks ?? {})
     const customItems = Array.isArray(m.custom_agenda_items) ? m.custom_agenda_items : []
@@ -1149,10 +1286,14 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
       .filter(Boolean)
       .join('\n')
 
-    await sendGroupMessage({
+    const messageId = await sendGroupMessage({
       text,
       buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('wednesdays') }],
     })
+    if (!messageId) {
+      await releaseDedupeKey(key)
+      continue
+    }
     sent.push(key)
   }
 
@@ -1178,7 +1319,7 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
       if (!matchEve && !matchMorn) continue
 
       const key = matchEve ? `shoot_eve:${sd.id}:${sd.date}` : `shoot_day:${sd.id}:${sd.date}`
-      if (!(await claimDedupeKey(key))) continue
+      if ((await claimDedupeKey(key)) !== 'claimed') continue
 
       const attendees =
         Array.isArray(sd.attendee_ids) && sd.attendee_ids.length > 0
@@ -1202,10 +1343,14 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
         .filter(Boolean)
         .join('\n')
 
-      await sendGroupMessage({
+      const messageId = await sendGroupMessage({
         text,
         buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('content') }],
       })
+      if (!messageId) {
+        await releaseDedupeKey(key)
+        continue
+      }
       sent.push(key)
     }
   }
@@ -1222,22 +1367,21 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
 
     for (const t of tasksRes.data ?? []) {
       const key = `task_24h:${t.id}:${t.due_date}`
-      if (!(await claimDedupeKey(key))) continue
+      if ((await claimDedupeKey(key)) !== 'claimed') continue
 
+      let delivered = false
       if (t.area === 'website') {
-        await dispatchConfidentialAlert({
+        delivered = await dispatchConfidentialAlert({
           entityType: 'tasks',
           entityId: t.id,
           accessScope: 'beik_jahangiri',
           recipientKey: t.assignee_id === 'davari' ? 'jahangiri' : t.assignee_id,
           profiles,
           neutralLine: 'یادآوری موعد فردا برای یک مورد در پنل.',
-          panelView: 'dashboard',
-          panelId: null,
         })
       } else {
         const mention = formatMention(profiles.get(t.assignee_id), t.assignee_id, null)
-        await sendGroupMessage({
+        const messageId = await sendGroupMessage({
           text: [
             '⏳ <b>یادآوری ددلاین (فردا)</b>',
             `کار: ${escapeHtml(clipText(t.title, 100))}`,
@@ -1246,6 +1390,11 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
           ].join('\n'),
           buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('calendar') }],
         })
+        delivered = messageId !== null
+      }
+      if (!delivered) {
+        await releaseDedupeKey(key)
+        continue
       }
       sent.push(key)
     }
@@ -1263,11 +1412,11 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
     for (const c of contentRes.data ?? []) {
       if (c.is_reserve_content === true) continue
       const key = `content_24h:${c.id}:${tomorrowISO}`
-      if (!(await claimDedupeKey(key))) continue
+      if ((await claimDedupeKey(key)) !== 'claimed') continue
 
       const mention = formatMention(profiles.get(c.assignee_id), c.assignee_id, null)
       const stageLabel = CONTENT_STAGE_LABELS[c.stage] ?? c.stage
-      await sendGroupMessage({
+      const messageId = await sendGroupMessage({
         text: [
           '⏳ <b>یادآوری ددلاین محتوا (فردا)</b>',
           `عنوان: ${escapeHtml(clipText(c.title, 100))}`,
@@ -1276,6 +1425,10 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
         ].join('\n'),
         buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('content', c.id) }],
       })
+      if (!messageId) {
+        await releaseDedupeKey(key)
+        continue
+      }
       sent.push(key)
     }
   }
@@ -1283,22 +1436,35 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
   // 4. Morning digest at 09:00 Asia/Tehran (ZERO financials, ZERO website items)
   if (tehran.hour === 9) {
     const key = `morning_digest:${todayISO}`
-    if (await claimDedupeKey(key)) {
-      const [todayTasksRes, overdueTasksRes, queuedContentRes] = await Promise.all([
-        pgRequest<Array<{ id: string }>>(
-          `tasks?select=id&due_date=eq.${todayISO}&is_done=eq.false&deleted_at=is.null&area=neq.website`,
-        ),
-        pgRequest<Array<{ id: string }>>(
-          `tasks?select=id&due_date=lt.${todayISO}&is_done=eq.false&deleted_at=is.null&area=neq.website`,
-        ),
-        pgRequest<Array<{ id: string; is_reserve_content: boolean | null }>>(
-          `content?select=id,is_reserve_content&deleted_at=is.null&stage=in.(ready_to_shoot,editing,team_review,needs_revision,ready_to_upload)`,
-        ),
-      ])
+    const [todayTasksRes, overdueTasksRes, queuedContentRes] = await Promise.all([
+      pgRequest<Array<{ id: string }>>(
+        `tasks?select=id&due_date=eq.${todayISO}&is_done=eq.false&deleted_at=is.null&area=neq.website`,
+      ),
+      pgRequest<Array<{ id: string }>>(
+        `tasks?select=id&due_date=lt.${todayISO}&is_done=eq.false&deleted_at=is.null&area=neq.website`,
+      ),
+      pgRequest<Array<{ id: string; is_reserve_content: boolean | null }>>(
+        `content?select=id,is_reserve_content&deleted_at=is.null&stage=in.(ready_to_shoot,editing,team_review,needs_revision,ready_to_upload)`,
+      ),
+    ])
 
-      const todayCount = (todayTasksRes.data ?? []).length
-      const overdueCount = (overdueTasksRes.data ?? []).length
-      const queuedCount = (queuedContentRes.data ?? []).filter(
+    if (
+      todayTasksRes.error ||
+      todayTasksRes.data === null ||
+      overdueTasksRes.error ||
+      overdueTasksRes.data === null ||
+      queuedContentRes.error ||
+      queuedContentRes.data === null
+    ) {
+      console.error('handleCronCheck: morning digest query failed; aborting without sending zeros', {
+        todayTasksError: Boolean(todayTasksRes.error || todayTasksRes.data === null),
+        overdueTasksError: Boolean(overdueTasksRes.error || overdueTasksRes.data === null),
+        queuedContentError: Boolean(queuedContentRes.error || queuedContentRes.data === null),
+      })
+    } else if ((await claimDedupeKey(key)) === 'claimed') {
+      const todayCount = todayTasksRes.data.length
+      const overdueCount = overdueTasksRes.data.length
+      const queuedCount = queuedContentRes.data.filter(
         (c) => c.is_reserve_content !== true,
       ).length
 
@@ -1309,12 +1475,16 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
         `• محتوای در جریان صف: ${toPersianDigits(queuedCount)} مورد`,
       ].join('\n')
 
-      await sendGroupMessage({
+      const messageId = await sendGroupMessage({
         text,
         disableNotification: false,
         buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('dashboard') }],
       })
-      sent.push(key)
+      if (!messageId) {
+        await releaseDedupeKey(key)
+      } else {
+        sent.push(key)
+      }
     }
   }
 
@@ -1367,8 +1537,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return jsonResponse({ ok: true, ...result }, 200)
       }
       if (payload?.event === 'db_change' && payload.entity_type && payload.entity_id) {
-        await handleDbChange(payload)
-        return jsonResponse({ ok: true }, 200)
+        const ok = await handleDbChange(payload)
+        return jsonResponse({ ok }, ok ? 200 : 500)
       }
       return jsonResponse({ ok: false, error: 'Unknown event' }, 400)
     }

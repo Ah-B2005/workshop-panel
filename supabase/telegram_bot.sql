@@ -96,6 +96,34 @@ create index if not exists idx_telegram_dispatch_log_sent_at
 alter table public.telegram_dispatch_log enable row level security;
 revoke all on public.telegram_dispatch_log from public, anon, authenticated;
 
+-- Explicit service_role grants (RLS bypass alone does not replace SQL GRANTs).
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant usage on schema public to service_role;
+    grant select, insert, update, delete
+      on public.telegram_notifications, public.telegram_dispatch_log
+      to service_role;
+    grant usage, select
+      on sequence public.telegram_notifications_id_seq
+      to service_role;
+    grant select
+      on public.team_profiles,
+         public.tasks,
+         public.content,
+         public.shooting_days,
+         public.site_tickets,
+         public.leads,
+         public.lead_financials,
+         public.fixed_retainers,
+         public.settlements,
+         public.ledger_entries,
+         public.wednesday_meetings
+      to service_role;
+  end if;
+end;
+$$;
+
 -- -----------------------------------------------------------------------------
 -- 3. Enable pg_net Safely + Vault-Based Async Dispatcher Helper
 -- -----------------------------------------------------------------------------
@@ -384,6 +412,10 @@ begin
     elsif new.sent_to_client_at is distinct from old.sent_to_client_at and new.stage = 'client_review' then
       v_scope := 'beik_only';
       v_recipient := 'beik';
+      -- Only beik can mark sent_to_client_at; skip self-pings to avoid tagless noise.
+      if v_actor is not null and v_actor = v_recipient then
+        return new;
+      end if;
       v_action := 'sent_to_client';
     else
       return new;

@@ -59,6 +59,8 @@ function navigate(route: AppRoute): void {
 
 /** Counts every link into پشتیبانی سایت (`WebsiteLink.nonce`); never reset, so a nonce is never reused. */
 let websiteLinkCount = 0
+/** Guard shared between `signInWithEmail()` and `onSupabaseAuthChange` so sign-in never refreshes twice. */
+let isManualSignIn = false
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const isCloudAuth = isSupabaseAuthActive()
@@ -260,13 +262,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return
       }
       if (previousId !== user.id) {
+        // When `signInWithEmail()` is already driving sign-in + hydration, let it own `refreshDatabase()`
+        // and `consumeDeepLink()` so we never race or fetch twice.
+        if (isManualSignIn) return
         clearPendingNavigation()
         clearToasts()
-        void refreshDatabase().catch((error: unknown) => {
-          if (isMounted) {
-            setSyncError(error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد.')
-          }
-        })
+        setIsHydratingData(true)
+        void refreshDatabase()
+          .then((database) => {
+            if (!isMounted) return
+            setData(database)
+            setSyncError(null)
+            consumeDeepLink(user, database)
+          })
+          .catch((error: unknown) => {
+            if (isMounted) {
+              setSyncError(error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد.')
+            }
+          })
+          .finally(() => {
+            if (isMounted) setIsHydratingData(false)
+          })
       }
     })
 
@@ -314,23 +330,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const signInWithEmail = useCallback(
     async (email: string, password: string): Promise<{ ok: true } | { ok: false; error: string }> => {
       if (!isCloudAuth) return { ok: false, error: 'ورود با ایمیل در حالت محلی فعال نیست.' }
-      const result = await signInWithSupabaseEmail(email, password)
-      if (!result.ok) return result
-      rememberPageMember(result.user)
-      setCurrentUser(result.user)
-      clearToasts()
-      setIsHydratingData(true)
+      isManualSignIn = true
       try {
-        const database = await refreshDatabase()
-        setData(database)
-        setSyncError(null)
-        consumeDeepLink(result.user, database)
-      } catch (error) {
-        setSyncError(error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.')
+        const result = await signInWithSupabaseEmail(email, password)
+        if (!result.ok) return result
+        rememberPageMember(result.user)
+        setCurrentUser(result.user)
+        clearToasts()
+        setIsHydratingData(true)
+        try {
+          const database = await refreshDatabase()
+          setData(database)
+          setSyncError(null)
+          consumeDeepLink(result.user, database)
+        } catch (error) {
+          setSyncError(error instanceof Error ? error.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.')
+        } finally {
+          setIsHydratingData(false)
+        }
+        return { ok: true }
       } finally {
-        setIsHydratingData(false)
+        isManualSignIn = false
       }
-      return { ok: true }
     },
     [isCloudAuth, clearToasts, consumeDeepLink],
   )
