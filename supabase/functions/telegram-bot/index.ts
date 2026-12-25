@@ -638,6 +638,7 @@ async function dispatchConfidentialAlert(opts: {
   actorKey?: MemberKey | null
   profiles: Map<MemberKey, TeamProfile>
   neutralLine: string
+  headline?: string
   disableNotification?: boolean
 }): Promise<boolean> {
   const notifId = await insertNotification({
@@ -658,8 +659,9 @@ async function dispatchConfidentialAlert(opts: {
   const mention = opts.recipientKey
     ? formatMention(opts.profiles.get(opts.recipientKey), opts.recipientKey, opts.actorKey)
     : ''
-  const header = mention ? `🔔 ${mention}\n` : '🔔 '
-  const text = `${header}${escapeHtml(opts.neutralLine)}`
+  const text = opts.headline
+    ? `${opts.headline}\n${mention ? `${mention} ` : ''}${escapeHtml(opts.neutralLine)}`
+    : `${mention ? `🔔 ${mention}\n` : '🔔 '}${escapeHtml(opts.neutralLine)}`
 
   // Neutral root URL only: never leak `?view=website` or `?view=sales&id=...` in confidential group buttons.
   const messageId = await sendGroupMessage({
@@ -1442,50 +1444,8 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
     }
   }
 
-  // 3. 24-hour deadline alerts (run during waking hours 08–21 Asia/Tehran)
+  // 3. 24-hour content deadline alerts (run during waking hours 08–21 Asia/Tehran)
   if (tehran.hour >= 8 && tehran.hour <= 21) {
-    const tasksRes = await pgRequest<Array<{
-      id: string
-      title: string
-      area: string
-      assignee_id: MemberKey
-      due_date: string
-    }>>(`tasks?select=id,title,area,assignee_id,due_date&due_date=eq.${tomorrowISO}&is_done=eq.false&deleted_at=is.null`)
-
-    for (const t of tasksRes.data ?? []) {
-      const key = `task_24h:${t.id}:${t.due_date}`
-      if ((await claimDedupeKey(key)) !== 'claimed') continue
-
-      let delivered = false
-      if (t.area === 'website') {
-        delivered = await dispatchConfidentialAlert({
-          entityType: 'tasks',
-          entityId: t.id,
-          accessScope: 'beik_jahangiri',
-          recipientKey: t.assignee_id === 'davari' ? 'jahangiri' : t.assignee_id,
-          profiles,
-          neutralLine: 'یادآوری موعد فردا برای یک مورد در پنل.',
-        })
-      } else {
-        const mention = formatMention(profiles.get(t.assignee_id), t.assignee_id, null)
-        const messageId = await sendGroupMessage({
-          text: [
-            '⏳ <b>یادآوری ددلاین (فردا)</b>',
-            `کار: ${escapeHtml(clipText(t.title, 100))}`,
-            `موعد: ${escapeHtml(formatJalaliShort(t.due_date))}`,
-            mention ? `مسئول: ${mention}` : `مسئول: ${escapeHtml(formatPlainName(profiles, t.assignee_id))}`,
-          ].join('\n'),
-          buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('calendar') }],
-        })
-        delivered = messageId !== null
-      }
-      if (!delivered) {
-        await releaseDedupeKey(key)
-        continue
-      }
-      sent.push(key)
-    }
-
     const contentRes = await pgRequest<Array<{
       id: string
       title: string
@@ -1520,56 +1480,116 @@ async function handleCronCheck(): Promise<{ sent: string[] }> {
     }
   }
 
-  // 4. Morning digest at 09:00 Asia/Tehran (ZERO financials, ZERO website items)
+  // 4. 2-day-before task deadline reminder at 09:00 Asia/Tehran (05:30 UTC).
   if (tehran.hour === 9) {
-    const key = `morning_digest:${todayISO}`
-    const [todayTasksRes, overdueTasksRes, queuedContentRes] = await Promise.all([
-      pgRequest<Array<{ id: string }>>(
-        `tasks?select=id&due_date=eq.${todayISO}&is_done=eq.false&deleted_at=is.null&area=neq.website`,
-      ),
-      pgRequest<Array<{ id: string }>>(
-        `tasks?select=id&due_date=lt.${todayISO}&is_done=eq.false&deleted_at=is.null&area=neq.website`,
-      ),
-      pgRequest<Array<{ id: string; is_reserve_content: boolean | null }>>(
-        `content?select=id,is_reserve_content&deleted_at=is.null&stage=in.(ready_to_shoot,editing,team_review,needs_revision,ready_to_upload)`,
-      ),
-    ])
+    const twoDaysLaterISO = addDaysToISO(todayISO, 2)
+    const twoDayTasksRes = await pgRequest<Array<{
+      id: string
+      title: string
+      area: string
+      assignee_id: MemberKey | null
+      due_date: string
+    }>>(`tasks?select=id,title,area,assignee_id,due_date&due_date=eq.${twoDaysLaterISO}&is_done=eq.false&deleted_at=is.null`)
 
-    if (
-      todayTasksRes.error ||
-      todayTasksRes.data === null ||
-      overdueTasksRes.error ||
-      overdueTasksRes.data === null ||
-      queuedContentRes.error ||
-      queuedContentRes.data === null
-    ) {
-      console.error('handleCronCheck: morning digest query failed; aborting without sending zeros', {
-        todayTasksError: Boolean(todayTasksRes.error || todayTasksRes.data === null),
-        overdueTasksError: Boolean(overdueTasksRes.error || overdueTasksRes.data === null),
-        queuedContentError: Boolean(queuedContentRes.error || queuedContentRes.data === null),
+    if (twoDayTasksRes.error || twoDayTasksRes.data === null) {
+      console.error('handleCronCheck: 2-day task deadline query failed; aborting', {
+        status: twoDayTasksRes.status,
+        hasError: Boolean(twoDayTasksRes.error),
       })
-    } else if ((await claimDedupeKey(key)) === 'claimed') {
-      const todayCount = todayTasksRes.data.length
-      const overdueCount = overdueTasksRes.data.length
-      const queuedCount = queuedContentRes.data.filter(
-        (c) => c.is_reserve_content !== true,
-      ).length
+    } else {
+      for (const t of twoDayTasksRes.data) {
+        const key = `task_deadline_2d:${t.id}:${t.due_date}`
+        if ((await claimDedupeKey(key)) !== 'claimed') continue
 
-      const text = [
-        `☀️ <b>گزارش صبحگاهی — ${escapeHtml(formatJalaliShort(todayISO))}</b>`,
-        `• کارهای امروز: ${toPersianDigits(todayCount)} مورد`,
-        `• کارهای عقب‌افتاده: ${toPersianDigits(overdueCount)} مورد`,
-        `• محتوای در جریان صف: ${toPersianDigits(queuedCount)} مورد`,
-      ].join('\n')
+        let delivered = false
+        if (t.area === 'website') {
+          const safeRecipient: MemberKey =
+            t.assignee_id === 'beik' || t.assignee_id === 'jahangiri'
+              ? t.assignee_id
+              : 'jahangiri'
+          delivered = await dispatchConfidentialAlert({
+            entityType: 'tasks',
+            entityId: t.id,
+            accessScope: 'beik_jahangiri',
+            recipientKey: safeRecipient,
+            actorKey: null,
+            profiles,
+            headline: '⏳ <b>یادآوری ددلاین (۲ روز مانده)</b>',
+            neutralLine: 'دو روز آینده موعد ددلاین یک مورد در پنل است.',
+          })
+        } else {
+          const mention = t.assignee_id
+            ? formatMention(profiles.get(t.assignee_id), t.assignee_id, null)
+            : ''
+          const prefix = mention ? `${mention} ` : ''
+          const messageId = await sendGroupMessage({
+            text: `⏳ <b>یادآوری ددلاین (۲ روز مانده)</b>\n${prefix}دو روز آینده موعد ددلاین کار «${escapeHtml(clipText(t.title, 120))}» است.`,
+            buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('calendar', t.id) }],
+          })
+          delivered = messageId !== null
+        }
 
-      const messageId = await sendGroupMessage({
-        text,
-        disableNotification: false,
-        buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('dashboard') }],
+        if (!delivered) {
+          await releaseDedupeKey(key)
+          continue
+        }
+        sent.push(key)
+      }
+    }
+  }
+
+  // 5. Same-day task deadline reminder at 20:00 Asia/Tehran (16:30 UTC).
+  if (tehran.hour === 20) {
+    const todayTasksRes = await pgRequest<Array<{
+      id: string
+      title: string
+      area: string
+      assignee_id: MemberKey | null
+      due_date: string
+    }>>(`tasks?select=id,title,area,assignee_id,due_date&due_date=eq.${todayISO}&is_done=eq.false&deleted_at=is.null`)
+
+    if (todayTasksRes.error || todayTasksRes.data === null) {
+      console.error('handleCronCheck: 20:00 task deadline query failed; aborting', {
+        status: todayTasksRes.status,
+        hasError: Boolean(todayTasksRes.error),
       })
-      if (!messageId) {
-        await releaseDedupeKey(key)
-      } else {
+    } else {
+      for (const t of todayTasksRes.data) {
+        const key = `task_deadline_20h:${t.id}:${todayISO}`
+        if ((await claimDedupeKey(key)) !== 'claimed') continue
+
+        let delivered = false
+        if (t.area === 'website') {
+          const safeRecipient: MemberKey =
+            t.assignee_id === 'beik' || t.assignee_id === 'jahangiri'
+              ? t.assignee_id
+              : 'jahangiri'
+          delivered = await dispatchConfidentialAlert({
+            entityType: 'tasks',
+            entityId: t.id,
+            accessScope: 'beik_jahangiri',
+            recipientKey: safeRecipient,
+            actorKey: null,
+            profiles,
+            headline: '⏰ <b>ددلاین امروز</b>',
+            neutralLine: 'امروز موعد ددلاین یک مورد در پنل رسیده است.',
+          })
+        } else {
+          const mention = t.assignee_id
+            ? formatMention(profiles.get(t.assignee_id), t.assignee_id, null)
+            : ''
+          const prefix = mention ? `${mention} ` : ''
+          const messageId = await sendGroupMessage({
+            text: `⏰ <b>ددلاین امروز</b>\n${prefix}امروز موعد ددلاین کار «${escapeHtml(clipText(t.title, 120))}» رسیده است.`,
+            buttons: [{ text: '🔗 باز کردن در پنل', url: buildPanelUrl('calendar', t.id) }],
+          })
+          delivered = messageId !== null
+        }
+
+        if (!delivered) {
+          await releaseDedupeKey(key)
+          continue
+        }
         sent.push(key)
       }
     }

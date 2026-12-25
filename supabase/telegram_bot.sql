@@ -879,13 +879,15 @@ begin
     from cron.job
     where jobname in (
       'workshop-panel-telegram-cron-hourly',
+      'workshop-panel-telegram-morning-digest',
       'workshop-panel-telegram-cleanup-60d'
     );
 
-    -- Hourly reminder & digest check (Asia/Tehran window checks run inside Edge Function)
+    -- Hourly reminder check at minute :30 UTC (= top of every hour in Asia/Tehran, UTC+03:30),
+    -- so 16:30 UTC fires exactly at 20:00 Asia/Tehran for same-day task deadline alerts.
     perform cron.schedule(
       'workshop-panel-telegram-cron-hourly',
-      '0 * * * *',
+      '30 * * * *',
       $cron$select public.invoke_telegram_bot('{"event":"cron_check"}'::jsonb);$cron$
     );
 

@@ -75,5 +75,12 @@ curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/getWebhookInfo"
 
 ## Notes
 - Quiet hours (`23:00–08:00 Asia/Tehran`) automatically send non-urgent notifications with `disable_notification: true`.
-- Hourly `pg_cron` checks handle: 12h meeting reminders, shooting day reminders, 24h deadline alerts, and the 09:00 `Asia/Tehran` morning digest (zero financials or website support items).
+- Hourly `pg_cron` checks run at minute `:30` UTC (top of every hour in `Asia/Tehran`, UTC+03:30) and handle:
+  - `meeting_12h`: 12h before `wednesday_meetings`
+  - `shoot_eve` / `shoot_day`: shooting day reminders (`18:00–20:59` evening before, `08:00–09:59` morning of `Asia/Tehran`)
+  - `content_24h`: 24h content deadline alerts (`08:00–21:59 Asia/Tehran`)
+  - `task_deadline_2d`: 2-day-before task deadline alerts at `09:00 Asia/Tehran` (`05:30 UTC`)
+  - `task_deadline_20h`: same-day task deadline alerts at `20:00 Asia/Tehran` (`16:30 UTC`)
+  - *(Removed: `morning_digest` and `task_24h`.)*
+  - Confidential `website`-area tasks always use neutral group text, `👁 مشاهده جزئیات` popup, and the neutral panel root URL.
 - Daily `pg_cron` cleanup purges `telegram_notifications` and `telegram_dispatch_log` rows older than 60 days.
